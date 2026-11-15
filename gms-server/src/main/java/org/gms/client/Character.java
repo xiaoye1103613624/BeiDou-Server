@@ -5065,8 +5065,12 @@ public class Character extends AbstractCharacterObject {
     private static final int MAX_LEVEL_CAP = 3000;
 
     public int getMaxClassLevel() {
+        // 骑士团四转技能已按 192 对齐导入；等级上限与冒险家四转一致取配置/255，
+        // 不再硬编码 120（否则四转技能点与等级门槛无法闭环）。
         if (isCygnus()) {
-            return 120;
+            int maxLevel = GameConfig.getServerInt("max_level");
+            int capped = maxLevel > 0 ? maxLevel : 255;
+            return Math.min(capped, MAX_LEVEL_CAP);
         }
         // 等级上限支持配置化（如 3000）。未配置 max_level 时回退 255，保持原行为；
         // 配置值无论多大都被钳制到 MAX_LEVEL_CAP，防止运行异常。
