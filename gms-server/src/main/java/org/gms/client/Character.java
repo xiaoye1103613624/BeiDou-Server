@@ -2053,8 +2053,13 @@ public class Character extends AbstractCharacterObject {
             ii.getItemEffect(itemId).applyTo(this);// 非队伍道具直接对自身生效
         }
 
-        if (itemId / 10000 == 238) {// 特殊处理怪物卡片收集（ID格式238xxxx）
-            this.getMonsterBook().addCard(client, itemId); // 添加到怪物图鉴
+        // 怪物卡片拾取自动入图鉴开关（GameConfig "monster_card_auto_use"，默认开启）
+        if (GameConfig.getServerBoolean("monster_card_auto_use", true)) {
+            if (itemId / 10000 == 238) {// 特殊处理怪物卡片收集（ID格式238xxxx）
+                this.getMonsterBook().addCard(client, itemId); // 添加到怪物图鉴
+            }
+        } else {
+            return false; // 关闭自动消耗：卡片进入背包，可手动使用（UseItemHandler 仍会入图鉴）
         }
         return true; // 成功执行消耗操作
     }
