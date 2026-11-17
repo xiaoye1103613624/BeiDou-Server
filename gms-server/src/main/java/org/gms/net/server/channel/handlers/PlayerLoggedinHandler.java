@@ -234,6 +234,13 @@ public final class PlayerLoggedinHandler extends AbstractPacketHandler {
                 // 后续如需扩展系统设置字段，可在该包尾部追加，保持前两个字节为 HP/MP 警报。
                 player.sendPacket(PacketCreator.updateClientSettings(hpAlert, mpAlert));
             }
+            // 2026-11-18 套装系统：登录完成后下发一次当前穿戴套装展示文案（0x176），
+            // 保证首次悬停套装装备即可显示 companion 面板，无需先换装。
+            try {
+                org.gms.server.setitem.SetItemManager.sendSetBonusPackets(player);
+            } catch (Exception ignored) {
+                // 套装缓存未就绪时跳过
+            }
             cserv.addPlayer(player);
             wserv.addPlayer(player);
             player.setEnteredChannelWorld();

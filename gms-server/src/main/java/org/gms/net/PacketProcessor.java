@@ -317,5 +317,7 @@ public final class PacketProcessor {
         registerHandler(RecvOpcode.SET_HPMPALERT, new SetHpMpAlertHandler());
         registerHandler(RecvOpcode.WORLD_MAP_PLAYERS, new WorldMapPlayersHandler());
         registerHandler(RecvOpcode.WORLD_MAP_DROP_REQUEST, new WorldMapDropRequestHandler());
+        // 2026-11-18 套装展示文案按需请求（0x177）
+        registerHandler(RecvOpcode.SET_ITEM_BONUS_REQUEST, new org.gms.net.server.channel.handlers.SetItemBonusRequestHandler());
     }
 }

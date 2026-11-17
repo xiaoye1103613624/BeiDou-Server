@@ -7674,4 +7674,47 @@ public class PacketCreator {
         return p;
     }
 
+    // ==================== 套装系统（2026-11-18，服务端权威）====================
+
+    /**
+     * 套装展示文案下发（0x176 SET_ITEM_SKILL_BONUS）。
+     * 布局：short count + {int setId, byte enabled, string text, short itemCount, int itemId×N} × count。
+     * 带 itemIds 是为了让客户端从服务端建立 item→set 映射，彻底不依赖本地 WZ
+     * （live Etc 合并时漏掉 SetItemInfo.img 的历史坑）。
+     */
+    public static Packet setItemSkillBonusAll(java.util.Map<Integer, String> texts) {
+        OutPacket p = OutPacket.create(SendOpcode.SET_ITEM_SKILL_BONUS);
+        p.writeShort(texts == null ? 0 : texts.size());
+        if (texts != null) {
+            for (java.util.Map.Entry<Integer, String> e : texts.entrySet()) {
+                writeSetBonusEntry(p, e.getKey(), true, e.getValue());
+            }
+        }
+        return p;
+    }
+
+    /** 单条套装展示文案回包（Recv 0x177 请求时用）。 */
+    public static Packet setItemSkillBonusSingle(int setId, boolean enabled, String text) {
+        OutPacket p = OutPacket.create(SendOpcode.SET_ITEM_SKILL_BONUS);
+        p.writeShort(1);
+        writeSetBonusEntry(p, setId, enabled, text);
+        return p;
+    }
+
+    /** 0x176 单条共享写入：setId + enabled + text + itemIds。 */
+    private static void writeSetBonusEntry(OutPacket p, int setId, boolean enabled, String text) {
+        p.writeInt(setId);
+        p.writeByte(enabled ? 1 : 0);
+        p.writeString(text == null ? "" : text);
+        java.util.Set<Integer> ids = org.gms.server.setitem.SetItemManager.getItemIds(setId);
+        p.writeShort(ids == null ? 0 : Math.min(ids.size(), 32767));
+        if (ids != null) {
+            int n = 0;
+            for (int itemId : ids) {
+                if (n++ >= 32767) break;
+                p.writeInt(itemId);
+            }
+        }
+    }
+
 }

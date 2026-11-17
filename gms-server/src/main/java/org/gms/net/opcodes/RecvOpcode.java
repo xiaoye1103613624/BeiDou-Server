@@ -207,6 +207,7 @@ public enum RecvOpcode implements Opcode {
 
     WORLD_MAP_PLAYERS(0x115), // 世界地图 tooltip 玩家列表请求
     WORLD_MAP_DROP_REQUEST(0x116), // 世界地图掉落查询请求（客户端→服务端）
+    SET_ITEM_BONUS_REQUEST(0x177), // 悬停套装装备时按需请求展示文案（客户端→服务端）
     SET_HPMPALERT(0x1000), // 设置HP/MP警报
     ;
 

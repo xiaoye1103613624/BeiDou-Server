@@ -2792,6 +2792,13 @@ public class Character extends AbstractCharacterObject {
         getMap().broadcastUpdateCharLookMessage(this, this);
         equipchanged = true;
         updateLocalStats();
+        // 2026-11-18 套装系统：换装后把当前穿戴套装的展示文案下发（0x176），
+        // 客户端 SetTooltip 据此显示/刷新 companion 面板。
+        try {
+            org.gms.server.setitem.SetItemManager.sendSetBonusPackets(this);
+        } catch (Exception ignored) {
+            // 套装缓存未就绪时跳过
+        }
         if (getMessenger() != null) {
             getWorldServer().updateMessenger(getMessenger(), getName(), getWorld(), client.getChannel());
         }
@@ -7275,6 +7282,25 @@ public class Character extends AbstractCharacterObject {
             localchairrate = -1;
 
             recalcEquipStats();
+
+            // 2026-11-18 套装系统：以 xy_set_item 为权威，穿戴件数达标后注入固定数值。
+            // 放在 recalcEquipStats() 之后、buff 叠加之前，与装备属性同一层生效。
+            // 战斗百分比（damR/bdR/fdR 等）本阶段只下发展示，不注入本端伤害计算。
+            try {
+                org.gms.server.setitem.SetBonus sb = org.gms.server.setitem.SetItemManager.getTotalSetBonus(this);
+                if (sb != null) {
+                    localstr += sb.str;
+                    localdex += sb.dex;
+                    localint_ += sb.int_;
+                    localluk += sb.luk;
+                    localmagic += sb.mad;
+                    localwatk += sb.pad;
+                    localMaxHp += sb.mhp;
+                    localMaxMp += sb.mmp;
+                }
+            } catch (Exception ignored) {
+                // 套装缓存尚未加载（启动早期）时跳过，不影响正常属性重算
+            }
 
             localmagic = Math.min(localmagic, 2000);
 

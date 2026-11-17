@@ -25,6 +25,7 @@ import java.net.InetAddress;
 @Slf4j
 public class ServerManager implements ApplicationContextAware, ApplicationRunner, DisposableBean {
     @Getter
+
     private static ApplicationContext applicationContext;
 
     @Override
@@ -35,6 +36,11 @@ public class ServerManager implements ApplicationContextAware, ApplicationRunner
     @Override
     public void run(ApplicationArguments args) throws Exception {
         Server.getInstance().init();
+
+        // 2026-11-18 套装系统：以 xy_set_item 表为唯一权威，启动全量加载缓存。
+        // 放在 Server.init() 之后——此时世界/频道/PlayerStorage 已就绪，
+        // 热更刷新与发包所需的服务端实例均可用。
+        org.gms.server.setitem.SetItemManager.reload();
 
         SpringDocConfigProperties springDocConfigProperties = applicationContext.getBean(SpringDocConfigProperties.class);
         SwaggerUiConfigProperties swaggerUiConfigProperties = applicationContext.getBean(SwaggerUiConfigProperties.class);
