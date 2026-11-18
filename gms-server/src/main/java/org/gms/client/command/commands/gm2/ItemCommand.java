@@ -26,6 +26,7 @@ package org.gms.client.command.commands.gm2;
 import org.gms.client.Character;
 import org.gms.client.Client;
 import org.gms.client.command.Command;
+import org.gms.client.inventory.InventoryType;
 import org.gms.client.inventory.Pet;
 import org.gms.client.inventory.manipulator.InventoryManipulator;
 import org.gms.config.GameConfig;
@@ -89,7 +90,17 @@ public class ItemCommand extends Command {
             flag |= ItemConstants.UNTRADEABLE;
         }
 
-        InventoryManipulator.addById(c, itemId, quantity, player.getName(), -1, flag, -1);
+        // 装备类道具每件数量恒为 1（InventoryManipulator 约束）。按 quantity 循环创建多件，
+        // 否则 addByIdInternal 会以 "Trying to create equip with non-one quantity" 抛异常。
+        if (ItemConstants.getInventoryType(itemId) == InventoryType.EQUIP) {
+            for (int i = 0; i < quantity; i++) {
+                if (!InventoryManipulator.addById(c, itemId, (short) 1, player.getName(), -1, flag, -1)) {
+                    break;  // 背包已满，addById 内部已发送提示，避免继续循环刷屏
+                }
+            }
+        } else {
+            InventoryManipulator.addById(c, itemId, quantity, player.getName(), -1, flag, -1);
+        }
         player.dropMessage(5, I18nUtil.getMessage("ItemCommand.message6", ii.getName(itemId), quantity));
     }
 }
