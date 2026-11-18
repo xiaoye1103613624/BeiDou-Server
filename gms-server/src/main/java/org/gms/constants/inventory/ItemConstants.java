@@ -244,7 +244,8 @@ public final class ItemConstants {
     }
 
     public static boolean isNewCharDefaultFace(int job, int gender, int faceId) {
-        if (job == 0 || job == 1) {
+        if (job == 0 || job == 1 || job == 3 || job == 4) {
+            // 龙神/双刀创角复用冒险家默认脸
             return switch (gender) {
                 case 0 -> faceId == 20000 || faceId == 20001 || faceId == 20002;
                 case 1 -> faceId == 21000 || faceId == 21001 || faceId == 21002;
@@ -278,7 +279,7 @@ public final class ItemConstants {
     }
 
     public static boolean isNewCharDefaultTop(int job, int gender, int topId) {
-        if (job == 0 || job == 1) {
+        if (job == 0 || job == 1 || job == 3 || job == 4) {
             return switch (gender) {
                 case 0 -> topId == 1040002 || topId == 1040006 || topId == 1040010;
                 case 1 -> topId == 1041002 || topId == 1041006 || topId == 1041010 || topId == 1041011;
@@ -292,7 +293,7 @@ public final class ItemConstants {
     }
 
     public static boolean isNewCharDefaultBottom(int job, int gender, int bottomId) {
-        if (job == 0 || job == 1) {
+        if (job == 0 || job == 1 || job == 3 || job == 4) {
             return switch (gender) {
                 case 0 -> bottomId == 1060002 || bottomId == 1060006;
                 case 1 -> bottomId == 1061002 || bottomId == 1061008;
@@ -306,7 +307,7 @@ public final class ItemConstants {
     }
 
     public static boolean isNewCharDefaultShoes(int job, int shoesId) {
-        if (job == 0 || job == 1) {
+        if (job == 0 || job == 1 || job == 3 || job == 4) {
             return shoesId == 1072001 || shoesId == 1072005 || shoesId == 1072037 || shoesId == 1072038;
         } else if (job == 2) {
             return shoesId == 1072383;
@@ -320,6 +321,19 @@ public final class ItemConstants {
             return weaponId == 1302000 || weaponId == 1322005 || weaponId == 1312004;
         } else if (job == 2) {
             return weaponId == 1442079;
+        } else if (job == 3) {
+            // 龙神：短杖/长杖样例。精简 WZ 无 evan 专属武器池，客户端复用冒险家池
+            // MakeCharInfo.img/Info/CharMale|CharFemale 的 {1302000,1322005,1312004}；
+            // 并入这三个以兼容客户端实际发出的默认武器（原 1372005/1382000 保留）。
+            return weaponId == 1372005 || weaponId == 1382000 || weaponId == 1302000
+                    || weaponId == 1322005 || weaponId == 1312004;
+        } else if (job == 4) {
+            // 双刀：短刀（副手短刀/katara 进图后再装）。双刀出生 Job.BEGINNER，
+            // MakeCharInfoValidator 走 charMale 池（武器白名单 {1302000,1322005,1312004}）
+            // 做装备校验；若此处只认 1332000/1332001 会出现「CreateCharHandler 过但
+            // validator 拒」的死锁。并入冒险家池武器使两端白名单有交集，解开死锁。
+            return weaponId == 1332000 || weaponId == 1332001 || weaponId == 1302000
+                    || weaponId == 1322005 || weaponId == 1312004;
         } else {
             return false;
         }

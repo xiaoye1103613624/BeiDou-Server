@@ -439,6 +439,14 @@ public class GameConfig {
         return valueProp.getBooleanValue("value");
     }
 
+    public static boolean getServerBoolean(String key, boolean defaultValue) {
+        JSONObject valueProp = getValueProp("server", key);
+        if (valueProp == null) {
+            return defaultValue;
+        }
+        return valueProp.getBooleanValue("value");
+    }
+
     public static <T> T getWorldObject(int worldId, String key, Class<T> clz) {
         return getValue(false, String.valueOf(worldId), key, clz);
     }

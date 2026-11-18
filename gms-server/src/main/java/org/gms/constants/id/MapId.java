@@ -85,6 +85,11 @@ public class MapId {
     public static final int ARAN_TUTORIAL_START = 914000000;
     public static final int ARAN_TUTORIAL_MAX = 914000500;
     public static final int ARAN_INTRO = 140090000;
+
+    // Dual Blade（隐秘花园 / 双刀教程入口，对齐 BeiDou-Server dual_* portal 图号族）
+    public static final int DUALBLADE_TUTORIAL_START = 103050000;
+    // Evan（龙神教程起点）
+    public static final int EVAN_TUTORIAL_START = 900010000;
     private static final int BURNING_FOREST_1 = 914000200;
     private static final int BURNING_FOREST_2 = 914000210;
     private static final int BURNING_FOREST_3 = 914000220;

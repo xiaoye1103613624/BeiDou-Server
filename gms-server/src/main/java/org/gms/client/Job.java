@@ -44,6 +44,10 @@ public enum Job {
     THIEF(400, I18nUtil.getMessage("job.name.400")),
     ASSASSIN(410,I18nUtil.getMessage("job.name.410")), HERMIT(411, I18nUtil.getMessage("job.name.411")), NIGHTLORD(412, I18nUtil.getMessage("job.name.412")),
     BANDIT(420, I18nUtil.getMessage("job.name.420")), CHIEFBANDIT(421, I18nUtil.getMessage("job.name.421")), SHADOWER(422, I18nUtil.getMessage("job.name.422")),
+    // 双刀（独立创角 job=4 → 教程新手 → NPC 转 430–434）
+    BLADE_RECRUIT(430, I18nUtil.getMessage("job.name.430")), BLADE_ACOLYTE(431, I18nUtil.getMessage("job.name.431")),
+    BLADE_SPECIALIST(432, I18nUtil.getMessage("job.name.432")), BLADE_LORD(433, I18nUtil.getMessage("job.name.433")),
+    BLADE_MASTER(434, I18nUtil.getMessage("job.name.434")),
 
     PIRATE(500, I18nUtil.getMessage("job.name.500")),
     BRAWLER(510, I18nUtil.getMessage("job.name.510")), MARAUDER(511, I18nUtil.getMessage("job.name.511")), BUCCANEER(512, I18nUtil.getMessage("job.name.512")),

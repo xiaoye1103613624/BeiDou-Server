@@ -24,6 +24,8 @@ package org.gms.net.server.handlers.login;
 import lombok.extern.slf4j.Slf4j;
 import org.gms.client.Client;
 import org.gms.client.creator.novice.BeginnerCreator;
+import org.gms.client.creator.novice.DualBladeCreator;
+import org.gms.client.creator.novice.EvanCreator;
 import org.gms.client.creator.novice.LegendCreator;
 import org.gms.client.creator.novice.NoblesseCreator;
 import org.gms.config.GameConfig;
@@ -108,6 +110,15 @@ public final class CreateCharHandler extends AbstractPacketHandler {
                 break;
             case 2: // Aran #战神
                 status = !GameConfig.getServerBoolean("enable_the_lord_of_war") ? -3 : LegendCreator.createCharacter(c, name, face, hair + hairColor, skinColor, top, bottom, shoes, weapon, gender);
+                break;
+            case 3: // Evan #龙神（本端扩展 CREATE_CHAR job=3）
+                // 缺配置键时默认 true（V1.11.8 迁移前也能创角）
+                status = !Boolean.TRUE.equals(GameConfig.getServerObject("enable_evan", Boolean.TRUE)) ? -3
+                        : EvanCreator.createCharacter(c, name, face, hair + hairColor, skinColor, top, bottom, shoes, weapon, gender);
+                break;
+            case 4: // Dual Blade #双刀（本端扩展 CREATE_CHAR job=4）
+                status = !Boolean.TRUE.equals(GameConfig.getServerObject("enable_dual_blade", Boolean.TRUE)) ? -3
+                        : DualBladeCreator.createCharacter(c, name, face, hair + hairColor, skinColor, top, bottom, shoes, weapon, gender);
                 break;
             default:
                 c.sendPacket(PacketCreator.deleteCharResponse(0, 9));

@@ -26,6 +26,11 @@ public class MakeCharInfoValidator {
     private static MakeCharInfo getMakeCharInfo(Character character) {
         return switch (character.getJob()) {
             case BEGINNER, WARRIOR, MAGICIAN, BOWMAN, THIEF, PIRATE -> character.isMale() ? charMale : charFemale;
+            // 龙神(EVAN)出生 Job.EVAN(2001)。其脸/发/肤/装外观在精简 WZ 中与冒险家共用
+            // Info/CharMale|CharFemale 池（客户端 MakeCharInfo.img 无 evan 专属池），
+            // 走 charMale/charFemale 校验；verifyCharacter 对非 BEGINNER/NOBLESSE/LEGEND
+            // 不校验装备，故不会因武器白名单二次拒绝。
+            case EVAN -> character.isMale() ? charMale : charFemale;
             case NOBLESSE -> character.isMale() ? premiumCharMale : premiumCharFemale;
             case LEGEND -> character.isMale() ? orientCharMale : orientCharFemale;
             default -> null;
