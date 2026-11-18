@@ -7701,7 +7701,8 @@ public class PacketCreator {
         return p;
     }
 
-    /** 0x176 单条共享写入：setId + enabled + text + itemIds。 */
+    /** 0x176 单条共享写入：setId + enabled + text + itemIds + tier 加成列表。
+     *  tier 让客户端本地 SetItemData→CharStats 注入链路复活（damR/bossR/ignoreDef/固定数值）。 */
     private static void writeSetBonusEntry(OutPacket p, int setId, boolean enabled, String text) {
         p.writeInt(setId);
         p.writeByte(enabled ? 1 : 0);
@@ -7713,6 +7714,19 @@ public class PacketCreator {
             for (int itemId : ids) {
                 if (n++ >= 32767) break;
                 p.writeInt(itemId);
+            }
+        }
+        // tier 列表：short count + {short need, string statKey, int value}
+        java.util.List<org.gms.server.setitem.SetItemManager.TierKV> tiers =
+                org.gms.server.setitem.SetItemManager.getTierKVs(setId);
+        p.writeShort(tiers == null ? 0 : Math.min(tiers.size(), 32767));
+        if (tiers != null) {
+            int n = 0;
+            for (org.gms.server.setitem.SetItemManager.TierKV t : tiers) {
+                if (n++ >= 32767) break;
+                p.writeShort(t.count);
+                p.writeString(t.statKey);
+                p.writeInt(t.value);
             }
         }
     }

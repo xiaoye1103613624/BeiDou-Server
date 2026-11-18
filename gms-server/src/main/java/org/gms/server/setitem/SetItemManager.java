@@ -124,6 +124,54 @@ public final class SetItemManager {
         return def == null ? null : java.util.Collections.unmodifiableSet(def.itemIds);
     }
 
+    /** tier 加成键值（发包给客户端本地 SetItemData→CharStats 注入）。 */
+    public static final class TierKV {
+        public final int count;
+        public final String statKey;
+        public final int value;
+        public TierKV(int count, String statKey, int value) {
+            this.count = count; this.statKey = statKey; this.value = value;
+        }
+    }
+
+    /**
+     * 把 SetBonus 展开成客户端认识的 stat_key → value 列表。
+     * key 与客户端 Player.cpp:141-164 严格对齐：
+     * 固定数值用 EquipStat 名，damR→DAMAGE、bdR/nbdR→BOSS、ignoreMobpdpR/mdR→IGNOREDEF。
+     */
+    public static java.util.List<TierKV> getTierKVs(int setId) {
+        SetDefinition def = setDefinitions.get(setId);
+        if (def == null || def.tiers.isEmpty()) return null;
+        java.util.List<TierKV> out = new java.util.ArrayList<>();
+        for (java.util.Map.Entry<Integer, SetBonus> e : def.tiers.entrySet()) {
+            int count = e.getKey();
+            SetBonus b = e.getValue();
+            if (b == null || !b.tierEnabled) continue;
+            addKV(out, count, "STR", b.str); addKV(out, count, "DEX", b.dex);
+            addKV(out, count, "INT", b.int_); addKV(out, count, "LUK", b.luk);
+            addKV(out, count, "HP", b.mhp); addKV(out, count, "MP", b.mmp);
+            addKV(out, count, "WATK", b.pad); addKV(out, count, "MAGIC", b.mad);
+            addKV(out, count, "WDEF", b.pdd); addKV(out, count, "MDEF", b.mdd);
+            addKV(out, count, "ACC", b.acc); addKV(out, count, "AVOID", b.eva);
+            addKV(out, count, "SPEED", b.speed); addKV(out, count, "JUMP", b.jump);
+            // 基础百分比（按裸属性）→ 客户端 add_percent 通道
+            addKV(out, count, "HP_RATE", b.mhpR); addKV(out, count, "MP_RATE", b.mmpR);
+            addKV(out, count, "STR_RATE", b.strR); addKV(out, count, "DEX_RATE", b.dexR);
+            addKV(out, count, "INT_RATE", b.intR); addKV(out, count, "LUK_RATE", b.lukR);
+            // 战斗百分比 → 客户端 Player.cpp 认识的 key
+            addKV(out, count, "DAMAGE", b.combatStats.getOrDefault("damR", 0));
+            addKV(out, count, "BOSS", b.combatStats.getOrDefault("bdR", 0)
+                    + b.combatStats.getOrDefault("nbdR", 0));
+            addKV(out, count, "IGNOREDEF", b.combatStats.getOrDefault("ignoreMobpdpR", 0)
+                    + b.combatStats.getOrDefault("ignoreMobmdR", 0));
+        }
+        return out.isEmpty() ? null : out;
+    }
+
+    private static void addKV(java.util.List<TierKV> out, int count, String key, int value) {
+        if (value != 0) out.add(new TierKV(count, key, value));
+    }
+
     public static List<SetDefinition> listAllDefinitions() {
         List<SetDefinition> out = new ArrayList<>(setDefinitions.values());
         out.sort(Comparator.comparingInt(d -> d.setId));
@@ -222,17 +270,26 @@ public final class SetItemManager {
     private static void line(StringBuilder sb, String label, int value) { line(sb, label, value, false); }
     private static void line(StringBuilder sb, String label, int value, boolean percent) {
         if (value == 0) return;
-        sb.append("\\r\\n").append(label).append(" : +").append(value);
+        sb.append("\r\n").append(label).append(" : +").append(value);
         if (percent) sb.append('%');
     }
 
-    /** 对在线玩家发套装展示包（0x176 = 已穿戴套装文案）。 */
+    /**
+     * 对在线玩家发套装包（0x176）。
+     * 2026-11-18 修正：不只发已穿戴套装——必须下发**所有启用套装的 itemIds 映射**，
+     * 否则玩家「拿到但没穿」套装装备时，客户端 set_of(itemId)=0，hover 无面板。
+     * 文案 text 只对当前已穿戴的套装生成；未穿戴的 text 为空，客户端仅建映射。
+     */
     public static void sendSetBonusPackets(Character chr) {
         if (chr == null) return;
         Map<Integer, String> texts = new LinkedHashMap<>();
-        for (int setId : countEquippedSets(chr).keySet()) {
-            String text = buildSetBonusText(chr, setId);
-            if (text != null && !text.isBlank()) texts.put(setId, text);
+        for (SetDefinition def : setDefinitions.values()) {
+            if (def == null || !def.enabled || def.itemIds.isEmpty()) continue;
+            // 映射随 0x176 的 itemIds 下发（无论是否穿戴）。
+            // 文案对所有套装都生成：未穿戴时 buildSetBonusText 返回「套装名 (0/N)」，
+            // 让玩家「拿到但没穿」也能看到套装名与进度；已穿戴时含档位属性行。
+            String text = buildSetBonusText(chr, def.setId);
+            texts.put(def.setId, text == null ? "" : text);
         }
         chr.sendPacket(PacketCreator.setItemSkillBonusAll(texts));
     }
