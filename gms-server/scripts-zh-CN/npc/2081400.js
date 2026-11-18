@@ -47,7 +47,10 @@ function action(mode, type, selection) {
         }
 
         if (status == 0) {
-            if (cm.getLevel() < 120 || Math.floor(cm.getJobId() / 100) != 4) {
+            // 双刀 433→434：同属 4xx，但跳过冒险家四转考验 6934（该任务不覆盖双刀）
+            if (cm.getJobId() == 433 && cm.getLevel() >= 120) {
+                cm.sendYesNo("暗影已备好。你准备好晋升为#b暗影双刀(434)#k吗？");
+            } else if (cm.getLevel() < 120 || Math.floor(cm.getJobId() / 100) != 4) {
                 cm.sendOk("请不要现在打扰我，我正在集中精力。");
                 cm.dispose();
             } else if (!cm.isQuestCompleted(6934)) {
@@ -60,6 +63,12 @@ function action(mode, type, selection) {
                 //cm.dispose();
             }
         } else if (status == 1) {
+            if (mode >= 1 && cm.getJobId() == 433 && cm.getLevel() >= 120) {
+                cm.changeJobById(434);
+                cm.sendOk("从今往后，你是#b暗影双刀#k。");
+                cm.dispose();
+                return;
+            }
             if (mode >= 1 && cm.getJobId() % 100 % 10 != 2) {
                 if (cm.canHold(2280003, 1)) {
                     cm.changeJobById(cm.getJobId() + 1);

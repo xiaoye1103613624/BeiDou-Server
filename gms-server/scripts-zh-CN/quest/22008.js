@@ -1,75 +1,70 @@
 var status = -1;
 
 function start(mode, type, selection) {
-	if (mode == 0 && type == 0) {
-		status--;
-	} else if (mode == -1) {
-		qm.dispose();
-		return;
-	} else {
-		status++;
-	}
-	if (status == 0) {
-		qm.sendAcceptDecline("很奇怪。小鸡们表现得很滑稽。他们过去孵化的方式更多 #t4032451#s. 你认为狐狸和它有关系吗？如果是的话，我们最好快点做点什么.");
-	} else if (status == 1) {
-		if (mode == 0) {//decline
-			qm.sendNext("我滴个妈呀... 你害怕 #o9300385#es? 别告诉任何人你和我有关系。太丢人了.");
-			qm.dispose();
-		} else {
-			qm.forceStartQuest();
-			qm.sendNext("真的吗? 让我们去打败那些狐狸. 继续前进，先击败 #r10 #o9300385#es#k 在 #b#m100030103##k 里. 我会跟着你，照顾好你留下的东西。现在，快去 #m100030103#!");
-		}
-	} else if (status == 2) {
-		qm.sendImage("UI/tutorial/evan/10/0");
-		qm.dispose();
-	}
+    status++;
+    if (mode != 1) {
+        if (type == 1 && mode == 0) {
+            status -= 2;
+        } else {
+            qm.sendNext("嗯？什么？害怕 阴险的狐狸 ？没想到我弟弟这么胆小。");
+            qm.dispose();
+            return;
+        }
+    }
+    if (status == 0) {
+        qm.sendYesNo("你不觉得奇怪吗？最近的鸡怎么和以前不一样了？以前它们会下很多 鸡蛋 ，但现在越来越少了。是不是因为狐狸增多了呢？那样的话，必须赶紧想办法才行。你说对不对？");
+    } else if (status == 1) {
+        qm.forceStartQuest();
+        qm.sendNext("好吧，让我们去消灭狐狸吧。你先去 #b后院#k 消灭#r10只 阴险的狐狸#k 。我会负责剩下的事情的。好了，你快到 后院 去吧～");
+    } else if (status == 2) {
+        qm.evanTutorial("UI/tutorial/evan/10/0", 1);
+        qm.dispose();
+    }
 }
 
 function end(mode, type, selection) {
-	if (mode == 0 && type == 0) {
-		status--;
-	} else if (mode == -1) {
-		qm.dispose();
-		return;
-	} else {
-		status++;
-	}
-	if (status == 0) {
-		qm.sendNext("你打败了 #o9300385#es?");
-	} else if (status == 1) {
-		qm.sendNextPrev("#b打败狐狸后发生了什么?", 2);
-	} else if (status == 2) {
-		qm.sendNextPrev("噢，那个? 哈哈哈. 我确实追过他们，但我想确保他们追不上你. 我可不想让你被 #o9300385# 吃掉. 所以我就绕过它们.");
-	} else if (status == 3) {
-		qm.sendNextPrev("#b你确定你不是因为害怕狐狸才躲起来的?", 2);
-	} else if (status == 4) {
-		qm.sendNextPrev("什么？不可能！我什么都不怕!");
-	} else if (status == 5) {
-		qm.sendNextPrev("#b小心啊! #o9300385# 就在你身后!", 2);
-	} else if (status == 6) {
-		qm.sendNextPrev("再见了! 母亲!");	
-	} else if (status == 7) {
-		qm.sendNextPrev("#b...", 2);	
-	} else if (status == 8) {
-		qm.sendNextPrev("...");	
-	} else if (status == 9) {
-		qm.sendNextPrev("你这个小鬼！我是你哥哥。别惹我！你知道，你弟弟的心脏很虚弱。别那样吓我!");	
-	} else if (status == 10) {
-		qm.sendNextPrev("#b(这就是为什么我不想喊你哥哥...)", 2);
-	} else if (status == 11) {
-		qm.sendNextPrev("哼！不管怎样，我很高兴你能打败 #o9300385#es. 作为奖励，我会给你一个冒险家很久以前给我的东西。给你. \r\n\r\n#fUI/UIWindow.img/QuestIcon/4/0# \r\n#i1372043# 1 #t1372043# \r\n#i2022621# 25 #t2022621# \r\n#i2022622# 25 #t2022622#s \r\n\r\n#fUI/UIWindow.img/QuestIcon/8/0# 910 exp");
-	} else if (status == 12) {
-		if (!qm.isQuestCompleted(22008)) {
-			qm.gainItem(1372043, true);
-			qm.gainItem(2022621, 25, true);
-			qm.gainItem(2022622, 25, true);
-			qm.forceCompleteQuest();
-			qm.gainExp(910);
-		}
-		qm.sendNextPrev("#b这是魔术师使用的武器。这是一根魔杖，你可能并不需要它，但如果你随身携带它，它会让你看起来很重要。哈哈哈哈.");
-	} else if (status == 13) {
-		qm.sendPrev("不管怎么说，狐狸数量增加了，对吧？有多奇怪？为什么它们一天比一天多？我们真的应该调查清楚.");
-	} else if (status == 14) {
-                qm.dispose();
+    status++;
+    if (mode != 1) {
+        if (type == 1 && mode == 0) {
+            status -= 2;
+        } else {
+            qm.dispose();
+            return;
         }
+    }
+    if (status == 0) {
+        qm.sendNext("阴险的狐狸，消灭掉了吗？");
+    } else if (status == 1) {
+        qm.PlayerToNpc("#b你说要去收拾剩下的狐狸的，怎么回事？");
+    } else if (status == 2) {
+        qm.sendNextPrev("啊，那个嘛？我后来是去了，但走错了路，怕被 #o9300385# 抓去做人质，所以就回来了。");
+    } else if (status == 3) {
+        qm.PlayerToNpc("#b该不会是害怕狐狸而躲起来了吧？");
+    } else if (status == 4) {
+        qm.sendNextPrev("你在胡说什么啊？！我为什么会害怕狐狸？！我一点都不害怕狐狸！");
+    } else if (status == 5) {
+        qm.PlayerToNpc("#b……啊，有一只 #o9300385# !");
+    } else if (status == 6) {
+        qm.sendNextPrev("啊！快躲起来！");
+    } else if (status == 7) {
+        qm.PlayerToNpc("#b……");
+    } else if (status == 8) {
+        qm.sendNextPrev("......");
+    } else if (status == 9) {
+        qm.sendNextPrev("……你这家伙。别吓哥哥我！哥哥我的心脏不好，不能受惊吓！");
+    } else if (status == 10) {
+        qm.PlayerToNpc("#b(所以叫哥哥才不愿意去，叫我去。)");
+    } else if (status == 11) {
+        qm.sendNextPrev("哼哼，不管怎样，阴险的狐狸 消灭掉了。辛苦你了。我把一个路过的冒险家送我的东西送给你，作为给你的报酬。来，拿着。 \r\n\r\n#fUI/UIWindow.img/QuestIcon/4/0# \r\n#i1372043# 1个 #t1372043# \r\n#i2022621# 25个 #t2022621# \r\n#i2022622# 25个 #t2022622#s \r\n\r\n#fUI/UIWindow.img/QuestIcon/8/0# 910 exp");
+    } else if (status == 12) {
+        qm.forceCompleteQuest();
+        qm.gainItem(1372043, 1);
+        qm.gainItem(2022621, 25);
+        qm.gainItem(2022622, 25);
+        qm.gainExp(910);
+        qm.sendNextPrev("是#b魔法师的攻击武器短杖。#k 虽然你也可能没什么用，但拿在手里到处走，还是很帅的，哈哈哈。");
+    } else if (status == 13) {
+        qm.sendPrev("狐狸的数量确实增加了，对吧？奇怪。狐狸的数量为什么会增加呢？看来必须调查一下。");
+        qm.dispose();
+    }
 }

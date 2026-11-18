@@ -1,4 +1,4 @@
-﻿var medalId = 1142003;
+var medalId = 1142003;
 var requiredFameGain = 1000;
 var challengeDurationMs = 30 * 24 * 60 * 60 * 1000;
 

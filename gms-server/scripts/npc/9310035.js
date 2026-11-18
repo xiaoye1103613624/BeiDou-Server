@@ -1,4 +1,4 @@
-﻿/*
+/*
 	NPC Name: 		Liao Fan
 	Map(s): 		Mount Song: Mahavira Hall (702100000)
 	Description: 	Monk NPC, pranks the player by turning them bald
