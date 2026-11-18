@@ -373,8 +373,13 @@ public class SkillFactory {
             }
         }
 
-        for (Data level : data.getChildByPath("level")) {
-            ret.addLevelEffect(StatEffect.loadSkillEffectFromData(level, id, isBuff));
+        // Modern GMS skill imgs may ship common/maxLevel formulas without an expanded
+        // level/ subtree. Null here used to NPE and abort the whole wz load task.
+        Data levelRoot = data.getChildByPath("level");
+        if (levelRoot != null) {
+            for (Data level : levelRoot) {
+                ret.addLevelEffect(StatEffect.loadSkillEffectFromData(level, id, isBuff));
+            }
         }
         ret.setAnimationTime(0);
         if (effect != null) {

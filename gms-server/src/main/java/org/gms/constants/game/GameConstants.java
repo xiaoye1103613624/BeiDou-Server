@@ -493,7 +493,8 @@ public class GameConstants {
                 return 120;   // 3rd job
 
             default:
-                return (job.getId() / 1000 == 1) ? 120 : 200;   // 4th job: cygnus is 120, rest is 200
+                // 4th job：骑士团与其余职业统一 200（配合四转技能资源导入）
+                return 200;
         }
     }
 
