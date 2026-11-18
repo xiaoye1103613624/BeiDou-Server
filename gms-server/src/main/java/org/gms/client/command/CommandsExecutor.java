@@ -275,6 +275,7 @@ public class CommandsExecutor {
         addCommand("mobskill", 2, MobSkillCommand.class);
         addCommand("warpmap", 2, WarpMapCommand.class);
         addCommand("warparea", 2, WarpAreaCommand.class);
+        addCommand("weather", 2, WeatherCommand.class);   // show / force the world day-night + sky
 
         commandsNameDesc.add(levelCommandsCursor);
     }
@@ -341,6 +342,8 @@ public class CommandsExecutor {
         addCommand("timer", 3, TimerCommand.class);
         addCommand("timermap", 3, TimerMapCommand.class);
         addCommand("timerall", 3, TimerAllCommand.class);
+        addCommand("lamp", 3, LampCommand.class);         // preview a street lamp where you stand
+        addCommand("wnight", 3, WeatherNightCommand.class); // freeze world clock at night (weather system; !night is map night-effect)
 
         commandsNameDesc.add(levelCommandsCursor);
     }

@@ -2636,6 +2636,11 @@ public class MapleMap {
 
         chr.receivePartyMemberHP();
         announcePlayerDiseases(chr.getClient());
+
+        // 2026-11-18 天气系统：昼夜 + 天空包只发给到达者（不广播）——天空是世界级事实，
+        // 已在图上的玩家早已持有。snapped 而非 fade：每次过图都淡入两秒会被当成 bug。
+        // 此包落在客户端加载地图之后，故客户端无条件注入天空层而不 gate 在"是否被告知天气"上。
+        org.gms.server.weather.WeatherPackets.sendTo(chr);
     }
 
     private static void announcePlayerDiseases(final Client c) {

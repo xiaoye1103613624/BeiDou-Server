@@ -42,6 +42,10 @@ public class ServerManager implements ApplicationContextAware, ApplicationRunner
         // 热更刷新与发包所需的服务端实例均可用。
         org.gms.server.setitem.SetItemManager.reload();
 
+        // 2026-11-18 天气系统：以 weather_* 表为唯一权威，启动全量加载配置快照并灌入
+        // WeatherService，随后广播在线玩家。放在 Server.init() 之后，世界/频道/PlayerStorage 已就绪。
+        org.gms.server.weather.WeatherConfigManager.reload();
+
         SpringDocConfigProperties springDocConfigProperties = applicationContext.getBean(SpringDocConfigProperties.class);
         SwaggerUiConfigProperties swaggerUiConfigProperties = applicationContext.getBean(SwaggerUiConfigProperties.class);
         Environment environment = applicationContext.getBean(Environment.class);

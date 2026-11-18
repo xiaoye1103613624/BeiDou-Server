@@ -358,6 +358,14 @@ public enum SendOpcode implements Opcode {
     DPT_TRACKER(0x3714), // 个人伤害统计
     LIMIT_BREAK_SYNC(0x3730), // 角色破功伤害上限同步（与客户端既有 opcode 一致）
 
+    // 2026-11-18 天气系统：世界昼夜时钟 + 天空状态 - LP_WeatherSync。
+    // 字段顺序以 org.gms.server.weather.WeatherPackets 为准，须与客户端 DLL weather.cpp 一致。
+    // 0x373C 按偶请求/奇回复约定保留为 recv twin，未使用；0x373D 双端已实测空闲。
+    WEATHER_SYNC(0x373D),
+    // 2026-11-18 天气系统：在玩家脚下放置预览路灯 - LP_LampPreview。
+    // 字段顺序以 org.gms.server.lamp.LampPackets 为准。0x373E 保留为 recv twin，未使用。
+    LAMP_PREVIEW(0x373F),
+
     WORLD_MAP_PLAYERS(0x178), // 世界地图 tooltip 玩家列表回复
     WORLD_MAP_DROP_RESULT(0x179), // 世界地图掉落查询回复（服务端→客户端）
 

@@ -65,7 +65,9 @@ import org.gms.net.server.task.PetFullnessTask;
 import org.gms.net.server.task.ServerMessageTask;
 import org.gms.net.server.task.TimedMapObjectTask;
 import org.gms.net.server.task.TimeoutTask;
+import org.gms.net.server.task.WeatherTask;
 import org.gms.net.server.task.WeddingReservationTask;
+import org.gms.server.weather.WeatherService;
 import org.gms.util.*;
 import org.gms.util.packets.Fishing;
 import org.slf4j.Logger;
@@ -219,6 +221,8 @@ public class World {
     private ScheduledFuture<?> partySearchSchedule;
     private ScheduledFuture<?> timeoutSchedule;
     private ScheduledFuture<?> hpDecSchedule;
+    /** Day/night + weather broadcast. See org.gms.net.server.task.WeatherTask. */
+    private ScheduledFuture<?> weatherSchedule;
 
     public World(int world, int flag, String eventmsg, float expRate, float dropRate, float bossDropRate, float mesoRate,
                  float questRate, float travelRate, float fishingRate) {
@@ -263,6 +267,14 @@ public class World {
         partySearchSchedule = tman.register(new PartySearchTask(this), SECONDS.toMillis(10), SECONDS.toMillis(10));
         timeoutSchedule = tman.register(new TimeoutTask(this), SECONDS.toMillis(10), SECONDS.toMillis(10));
         hpDecSchedule = tman.register(new CharacterHpDecreaseTask(this), GameConfig.getServerLong("map_damage_overtime_interval"), GameConfig.getServerLong("map_damage_overtime_interval"));
+
+        // 2026-11-18 天气系统：昼夜 + 天空广播。初始延迟取一个完整周期而非 0——
+        // 构造时世界尚未发布，delay 0 只会向空 PlayerStorage 广播。相位是墙钟纯函数，
+        // 首个登录玩家由 MapleMap.addPlayer 得到正确天空，不丢任何东西。
+        // 主动触发一次 msPerGameMinute() 强制 WeatherService 的类初始化在启动线程完成，
+        // 让 SEASON_WEIGHTS 的形状断言在拒绝启动时就暴露，而不是在首次 roll 时神秘失败。
+        WeatherService.msPerGameMinute();
+        weatherSchedule = tman.register(new WeatherTask(this), WeatherTask.INTERVAL_MS, WeatherTask.INTERVAL_MS);
 
         if (GameConfig.getServerBoolean("use_family_system")) {
             long timeLeft = Server.getTimeLeftForNextDay();
@@ -2185,6 +2197,11 @@ public class World {
         if (hpDecSchedule != null) {
             hpDecSchedule.cancel(false);
             hpDecSchedule = null;
+        }
+
+        if (weatherSchedule != null) {
+            weatherSchedule.cancel(false);
+            weatherSchedule = null;
         }
 
         players.disconnectAll();

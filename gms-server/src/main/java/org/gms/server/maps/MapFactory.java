@@ -31,6 +31,7 @@ import org.gms.server.life.LifeFactory;
 import org.gms.server.life.Monster;
 import org.gms.server.life.PlayerNPC;
 import org.gms.server.partyquest.GuardianSpawnPoint;
+import org.gms.server.weather.WeatherMapVisibility;
 import org.gms.util.DatabaseConnection;
 import org.gms.util.NumberTool;
 import org.gms.util.StringUtil;
@@ -328,6 +329,9 @@ public class MapFactory {
         }
 
         map.setBackgroundTypes(backTypes);
+        // 2026-11-18 天气系统：记录地图是否有可见天空（读最底层背景 bS/no），
+        // 必须在背景层读取完成之后调用。
+        WeatherMapVisibility.register(mapid, mapData);
         map.generateMapDropRangeCache();
 
         return map;
