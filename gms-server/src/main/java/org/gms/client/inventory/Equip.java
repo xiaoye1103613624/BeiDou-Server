@@ -77,6 +77,13 @@ public class Equip extends Item {
     private short str, dex, _int, luk, hp, mp, watk, matk, wdef, mdef, acc, avoid, hands, speed, jump, vicious;
     // 095 潜能/魔方：3 条主潜能 + 2 条 bonus 潜能（值为 PotentialOption 行 id，0 = 空）。
     private short potential1, potential2, potential3, bonusPotential1, bonusPotential2;
+    // ⑦ 095 强化三件套（Round 15）：火花(AdditionalOption) / 宝珠(Soul) / 星之力(StarForce)。
+    // 值语义与潜能一致：spark/soul 是词条 id（0 = 无），starForce 是星数 0..25。
+    // 与客户端 ItemParser.add_equip 尾部 5 字节严格对齐：short + short + byte。
+    @Getter
+    private short spark, soul;
+    @Getter
+    private byte starForce;
     private float itemExp;
     private int ringid = -1;
     private boolean wear = false;

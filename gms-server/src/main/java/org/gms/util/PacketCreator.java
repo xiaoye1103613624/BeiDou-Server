@@ -520,11 +520,18 @@ public class PacketCreator {
         p.writeShort(equip.getBonusPotential1());
         p.writeShort(equip.getBonusPotential2());
 
+        // ⑦ 095 强化三件套（Round 15）：火花(2B) + 宝珠(2B) + 星之力(1B)。
+        // 位置紧跟潜能 5×short 之后，与客户端 ItemParser.add_equip 的
+        // 「available() >= 5 才读」门控严格对齐 —— 少一处就会让包体错位。
+        p.writeShort(equip.getSpark());
+        p.writeShort(equip.getSoul());
+        p.writeByte(equip.getStarForce());
+
     }
 
     private static void addInventoryInfo(OutPacket p, Character chr) {
         for (byte i = 1; i <= 5; i++) {
-            p.writeByte(chr.getInventory(InventoryType.getByType(i)).getSlotLimit());
+            p.writeByte((byte) chr.getInventory(InventoryType.getByType(i)).getSlotLimit());  // 协议单字节：192=0xC0，客户端按uint8读=192
         }
         p.writeLong(getTime(-2));
         Inventory iv = chr.getInventory(InventoryType.EQUIPPED);
@@ -1844,6 +1851,71 @@ public class PacketCreator {
         return p;
     }
 
+    /**
+     * ⑥ 装备掉落特效：按「相对基础值的属性增益」给掉落装备分档。
+     * 口径 = E:\MXD\扩展改动\掉落特效\PacketCreator.java:2-37 getDropItemGrade
+     * （Δ四维/攻/防/命中/回避 + HP/MP 各 /10 后求和）。
+     * 档位收敛说明：参考公式阈值产出 0..5 六档，但参考客户端
+     * dropitemaura.cpp:24 的 g_gradeNames 只有 4 档（Rare/Epic/Unique/Legendary），
+     * 且 :244 只放行 nItemGrade ∈ [1,4] —— 最高分档 5 会被判成「无光环」，
+     * 属于参考实现自身的错位。这里把 ≥55 统一并入 4（Legendary），
+     * 保证「越好的装备光环越亮」单调成立。
+     * 返回 0 = 不上光环（普通装备/金币/非装备）；-1（负增益）同样按 0 处理，
+     * 避免「穿了反而变暗」的负反馈。base 缺失时按 0（参考修复版
+     * PacketCreator:6099-6101 的 null 保护）。
+     */
+    private static byte getDropItemGrade(MapItem drop) {
+        if (drop == null || drop.getItem() == null) {
+            return 0;
+        }
+        if (drop.getMeso() > 0) {
+            return 0;
+        }
+        if (!(drop.getItem() instanceof Equip equip)) {
+            return 0;
+        }
+
+        ItemInformationProvider ii = ItemInformationProvider.getInstance();
+        Equip base = (Equip) ii.getEquipById(equip.getItemId());
+
+        if (base == null) {
+            return 0;
+        }
+
+        int score = 0;
+
+        score += equip.getStr() - base.getStr();
+        score += equip.getDex() - base.getDex();
+        score += equip.getInt() - base.getInt();
+        score += equip.getLuk() - base.getLuk();
+
+        score += equip.getWatk() - base.getWatk();
+        score += equip.getMatk() - base.getMatk();
+
+        score += equip.getWdef() - base.getWdef();
+        score += equip.getMdef() - base.getMdef();
+
+        score += equip.getAcc() - base.getAcc();
+        score += equip.getAvoid() - base.getAvoid();
+
+        score += (equip.getHp() - base.getHp()) / 10;
+        score += (equip.getMp() - base.getMp()) / 10;
+
+        if (score < 6) {
+            return 0;
+        }
+        if (score < 23) {
+            return 1;   // Rare
+        }
+        if (score < 40) {
+            return 2;   // Epic
+        }
+        if (score < 55) {
+            return 3;   // Unique
+        }
+        return 4;       // Legendary（含参考的 55..69 与 ≥70 两档）
+    }
+
     public static Packet updateMapItemObject(MapItem drop, boolean giveOwnership) {
         OutPacket p = OutPacket.create(SendOpcode.DROP_ITEM_FROM_MAPOBJECT);
         p.writeByte(2);
@@ -1858,6 +1930,11 @@ public class PacketCreator {
         if (drop.getMeso() == 0) {
             addExpirationTime(p, drop.getItem().getExpiration());
         }
+        // ⑥ 掉落品质光环 grade（1 字节），必须紧跟在 playerDrop 之前。
+        // 客户端按「尾部剩余字节数 >= 2」判定本包是否带 grade
+        // （MapObjectHandlers.cpp 的 available() 版本门控），
+        // 因此旧服务端（1 字节尾）与新客户端、新服务端与旧客户端都能兼容。
+        p.writeByte(getDropItemGrade(drop));
         p.writeBool(!drop.isPlayerDrop());
         return p;
     }
@@ -1885,6 +1962,10 @@ public class PacketCreator {
         if (drop.getMeso() == 0) {
             addExpirationTime(p, drop.getItem().getExpiration());
         }
+        // ⑥ 掉落品质光环 grade（1 字节），位置与 updateMapItemObject 严格一致：
+        // 紧跟 playerDrop 之前。两个分支共用 opcode DROP_ITEM_FROM_MAPOBJECT，
+        // 少一处就会让 mod=2 的包体错位（客户端把 grade 当 playerdrop 读）。
+        p.writeByte(getDropItemGrade(drop));
         p.writeByte(drop.isPlayerDrop() ? 0 : 1); //pet EQP pickup
         return p;
     }
@@ -2510,7 +2591,7 @@ public class PacketCreator {
     public static Packet updateInventorySlotLimit(int type, int newLimit) {
         final OutPacket p = OutPacket.create(SendOpcode.INVENTORY_GROW);
         p.writeByte(type);
-        p.writeByte(newLimit);
+        p.writeByte((byte) newLimit);  // 协议单字节，192=0xC0；客户端 uint8 读回192
         return p;
     }
 
@@ -2858,6 +2939,12 @@ public class PacketCreator {
         for (Short s : medalQuests) {
             p.writeShort(s);
         }
+
+        // 2026-11-18：他人装备明细（个人情报「道具」子窗 + 悬浮 tooltip 用）。
+        // 原生 v83 CUIUserInfo 道具子窗展示对方穿戴装备；s9 此前 charInfo 省略此段导致子窗空白。
+        // 追加在包尾以保持向后兼容：旧/其它客户端在尾部 while(available) skip，不受影响。
+        // 复用 addCharEquips 的 (byte pos, int itemid)* + 0xFF 终止编码，与 spawn 装备一致。
+        addCharEquips(p, chr);
         return p;
     }
 
@@ -7729,6 +7816,42 @@ public class PacketCreator {
                 p.writeInt(t.value);
             }
         }
+    }
+
+    /**
+     * 战斗面板属性下发（0x175 SET_ITEM_FINAL_DAMAGE）。
+     * 字段序必须与客户端 Net/Handlers/CommonHandlers.cpp SetItemFinalDamageHandler 严格一致，
+     * 否则整包错位：short fd% + int skinId + 10×short(damR/boss/normal/ignPDR/ignMDR/cr/cd/padR/madR)
+     * + short fdCount(+short 各来源) + 3×short(drop/meso/reduce) + 可选 3×short(asr/buffTime/stance)。
+     */
+    public static Packet setItemFinalDamageBonus(org.gms.combat.stat.CombatStatProfile profile, int damageSkinId) {
+        OutPacket p = OutPacket.create(SendOpcode.SET_ITEM_FINAL_DAMAGE);
+        org.gms.combat.stat.CombatStatProfile pf = profile == null ? org.gms.combat.stat.CombatStatProfile.EMPTY : profile;
+        // 客户端把 final_damage_percent 作为单独字段显示；用连乘结果折算成百分比值
+        int fdPercent = (int) Math.round((pf.finalDamageMultiplier - 1.0) * 100.0);
+        p.writeShort(fdPercent);
+        p.writeInt(damageSkinId);
+        p.writeShort(pf.damR);
+        p.writeShort(pf.bossDamR);
+        p.writeShort(pf.normalDamR);
+        p.writeShort(pf.ignorePDR);
+        p.writeShort(pf.ignoreMDR);
+        p.writeShort(pf.critRate);
+        p.writeShort(pf.critDam);
+        p.writeShort(pf.padR);
+        p.writeShort(pf.madR);
+        // 多个最终伤害来源：逐条写 short（客户端跳过内容仅计数）
+        p.writeShort(pf.finalDamageSources.size());
+        for (int fd : pf.finalDamageSources) p.writeShort(fd);
+        // 掉落/金币/减伤：当前无来源，发 0（未来 Provider 扩展后在此填）
+        p.writeShort(0); // item_drop_prop
+        p.writeShort(0); // meso_drop_prop
+        p.writeShort(0); // damage_reduce
+        // 可选尾部：异常抗性/Buff 持续/稳如泰山，客户端做 available()>=6 守卫，发了不破坏旧端
+        p.writeShort(0); // asr_r
+        p.writeShort(0); // buff_time_r
+        p.writeShort(0); // stance_prop
+        return p;
     }
 
 }

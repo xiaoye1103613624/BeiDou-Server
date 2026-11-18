@@ -360,6 +360,14 @@ public enum SendOpcode implements Opcode {
 
     WORLD_MAP_PLAYERS(0x178), // 世界地图 tooltip 玩家列表回复
     WORLD_MAP_DROP_RESULT(0x179), // 世界地图掉落查询回复（服务端→客户端）
+
+    // 2026-11-12 ⑤ 套装系统：参考 E:\MXD\扩展改动\套装系统\README.md 的 0x175/0x176/0x179。
+    // 注意 0x178(376)/0x179(377) 已被 WORLD_MAP 占用，故 SET_SKILL_BONUS 改用 0x17A(378)，
+    // 避免与 WORLD_MAP_DROP_RESULT 撞号；0x177(375) 留给客户端→服务端请求（见 RecvOpcode）。
+    SET_ITEM_FINAL_DAMAGE(0x175),   // short 最终伤害% + int 伤害皮肤 id
+    SET_ITEM_SKILL_BONUS(0x176),    // count + {setId, enabled, mapleString}
+    SET_SKILL_BONUS(0x17A),         // count + {skillId, addLevel}
+
     DAMAGE_SKIN(0xF7), // 登录下发玩家选择的伤害皮肤ID（0=默认BasicEff）
     UPDATE_HPMPAALERT(0x1000), // 更新HP/MP/EXP警报
     ;

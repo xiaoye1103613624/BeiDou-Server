@@ -212,9 +212,25 @@ public class ItemInformationProvider {
             theData = cashStringData;
         } else if (itemId >= 2000000 && itemId < 3000000) {
             theData = consumeStringData;
-        } else if ((itemId >= 1010000 && itemId < 1040000) || (itemId >= 1122000 && itemId < 1123000) || (itemId >= 1132000 && itemId < 1133000) || (itemId >= 1142000 && itemId < 1143000)) {
+        } else if ((itemId >= 1010000 && itemId < 1040000)
+                || (itemId >= 1122000 && itemId < 1130000)
+                || (itemId >= 1132000 && itemId < 1140000)
+                || (itemId >= 1140000 && itemId < 1150000)
+                // 2026-11-12 高版本扩展装备号段（仅用户 7 项，S10 ItemInformationProvider:217-226）
+                // 不含 1162xxx 口袋（不在需求内，且 -33/-133 与宠物座位 BP33 冲突）。
+                || (itemId >= 1152000 && itemId < 1160000)  // 护肩
+                || (itemId >= 1182000 && itemId < 1190000)  // 徽章
+                || (itemId >= 1190000 && itemId < 1200000)  // 纹章
+                || (itemId >= 1202000 && itemId < 1210000)) // 图腾
+        {
             theData = eqpStringData;
             cat = "Eqp/Accessory";
+        } else if (itemId >= 1662000 && itemId < 1670000) {  // 机器人
+            theData = eqpStringData;
+            cat = "Eqp/Android";
+        } else if (itemId >= 1672000 && itemId < 1680000) {  // 心脏
+            theData = eqpStringData;
+            cat = "Eqp/Heart";
         } else if (itemId >= 1000000 && itemId < 1010000) {
             theData = eqpStringData;
             cat = "Eqp/Cap";
@@ -518,6 +534,32 @@ public class ItemInformationProvider {
     protected String getEquipmentSlot(int itemId) {
         if (equipmentSlotCache.containsKey(itemId)) {
             return equipmentSlotCache.get(itemId);
+        }
+
+        // 2026-11-12 装备槽位扩展：高版本装备的 WZ islot 常常是错的
+        //（119 纹章仍写 Si、115 护肩缺项等），按 prefix 强制覆盖。
+        // 口径 = E:\project\BeiDou-Server_S10\...\ItemInformationProvider.java:597-610。
+        // 客户端 Data/EquipData.cpp 的同名 prefix 表与本表逐项对齐。
+        //
+        // ⚠️ 用户追加约束「不与宠物装备冲突、不影响原始装备逻辑」：
+        //   · 只覆盖用户 7 项里的新增号段（115/118/119/120/166/167）。
+        //   · 不覆盖 109（盾牌）：既有 WZ islot=Si 已正确，覆盖等于动原始链路。
+        //   · 不覆盖 134/135：live Character/*.img 里 prefix 134 有 111 个原始武器，
+        //     覆盖会把它们改判成辅助武器。
+        //   · 不加 116 口袋：-33 / -133 归一化后是 BP33（宠物座位），会串宠物装备。
+        final int slotPrefix = itemId / 10000;
+        final String forcedSlot = switch (slotPrefix) {
+            case 115 -> "Sh";        // 护肩 1152xxx
+            case 118 -> "Ba";        // 徽章 1182xxx
+            case 119 -> "Em";        // 纹章 1192xxx
+            case 120 -> "To";        // 图腾 1202xxx
+            case 166 -> "Dr";        // 机器人 1662xxx
+            case 167 -> "Ht";        // 心脏 1672xxx
+            default -> null;
+        };
+        if (forcedSlot != null) {
+            equipmentSlotCache.put(itemId, forcedSlot);
+            return forcedSlot;
         }
 
         String ret = "";
@@ -1323,7 +1365,16 @@ public class ItemInformationProvider {
 
     public int[][] getSummonMobs(int itemId) {
         Data data = getItemData(itemId);
-        int theInt = data.getChildByPath("mob").getChildren().size();
+        // 崩溃防护：部分礼包/卡片 itemId 无 mob 子节点，data 或 mob 为 null 时直接返回空数组，
+        // 避免 UseSummonBagHandler 调用链上 getChildren() 触发 NPE 导致服务端闪退。
+        if (data == null) {
+            return new int[0][0];
+        }
+        Data mob = data.getChildByPath("mob");
+        if (mob == null) {
+            return new int[0][0];
+        }
+        int theInt = mob.getChildren().size();
         int[][] mobs2spawn = new int[theInt][2];
         for (int x = 0; x < theInt; x++) {
             mobs2spawn[x][0] = DataTool.getIntConvert("mob/" + x + "/id", data);
