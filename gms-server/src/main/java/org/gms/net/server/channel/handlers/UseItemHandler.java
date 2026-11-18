@@ -102,6 +102,9 @@ public final class UseItemHandler extends AbstractPacketHandler {
 
             if (toUse.getItemId() != ItemId.HAPPY_BIRTHDAY) {
                 ii.getItemEffect(toUse.getItemId()).applyTo(chr);
+                if (toUse.getItemId() / 10000 == 238) {// 手动使用怪物卡片也入图鉴
+                    chr.getMonsterBook().addCard(c, toUse.getItemId());
+                }
             } else {
                 StatEffect mse = ii.getItemEffect(toUse.getItemId());
                 for (Character player : chr.getMap().getCharacters()) {
