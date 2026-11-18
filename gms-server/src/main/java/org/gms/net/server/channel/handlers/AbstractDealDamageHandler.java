@@ -28,6 +28,8 @@ import org.gms.client.Skill;
 import org.gms.client.SkillFactory;
 import org.gms.client.autoban.AutobanFactory;
 import org.gms.client.status.MonsterStatus;
+import org.gms.combat.damage.DamageCalculator;
+import org.gms.combat.stat.CombatStatProfile;
 import org.gms.client.status.MonsterStatusEffect;
 import org.gms.config.GameConfig;
 import org.gms.config.DamageLinesConfig;
@@ -1012,6 +1014,15 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
                 }
             }
 
+            // 战斗属性 Profile：在 calcDmgMax 上限里补回客户端未算的乘区（attack%/damage%/fd%/无视防御），
+            // 否则开 fdR/bossR 的合法玩家会被 1.5x/5x 阈值误判为外挂。热点只读缓存，不在此扫装备。
+            final CombatStatProfile combatProfile = chr.getCombatStatProfile();
+            final boolean magicAttack = ret.magic;
+            final double profileAttackMul = combatProfile.attackPercentMultiplier(magicAttack);
+            final double profileDamageMul = combatProfile.damagePercentMultiplier(monster == null ? null : monster.getStats());
+            final double profileFinalMul = combatProfile.finalDamageMultiplier;
+            final double profileCritMul = canCrit ? DamageCalculator.maxCritMultiplier(combatProfile) : 1.0;
+
             for (int j = 0; j < ret.numDamage; j++) {
                 Long parsedLine = readDamageLine(p);
                 long damage = parsedLine == null ? 0L : Math.abs(parsedLine);
@@ -1041,30 +1052,35 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
                     hitDmgMax = 82569000; // 30% of Max HP of strongest Dojo boss
                 }
 
-                long maxWithCrit = hitDmgMax;
-                if (canCrit) // They can crit, so up the max.
-                {
-                    maxWithCrit *= 2;
+                // 把客户端未算的战斗属性乘区补进上限：attack% × damage% × final% × 官方暴击倍率。
+                // 只放宽上限（防误封），不缩小，避免 Profile 语义差异导致合法伤害被判外挂。
+                double buffered = hitDmgMax * profileAttackMul * profileDamageMul * profileFinalMul;
+                long maxWithCrit = (long) Math.ceil(buffered * profileCritMul);
+
+                // 防篡改：两种伤害行模式都做幅度校验，maxWithCrit 已含 Profile 乘区（防误封）。
+                // 灰度策略：alert 全开（可观测），addPoint 仅在 legacy（longLines 模式先只告警收集误报率）。
+                // 这样既满足"服务端校验"，又不会因高版本/12字节模式的数值差异直接误封。
+                String abuseInfo = "DMG: " + damage + " MaxDMG: " + maxWithCrit + " SID: " + ret.skill
+                        + " MobID: " + (monster != null ? monster.getId() : "null")
+                        + " Map: " + chr.getMap().getMapName() + " (" + chr.getMapId() + ")"
+                        + " [" + (longLines ? "long" : "legacy") + "] " + DamageCalculator.profileSummary(combatProfile);
+
+                // Warn if the damage is over 1.5x what we calculated above.
+                if (damage > maxWithCrit * 1.5) {
+                    AutobanFactory.DAMAGE_HACK.alert(chr, abuseInfo);
+                }
+                // 5x 硬阈值：legacy 直接记 AB 分；longLines 仅告警（灰度）。
+                if (damage > maxWithCrit * 5) {
+                    if (!longLines) {
+                        AutobanFactory.DAMAGE_HACK.addPoint(chr.getAutoBanManager(), abuseInfo);
+                    } else {
+                        AutobanFactory.DAMAGE_HACK.alert(chr, "5x " + abuseInfo);
+                    }
                 }
 
-                // 12 字节模式下按用户决议移除「幅度 DAMAGE_HACK」：伤害上限由
-                // 客户端 2^53 与服务端 cap 共同约束，旧的 calcDmgMax 只作为
-                // 遗留校验参考；legacy 模式保留原有反外挂行为不变。
-                if (!longLines) {
-                    // Warn if the damage is over 1.5x what we calculated above.
-                    if (damage > maxWithCrit * 1.5) {
-                        AutobanFactory.DAMAGE_HACK.alert(chr, "DMG: " + damage + " MaxDMG: " + maxWithCrit + " SID: " + ret.skill + " MobID: " + (monster != null ? monster.getId() : "null") + " Map: " + chr.getMap().getMapName() + " (" + chr.getMapId() + ")");
-                    }
-
-                    // Add a ab point if its over 5x what we calculated.
-                    if (damage > maxWithCrit * 5) {
-                        AutobanFactory.DAMAGE_HACK.addPoint(chr.getAutoBanManager(), "DMG: " + damage + " MaxDMG: " + maxWithCrit + " SID: " + ret.skill + " MobID: " + (monster != null ? monster.getId() : "null") + " Map: " + chr.getMap().getMapName() + " (" + chr.getMapId() + ")");
-                    }
-
-                    if (canCrit && damage > hitDmgMax) {
-                        // legacy 暴击由服务端按阈值反推，广播时用负数编码。
-                        critical = true;
-                    }
+                if (!longLines && canCrit && damage > hitDmgMax) {
+                    // legacy 暴击由服务端按阈值反推，广播时用负数编码。
+                    critical = true;
                 }
 
                 if (effect != null) {

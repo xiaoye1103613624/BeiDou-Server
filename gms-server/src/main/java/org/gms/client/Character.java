@@ -277,6 +277,25 @@ public class Character extends AbstractCharacterObject {
     public static final long MAX_LIMIT_BREAK = 2_100_000_000L;
     @Getter
     private long limitBreak = DEFAULT_LIMIT_BREAK;
+
+    // 战斗属性 Profile 缓存（高版本伤害属性）：在套装/换装重算时刷新，伤害校验热点只读，避免每次攻击扫装备。
+    private transient volatile org.gms.combat.stat.CombatStatProfile combatStatProfile = org.gms.combat.stat.CombatStatProfile.EMPTY;
+
+    /** 供伤害校验热点读取；换装/套装重算时由 refreshCombatProfile 更新。 */
+    public org.gms.combat.stat.CombatStatProfile getCombatStatProfile() {
+        return combatStatProfile;
+    }
+
+    /** 重新聚合多来源战斗属性（当前仅套装来源有真实数据，其余 Provider 占位）。 */
+    public void refreshCombatProfile() {
+        try {
+            this.combatStatProfile = org.gms.combat.provider.CombatProfileService.resolve(this);
+        } catch (Throwable t) {
+            // 启动早期/缓存未就绪时保持 EMPTY，绝不让属性刷新影响属性重算主流程
+            this.combatStatProfile = org.gms.combat.stat.CombatStatProfile.EMPTY;
+        }
+    }
+
     private transient int localstr, localdex, localluk, localint_, localmagic, localwatk;
     private transient int equipmaxhp, equipmaxmp, equipstr, equipdex, equipluk, equipint_, equipmagic, equipwatk, localchairhp, localchairmp;
     private int localchairrate;
@@ -596,7 +615,7 @@ public class Character extends AbstractCharacterObject {
         savedLocations = new SavedLocation[SavedLocationType.values().length];
 
         for (InventoryType type : InventoryType.values()) {
-            byte b = 24;
+            short b = 24;  // 上限×2：esp. USE/SETUP/ETC 升到 192（byte 会溢出成 -64）
             if (type == InventoryType.CASH) {
                 b = 96;
             }
@@ -2788,6 +2807,15 @@ public class Character extends AbstractCharacterObject {
         }
     }
 
+    /** 下发战斗面板属性 0x175（fdR/damR/bossR/无视防御/暴击等），换装/登录/热更时调用。 */
+    public void sendCombatPanelStats() {
+        try {
+            sendPacket(PacketCreator.setItemFinalDamageBonus(getCombatStatProfile(), getDamageSkin()));
+        } catch (Exception ignored) {
+            // 启动早期/缓存未就绪时跳过，不影响属性主流程
+        }
+    }
+
     public void equipChanged() {
         getMap().broadcastUpdateCharLookMessage(this, this);
         equipchanged = true;
@@ -2799,6 +2827,8 @@ public class Character extends AbstractCharacterObject {
         } catch (Exception ignored) {
             // 套装缓存未就绪时跳过
         }
+        // 战斗面板属性随换装同步（Profile 已在 updateLocalStats 中刷新）
+        sendCombatPanelStats();
         if (getMessenger() != null) {
             getWorldServer().updateMessenger(getMessenger(), getName(), getWorld(), client.getChannel());
         }
@@ -3699,6 +3729,13 @@ public class Character extends AbstractCharacterObject {
     }
 
     public boolean cancelEffect(StatEffect effect, boolean overwrite, long startTime) {
+        // 空 effect 防御：客户端 CancelItemEffectHandler 曾发 -skillid（7位技能id被误当道具），
+        // getItemEffect(-skillid) 返回 null，原样下沉到 extractCurrentBuffStats 触发
+        // NPE: getBuffSourceId() because "effect" is null（out1.log 37 次）。
+        // 找不到效果时无可取消，直接返回失败，避免整个 handler 崩溃。
+        if (effect == null) {
+            return false;
+        }
         boolean ret;
 
         prtLock.lock();
@@ -6968,10 +7005,10 @@ public class Character extends AbstractCharacterObject {
             cdo.setMountexp(chr.getMapleMount().getExp());
             cdo.setMounttiredness(chr.getMapleMount().getTiredness());
         }
-        cdo.setEquipslots((int) chr.getSlots(0));
-        cdo.setUseslots((int) chr.getSlots(1));
-        cdo.setSetupslots((int) chr.getSlots(2));
-        cdo.setEtcslots((int) chr.getSlots(3));
+        cdo.setEquipslots((int) chr.getSlots(InventoryType.EQUIP.getType()));
+        cdo.setUseslots((int) chr.getSlots(InventoryType.USE.getType()));
+        cdo.setSetupslots((int) chr.getSlots(InventoryType.SETUP.getType()));
+        cdo.setEtcslots((int) chr.getSlots(InventoryType.ETC.getType()));
         // todo 未完成
         return cdo;
     }
@@ -7285,9 +7322,12 @@ public class Character extends AbstractCharacterObject {
 
             // 2026-11-18 套装系统：以 xy_set_item 为权威，穿戴件数达标后注入固定数值。
             // 放在 recalcEquipStats() 之后、buff 叠加之前，与装备属性同一层生效。
-            // 战斗百分比（damR/bdR/fdR 等）本阶段只下发展示，不注入本端伤害计算。
+            // 战斗百分比（damR/bdR/fdR 等）由 CombatStatProfile 聚合，供伤害校验/发包消费，
+            // 不直接改固定属性；与套装固定数值同一时机刷新。
+            org.gms.server.setitem.SetBonus sbForProfile = null;
             try {
                 org.gms.server.setitem.SetBonus sb = org.gms.server.setitem.SetItemManager.getTotalSetBonus(this);
+                sbForProfile = sb;
                 if (sb != null) {
                     localstr += sb.str;
                     localdex += sb.dex;
@@ -7300,6 +7340,12 @@ public class Character extends AbstractCharacterObject {
                 }
             } catch (Exception ignored) {
                 // 套装缓存尚未加载（启动早期）时跳过，不影响正常属性重算
+            }
+            // 复用本次已算出的 SetBonus，避免为聚合 Profile 再次扫描装备
+            try {
+                this.combatStatProfile = org.gms.combat.provider.CombatProfileService.resolve(this, sbForProfile);
+            } catch (Throwable ignored) {
+                this.combatStatProfile = org.gms.combat.stat.CombatStatProfile.EMPTY;
             }
 
             localmagic = Math.min(localmagic, 2000);
@@ -8632,13 +8678,13 @@ public class Character extends AbstractCharacterObject {
         }
     }
 
-    public byte getSlots(int type) {
+    public short getSlots(int type) {
         return type == InventoryType.CASH.getType() ? 96 : inventory[type].getSlotLimit();
     }
 
     public boolean canGainSlots(int type, int slots) {
         slots += inventory[type].getSlotLimit();
-        return slots <= 96;
+        return slots <= 192;  // 上限×2：原 96 → 192
     }
 
     public boolean gainSlots(int type, int slots) {

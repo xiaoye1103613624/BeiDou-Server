@@ -241,6 +241,11 @@ public final class PlayerLoggedinHandler extends AbstractPacketHandler {
             } catch (Exception ignored) {
                 // 套装缓存未就绪时跳过
             }
+            // 战斗面板属性 0x175：登录时下发一次（Profile 由 updateLocalStats 已刷新）
+            try {
+                player.sendCombatPanelStats();
+            } catch (Exception ignored) {
+            }
             cserv.addPlayer(player);
             wserv.addPlayer(player);
             player.setEnteredChannelWorld();

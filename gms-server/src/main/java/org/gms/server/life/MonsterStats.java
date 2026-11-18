@@ -53,6 +53,9 @@ public class MonsterStats {
     public List<loseItem> loseItem = null;
     public selfDestruction selfDestruction = null;
     public int fixedStance = 0;
+    /** 物理/魔法防御率（%），对应高版本 WZ PDRate / MDRate；v83 WZ 无此节点时保持 0，
+     *  calcDmgMax 走 DefenseCalculator.convertFixedDefenseToRate(PDDamage/MDDamage) 兜底。 */
+    public int pdr, mdr;
     public boolean friendly;
     public int movetype = -1;    //怪物类型，-1=未知，0=stand（陆地），1=fly（飞天）
     public int imgwidth = 0;     //第一帧图片宽度
@@ -125,6 +128,22 @@ public class MonsterStats {
 
     public boolean isBoss() {
         return boss;
+    }
+
+    public int getPdr() {
+        return pdr;
+    }
+
+    public void setPdr(int pdr) {
+        this.pdr = Math.max(0, Math.min(100, pdr));
+    }
+
+    public int getMdr() {
+        return mdr;
+    }
+
+    public void setMdr(int mdr) {
+        this.mdr = Math.max(0, Math.min(100, mdr));
     }
 
     public void setFfaLoot(boolean ffaLoot) {
