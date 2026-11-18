@@ -44,7 +44,7 @@ public final class ReportHandler extends AbstractPacketHandler {
         int type = p.readByte(); //00 = Illegal program claim, 01 = Conversation claim
         String victim = p.readString();
         int reason = p.readByte();
-        String description = p.readString();
+        String description = sanitize(p.readString());
         if (type == 0) {
             if (c.getPlayer().getPossibleReports() > 0) {
                 if (c.getPlayer().getMeso() > 299) {
@@ -60,10 +60,11 @@ public final class ReportHandler extends AbstractPacketHandler {
             }
             Server.getInstance().broadcastGMMessage(c.getWorld(), PacketCreator.serverNotice(6, victim + " was reported for: " + description));
             addReport(c.getPlayer().getId(), Character.getIdByName(victim), 0, description, "");
+            c.sendPacket(PacketCreator.reportResponse((byte) 0)); // 成功也回执（0=成功）
         } else if (type == 1) {
             String chatlog = p.readString();
             if (chatlog == null) {
-                return;
+                chatlog = ""; // InPacket.readString 返回空串而非 null；保留兜底
             }
             if (c.getPlayer().getPossibleReports() > 0) {
                 if (c.getPlayer().getMeso() > 299) {
@@ -73,12 +74,24 @@ public final class ReportHandler extends AbstractPacketHandler {
                     c.sendPacket(PacketCreator.reportResponse((byte) 4));
                     return;
                 }
+            } else {
+                // 对齐 type==0：次数用尽应拒绝并回执，避免穿透写库
+                c.sendPacket(PacketCreator.reportResponse((byte) 2));
+                return;
             }
             Server.getInstance().broadcastGMMessage(c.getWorld(), PacketCreator.serverNotice(6, victim + " was reported for: " + description));
             addReport(c.getPlayer().getId(), Character.getIdByName(victim), reason, description, chatlog);
+            c.sendPacket(PacketCreator.reportResponse((byte) 0)); // 成功回执
         } else {
             Server.getInstance().broadcastGMMessage(c.getWorld(), PacketCreator.serverNotice(6, c.getPlayer().getName() + " is probably packet editing. Got unknown report type, which is impossible."));
         }
+    }
+
+    /** 举报描述清洗：去掉换行/控制字符并限长，防止 GM 广播被注入刷屏。 */
+    private static String sanitize(String s) {
+        if (s == null) return "";
+        String cleaned = s.replaceAll("[\\r\\n\\t\\x00-\\x1f]", " ").trim();
+        return cleaned.length() > 200 ? cleaned.substring(0, 200) : cleaned;
     }
 
     private void addReport(int reporterid, int victimid, int reason, String description, String chatlog) {
