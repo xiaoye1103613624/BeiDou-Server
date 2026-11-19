@@ -25,6 +25,65 @@ public class WeatherConfigService {
     private final WeatherMapRegionMapper mapRegionMapper;
     private final WeatherSeasonWeightMapper seasonMapper;
     private final WeatherOverrideMapper overrideMapper;
+    private final WeatherTimingConfigMapper timingMapper;
+
+    // ---- timing（s9 V1.9.10：昼夜长度/重roll间隔/广播周期 单行配置）----
+
+    /** 时序边界校验（与需求一致）：非法直接抛 IllegalArgumentException 由 GlobalExceptionHandler 转错误响应。 */
+    private static void requireRange(Integer v, int min, int max, String name) {
+        if (v == null) throw new IllegalArgumentException(name + " required");
+        if (v < min || v > max) {
+            throw new IllegalArgumentException(
+                    name + " out of range [" + min + "," + max + "]: " + v);
+        }
+    }
+
+    public WeatherTimingConfigDO getTiming() {
+        WeatherTimingConfigDO row = pickTimingRow();
+        if (row != null) return row;
+        // 表空兜底（只读合成默认，不写库）：与代码默认值逐项一致，web 侧永远有可编辑的表单初值
+        return WeatherTimingConfigDO.builder()
+                .dayLengthMinutes(240).rollIntervalMinutes(15).broadcastIntervalSeconds(60)
+                .enabled(1).remark("代码默认（库中无 timing 行）").build();
+    }
+
+    /** 约定单行；存在多行时取 id 最小的一条，行为确定。 */
+    private WeatherTimingConfigDO pickTimingRow() {
+        List<WeatherTimingConfigDO> rows = timingMapper.selectAll();
+        WeatherTimingConfigDO pick = null;
+        for (WeatherTimingConfigDO row : rows) {
+            if (row == null) continue;
+            if (pick == null || (row.getId() != null && pick.getId() != null
+                    && row.getId() < pick.getId())) {
+                pick = row;
+            }
+        }
+        return pick;
+    }
+
+    /** 保存时序配置：校验 → 单行 upsert → reload 热更（day/roll 即时生效；broadcast 重启生效）。 */
+    @Transactional(rollbackFor = Exception.class)
+    public void saveTiming(WeatherTimingConfigDO dto) {
+        if (dto == null) throw new IllegalArgumentException("timing config required");
+        requireRange(dto.getDayLengthMinutes(), 10, 1440, "dayLengthMinutes");
+        requireRange(dto.getRollIntervalMinutes(), 1, 720, "rollIntervalMinutes");
+        requireRange(dto.getBroadcastIntervalSeconds(), 10, 600, "broadcastIntervalSeconds");
+        if (dto.getEnabled() != null && dto.getEnabled() != 0 && dto.getEnabled() != 1) {
+            throw new IllegalArgumentException("enabled must be 0 or 1");
+        }
+        dto.setUpdateTime(new Date());
+        if (dto.getId() == null) {
+            WeatherTimingConfigDO ex = pickTimingRow();
+            if (ex != null) dto.setId(ex.getId());
+        }
+        if (dto.getId() == null) {
+            if (dto.getCreateTime() == null) dto.setCreateTime(new Date());
+            timingMapper.insert(dto);
+        } else {
+            timingMapper.update(dto);
+        }
+        reload();
+    }
 
     // ---- region ----
     public List<WeatherRegionDO> listRegions() {
@@ -173,6 +232,10 @@ public class WeatherConfigService {
         m.put("seasonWeights", listSeasonWeights().size());
         m.put("mapRegions", listMapRegions().size());
         m.put("overrideRecords", listOverrides().size());
+        // 当前生效时序（reload 后即时值；broadcast 项为配置值，实际周期重启后生效）
+        m.put("dayLengthMs", WeatherService.DAY_LENGTH_MS);
+        m.put("rollIntervalMs", WeatherService.ROLL_INTERVAL_MS);
+        m.put("broadcastIntervalMs", WeatherService.BROADCAST_INTERVAL_MS);
         return m;
     }
 }

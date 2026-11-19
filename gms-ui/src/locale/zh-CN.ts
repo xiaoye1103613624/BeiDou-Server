@@ -10,6 +10,7 @@ import account from '@/views/account/locale/zh-CN';
 import login from '@/views/login/locale/zh-CN';
 import inventory from '@/views/game/inventory/locale/zh-CN';
 import autoban from '@/views/game/autoban/locale/zh-CN';
+import weather from '@/views/game/weather/locale/zh-CN';
 import baseConfig from './zh-CN/base';
 
 export default {
@@ -61,4 +62,5 @@ export default {
   ...inventory,
   ...config,
   ...autoban,
+  ...weather,
 };

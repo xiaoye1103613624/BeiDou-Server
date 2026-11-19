@@ -99,6 +99,23 @@ public class WeatherController {
         return ResultBody.success(null);
     }
 
+    // ---- timing ----
+    @Tag(name = "/weather/" + ApiConstant.LATEST)
+    @Operation(summary = "获取天气时序配置（昼夜长度/重roll间隔/广播周期；库空时返回代码默认）")
+    @GetMapping("/{v}/timing")
+    public ResultBody<WeatherTimingConfigDO> timingGet(@PathVariable("v") String v) {
+        return ResultBody.success(weatherConfigService.getTiming());
+    }
+
+    @Tag(name = "/weather/" + ApiConstant.LATEST)
+    @Operation(summary = "保存天气时序配置（校验范围后写库并自动热更；广播周期下次重启生效）")
+    @PostMapping("/{v}/timing/save")
+    public ResultBody<Object> timingSave(@PathVariable("v") String v,
+                                          @RequestBody SubmitBody<WeatherTimingConfigDO> request) {
+        weatherConfigService.saveTiming(request.getData());
+        return ResultBody.success(request, null);
+    }
+
     // ---- override ----
     @Tag(name = "/weather/" + ApiConstant.LATEST)
     @Operation(summary = "获取 override 记录列表")

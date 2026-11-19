@@ -19,8 +19,17 @@ import org.gms.server.weather.WeatherService;
  */
 public class WeatherTask extends BaseTask implements Runnable {
 
-    /** Broadcast period. Also the granularity at which a due weather roll is noticed. */
-    public static final long INTERVAL_MS = 60L * 1000L;
+    /**
+     * Broadcast period. Also the granularity at which a due weather roll is noticed.
+     * s9 timing config (2026-11-18, V1.9.10): no longer a hard constant — reads
+     * WeatherService.broadcastIntervalMs(), which the DB snapshot populates.
+     * Reschedule semantics: World only reads this once at startup when registering
+     * the timer, so a web change to broadcast_interval_seconds takes effect on the
+     * NEXT server restart (running timers are deliberately not rescheduled here).
+     */
+    public static long intervalMs() {
+        return WeatherService.broadcastIntervalMs();
+    }
 
     public WeatherTask(World world) {
         super(world);

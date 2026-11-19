@@ -10,6 +10,7 @@ import account from '@/views/account/locale/en-US';
 import login from '@/views/login/locale/en-US';
 import inventory from '@/views/game/inventory/locale/en-US';
 import autoban from '@/views/game/autoban/locale/en-US';
+import weather from '@/views/game/weather/locale/en-US';
 import base from './en-US/base';
 
 export default {
@@ -58,4 +59,5 @@ export default {
   ...inventory,
   ...config,
   ...autoban,
+  ...weather,
 };

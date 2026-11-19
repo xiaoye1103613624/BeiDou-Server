@@ -46,6 +46,56 @@ public final class WeatherConfigManager implements WeatherService.ConfigProvider
     private static WeatherOverrideMapper overrideMapper() {
         return ServerManager.getApplicationContext().getBean(WeatherOverrideMapper.class);
     }
+    private static WeatherTimingConfigMapper timingMapper() {
+        return ServerManager.getApplicationContext().getBean(WeatherTimingConfigMapper.class);
+    }
+
+    // ---- 时序参数边界（与 WeatherConfigService 校验一致；Manager 侧兜底再夹一次，
+    //      脏行/越界字段单项回退代码默认，不让一条坏配置把时钟拽飞）----
+    static final int DAY_LENGTH_MINUTES_MIN = 10, DAY_LENGTH_MINUTES_MAX = 1440;
+    static final int ROLL_INTERVAL_MINUTES_MIN = 1, ROLL_INTERVAL_MINUTES_MAX = 720;
+    static final int BROADCAST_SECONDS_MIN = 10, BROADCAST_SECONDS_MAX = 600;
+
+    /** 读单行 timing 配置并换算为毫秒；字段缺失/禁用/越界 → null（=该参数用代码默认）。 */
+    private static Long[] readTimingMillis() {
+        Integer dayMin = null, rollMin = null, bcSec = null;
+        try {
+            List<WeatherTimingConfigDO> rows = timingMapper().selectAll();
+            WeatherTimingConfigDO pick = null;
+            for (WeatherTimingConfigDO row : rows) {
+                if (row == null || (row.getEnabled() != null && row.getEnabled() == 0)) continue;
+                // 约定单行；若出现多行取 id 最小的一条，行为确定
+                if (pick == null || (row.getId() != null && pick.getId() != null
+                        && row.getId() < pick.getId())) {
+                    pick = row;
+                }
+            }
+            if (pick != null) {
+                if (pick.getDayLengthMinutes() != null
+                        && pick.getDayLengthMinutes() >= DAY_LENGTH_MINUTES_MIN
+                        && pick.getDayLengthMinutes() <= DAY_LENGTH_MINUTES_MAX) {
+                    dayMin = pick.getDayLengthMinutes();
+                }
+                if (pick.getRollIntervalMinutes() != null
+                        && pick.getRollIntervalMinutes() >= ROLL_INTERVAL_MINUTES_MIN
+                        && pick.getRollIntervalMinutes() <= ROLL_INTERVAL_MINUTES_MAX) {
+                    rollMin = pick.getRollIntervalMinutes();
+                }
+                if (pick.getBroadcastIntervalSeconds() != null
+                        && pick.getBroadcastIntervalSeconds() >= BROADCAST_SECONDS_MIN
+                        && pick.getBroadcastIntervalSeconds() <= BROADCAST_SECONDS_MAX) {
+                    bcSec = pick.getBroadcastIntervalSeconds();
+                }
+            }
+        } catch (Exception e) {
+            // 表缺失（migration 未跑）等：整体回退默认，不阻断其余维度热更
+            log.warn("[Weather] timing read failed, using code defaults", e);
+        }
+        return new Long[]{
+                dayMin == null ? null : dayMin * 60_000L,
+                rollMin == null ? null : rollMin * 60_000L,
+                bcSec == null ? null : bcSec * 1_000L};
+    }
 
     /** 启动/热更全量加载：读 DB → 构建不可变快照 → 原子替换 → 灌入 WeatherService → 广播。 */
     public static synchronized void reload() {
@@ -114,6 +164,14 @@ public final class WeatherConfigManager implements WeatherService.ConfigProvider
 
         // 灌入快照 + 应用仍生效的 override 到 WeatherService 的原子量（不动 minuteOfDay 函数体）
         WeatherService.setConfigProvider(PROVIDER);
+        // s9 timing config：每次 reload 先还原代码默认，再灌 DB 有效值——
+        // 行禁用/删除时也能干净回退，不会残留上一次的自定义值。
+        WeatherService.resetTimingToDefaults();
+        Long[] timing = readTimingMillis();
+        WeatherService.applyTiming(timing[0], timing[1], timing[2]);
+        log.info("[Weather] timing day={}ms roll={}ms broadcast={}ms (broadcast restart-only)",
+                WeatherService.DAY_LENGTH_MS, WeatherService.ROLL_INTERVAL_MS,
+                WeatherService.BROADCAST_INTERVAL_MS);
         applyOverride(activeOverride);
         broadcastAll();
     }

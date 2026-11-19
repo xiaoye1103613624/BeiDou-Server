@@ -146,17 +146,33 @@ public final class WeatherService {
     // ---------------------------------------------------------------- the clock
 
     /**
-     * Real milliseconds in one in-game day. Four real hours means an in-game minute is
-     * ten real seconds, a full night runs about 100 real minutes, and a player in a
-     * typical session sees the sky change at least once.
+     * Default real milliseconds in one in-game day. Four real hours means an in-game
+     * minute is ten real seconds, a full night runs about 100 real minutes, and a
+     * player in a typical session sees the sky change at least once.
+     * s9 timing config (2026-11-18, V1.9.10): DB 无行/禁用/越界时的回退默认值。
      */
-    public static final long DAY_LENGTH_MS = 4L * 60L * 60L * 1000L;
+    public static final long DEFAULT_DAY_LENGTH_MS = 4L * 60L * 60L * 1000L;
+
+    /** 默认自动重 roll 间隔：15 分钟。 */
+    public static final long DEFAULT_ROLL_INTERVAL_MS = 15L * 60L * 1000L;
+
+    /** 默认天气广播周期：60 秒。 */
+    public static final long DEFAULT_BROADCAST_INTERVAL_MS = 60L * 1000L;
+
+    /**
+     * Real milliseconds in one in-game day. DB 可配（weather_timing_config.day_length_minutes），
+     * 由 WeatherConfigManager.reload() 经 {@link #applyTiming} 原子换值；volatile 保证
+     * minuteOfDay 立即可见新值。时钟仍是墙钟纯函数 floorMod(now, DAY_LENGTH_MS)——
+     * 没有任何计数器或累加状态，热更换长度只让相位在同一毫秒统一跳变。
+     */
+    public static volatile long DAY_LENGTH_MS = DEFAULT_DAY_LENGTH_MS;
 
     public static final int MINUTES_PER_DAY = 1440;
 
     /** Real milliseconds per in-game minute. The client advances its own clock by this. */
     public static int msPerGameMinute() {
-        return (int) (DAY_LENGTH_MS / MINUTES_PER_DAY);
+        long dayLength = DAY_LENGTH_MS; // 本地缓存：同一次计算内一致，避免热更瞬间撕裂
+        return (int) (dayLength / MINUTES_PER_DAY);
     }
 
     /**
@@ -176,8 +192,9 @@ public final class WeatherService {
 
     /** The unforced clock, for showing a GM what the time would be without the override. */
     public static int wallClockMinuteOfDay() {
-        long intoDay = Math.floorMod(System.currentTimeMillis(), DAY_LENGTH_MS);
-        return (int) ((intoDay * MINUTES_PER_DAY) / DAY_LENGTH_MS);
+        long dayLength = DAY_LENGTH_MS; // 单次读取本地缓存：floorMod 与缩放用同一个值，热更不撕裂
+        long intoDay = Math.floorMod(System.currentTimeMillis(), dayLength);
+        return (int) ((intoDay * MINUTES_PER_DAY) / dayLength);
     }
 
     // ------------------------------------------------------------ time override
@@ -420,8 +437,40 @@ public final class WeatherService {
      */
     private static final AtomicLong overrideUntil = new AtomicLong(0L);
 
-    /** Real milliseconds between automatic weather re-rolls. */
-    public static final long ROLL_INTERVAL_MS = 15L * 60L * 1000L;
+    /**
+     * Real milliseconds between automatic weather re-rolls. DB 可配
+     * （weather_timing_config.roll_interval_minutes），热更即时生效：下一次
+     * rollIfDue 排下的 deadline 用新值（已排出的 deadline 不追改，语义自然收敛）。
+     */
+    public static volatile long ROLL_INTERVAL_MS = DEFAULT_ROLL_INTERVAL_MS;
+
+    /**
+     * Weather broadcast period, in real milliseconds. DB 可配
+     * （weather_timing_config.broadcast_interval_seconds）。注意：该值只在 World
+     * 启动注册 Timer 时（World.java 的 tman.register）被读取一次，web 修改后
+     * 下次服务端重启生效——reschedule 运行中的 Timer 不在本功能范围内。
+     */
+    public static volatile long BROADCAST_INTERVAL_MS = DEFAULT_BROADCAST_INTERVAL_MS;
+
+    /** WeatherTask 注册调度时读取广播周期的唯一入口。 */
+    public static long broadcastIntervalMs() {
+        return BROADCAST_INTERVAL_MS;
+    }
+
+    /**
+     * 由 WeatherConfigManager.reload() 原子灌入三个时序参数（毫秒）。
+     * 传 null 的项保持当前值不动；非法（<=0）项由调用方在校验层拦截，这里再兜底一次。
+     */
+    public static void applyTiming(Long dayLengthMs, Long rollIntervalMs, Long broadcastIntervalMs) {
+        if (dayLengthMs != null && dayLengthMs > 0L) DAY_LENGTH_MS = dayLengthMs;
+        if (rollIntervalMs != null && rollIntervalMs > 0L) ROLL_INTERVAL_MS = rollIntervalMs;
+        if (broadcastIntervalMs != null && broadcastIntervalMs > 0L) BROADCAST_INTERVAL_MS = broadcastIntervalMs;
+    }
+
+    /** 全部还原为代码默认时序（表被清空/禁用时由 Manager 调用）。 */
+    public static void resetTimingToDefaults() {
+        applyTiming(DEFAULT_DAY_LENGTH_MS, DEFAULT_ROLL_INTERVAL_MS, DEFAULT_BROADCAST_INTERVAL_MS);
+    }
 
     private static final AtomicLong nextRollAt = new AtomicLong(0L);
 
@@ -611,7 +660,7 @@ public final class WeatherService {
      * sky back the instant the deadline passes, but the bookkeeping for that transition
      * ({@link #onSkyChanged}, which restamps {@code skySinceByRegion} and arms the
      * rainbow) lives in {@link #clearSkyOverrideLocked}, whose only automatic caller is
-     * {@code rollIfDue} up to {@code WeatherTask.INTERVAL_MS} later. For that whole window
+     * {@code rollIfDue} up to {@code WeatherTask.intervalMs()} later. For that whole window
      * the restored sky was reported paired with the OVERRIDE's age, so a client entering
      * a map seeded its drifts from the wrong elapsed time, and a rain-to-clear lapse
      * raised no rainbow at all.
