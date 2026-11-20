@@ -53,6 +53,9 @@
         <a-tab-pane key="timing" :title="$t('weather.tab.timing')">
           <weather-timing-tab v-if="visited.timing" />
         </a-tab-pane>
+        <a-tab-pane key="intensity" :title="$t('weather.tab.intensity')">
+          <weather-intensity-tab v-if="visited.intensity" />
+        </a-tab-pane>
       </a-tabs>
     </a-card>
   </div>
@@ -68,6 +71,7 @@
   import WeatherMapRegionTab from './mapRegionTab.vue';
   import WeatherOverrideTab from './overrideTab.vue';
   import WeatherTimingTab from './timingTab.vue';
+  import WeatherIntensityTab from './intensityTab.vue';
 
   const { t } = useI18n();
   const state = ref<WeatherStateResult | null>(null);
@@ -81,6 +85,7 @@
     mapRegion: false,
     override: false,
     timing: false,
+    intensity: false,
   });
   const tabChange = (key: string | number) => {
     visited[String(key)] = true;

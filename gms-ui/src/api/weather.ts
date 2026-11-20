@@ -196,3 +196,37 @@ export function getTiming() {
 export function saveTiming(data: WeatherTimingRecord) {
   return axios.post('/weather/v1/timing/save', data);
 }
+
+// ---------- intensity（现实化强度：0轻/1中/2强）----------
+
+/** org.gms.dao.entity.WeatherIntensityConfigDO */
+export interface WeatherIntensityRecord {
+  id?: number;
+  clear_intensity: number;
+  rain_intensity: number;
+  snow_intensity: number;
+  overcast_intensity: number;
+  storm_intensity: number;
+  blizzard_intensity: number;
+  leaves_intensity: number;
+  blossom_intensity: number;
+  sandstorm_intensity: number;
+  enabled?: number;
+  remark?: string;
+}
+
+export function getIntensity() {
+  return axios.get<{
+    config: WeatherIntensityRecord | null;
+    version: number;
+    intensities: number[];
+  }>('/weather/v1/intensity/get');
+}
+
+export function saveIntensity(data: WeatherIntensityRecord) {
+  return axios.post('/weather/v1/intensity/save', data);
+}
+
+export function resetIntensity() {
+  return axios.post('/weather/v1/intensity/reset');
+}
