@@ -365,6 +365,8 @@ public enum SendOpcode implements Opcode {
     // 2026-11-18 天气系统：在玩家脚下放置预览路灯 - LP_LampPreview。
     // 字段顺序以 org.gms.server.lamp.LampPackets 为准。0x373E 保留为 recv twin，未使用。
     LAMP_PREVIEW(0x373F),
+    // 0x3740 保留为 recv twin，未使用；0x3741 双端实测空闲。
+    WEATHER_INTENSITY(0x3741),
 
     WORLD_MAP_PLAYERS(0x178), // 世界地图 tooltip 玩家列表回复
     WORLD_MAP_DROP_RESULT(0x179), // 世界地图掉落查询回复（服务端→客户端）

@@ -2641,6 +2641,8 @@ public class MapleMap {
         // 已在图上的玩家早已持有。snapped 而非 fade：每次过图都淡入两秒会被当成 bug。
         // 此包落在客户端加载地图之后，故客户端无条件注入天空层而不 gate 在"是否被告知天气"上。
         org.gms.server.weather.WeatherPackets.sendTo(chr);
+        // 2026-11-20 天气现实化：强度档独立包（0x3741），进图补发。
+        org.gms.service.WeatherIntensityService.sendToStatic(chr);
     }
 
     private static void announcePlayerDiseases(final Client c) {

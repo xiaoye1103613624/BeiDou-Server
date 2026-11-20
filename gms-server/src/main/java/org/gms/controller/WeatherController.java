@@ -23,6 +23,35 @@ import java.util.Map;
 @RequestMapping("/weather")
 public class WeatherController {
     private final WeatherConfigService weatherConfigService;
+    private final org.gms.service.WeatherIntensityService weatherIntensityService;
+
+    // ---- realism: intensity (0 light / 1 medium / 2 heavy) ----
+    @Tag(name = "/weather/" + ApiConstant.LATEST)
+    @Operation(summary = "获取天气强度档配置")
+    @GetMapping("/{v}/intensity/get")
+    public ResultBody<Object> intensityGet(@PathVariable("v") String v) {
+        java.util.Map<String, Object> out = new java.util.HashMap<>();
+        out.put("config", weatherIntensityService.getConfig());
+        out.put("version", weatherIntensityService.getVersion());
+        out.put("intensities", weatherIntensityService.getIntensities());
+        return ResultBody.success(out);
+    }
+
+    @Tag(name = "/weather/" + ApiConstant.LATEST)
+    @Operation(summary = "保存天气强度档（0轻/1中/2强，写库后即时广播）")
+    @PostMapping("/{v}/intensity/save")
+    public ResultBody<Object> intensitySave(@PathVariable("v") String v,
+                                            @RequestBody SubmitBody<org.gms.dao.entity.WeatherIntensityConfigDO> request) {
+        return ResultBody.success(weatherIntensityService.save(request.getData()));
+    }
+
+    @Tag(name = "/weather/" + ApiConstant.LATEST)
+    @Operation(summary = "恢复参考语义默认强度（停止下发 DB 配置）")
+    @PostMapping("/{v}/intensity/reset")
+    public ResultBody<Object> intensityReset(@PathVariable("v") String v) {
+        weatherIntensityService.reset();
+        return ResultBody.success(null);
+    }
 
     // ---- region ----
     @Tag(name = "/weather/" + ApiConstant.LATEST)
