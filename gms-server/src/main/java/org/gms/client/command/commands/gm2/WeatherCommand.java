@@ -46,9 +46,31 @@ public class WeatherCommand extends Command {
         Byte sky = null;
         Integer time = null;
         boolean bareSky = false;
+        Integer setIntensity = null;   // !weather intensity 0|1|2：设置当前天空强度档
 
-        for (String raw : params) {
+        // 索引循环：intensity 分支要消费紧随其后的值参数，for-each 无法安全跳过。
+        for (int idx = 0; idx < params.length; idx++) {
+            String raw = params[idx];
             String arg = raw.toLowerCase();
+
+            // 现实化强度：设置当前天空的档（0轻/1中/2强），写库并即时广播，与 web 保存等价。
+            if ("intensity".equals(arg)) {
+                if (idx + 1 >= params.length) {
+                    chr.dropMessage(5, "Usage: !weather intensity <0 light|1 medium|2 heavy>");
+                    return;
+                }
+                try {
+                    setIntensity = Integer.valueOf(params[++idx]);
+                } catch (NumberFormatException e) {
+                    chr.dropMessage(5, "Intensity must be 0, 1 or 2.");
+                    return;
+                }
+                if (setIntensity < 0 || setIntensity > 2) {
+                    chr.dropMessage(5, "Intensity must be 0, 1 or 2.");
+                    return;
+                }
+                continue;
+            }
 
             WeatherProfile p = WeatherProfile.byName(arg);
             if (p != null) {
@@ -89,6 +111,33 @@ public class WeatherCommand extends Command {
             time = parsed;
         }
 
+        // 现实化强度：只带 intensity 参数时改当前天空的档并广播（不写 override）。
+        if (setIntensity != null) {
+            org.gms.service.WeatherIntensityService svc =
+                    ServerManager.getApplicationContext().getBean(org.gms.service.WeatherIntensityService.class);
+            int profile = sky != null ? sky.intValue() : WeatherService.currentSky();
+            org.gms.dao.entity.WeatherIntensityConfigDO row = svc.getConfig();
+            if (row == null) row = new org.gms.dao.entity.WeatherIntensityConfigDO();
+            switch (profile) {
+                case 0 -> row.setClearIntensity(setIntensity);
+                case 1 -> row.setRainIntensity(setIntensity);
+                case 2 -> row.setSnowIntensity(setIntensity);
+                case 3 -> row.setOvercastIntensity(setIntensity);
+                case 4 -> row.setStormIntensity(setIntensity);
+                case 5 -> row.setBlizzardIntensity(setIntensity);
+                case 6 -> row.setLeavesIntensity(setIntensity);
+                case 7 -> row.setBlossomIntensity(setIntensity);
+                case 8 -> row.setSandstormIntensity(setIntensity);
+                default -> { chr.dropMessage(5, "Unknown sky for intensity."); return; }
+            }
+            row.setRemark("GM !weather intensity by " + chr.getName());
+            svc.save(row);
+            chr.dropMessage(6, "Sky " + WeatherService.skyName((byte) profile)
+                    + " intensity set to " + setIntensity + " (" +
+                    (setIntensity == 0 ? "light" : setIntensity == 1 ? "medium" : "heavy") + ").");
+            return;
+        }
+
         // Q2：写库持久化 override（profileId/timeMinute 可为 null，表示只强制其中一个轴）。
         // setOverride 内部：insert weather_override → reload → applyOverride(setTime/setSky)
         // → 广播全服。与 web /weather/{v}/override/set 完全等价，重启后仍生效直到到期自愈。
@@ -111,7 +160,7 @@ public class WeatherCommand extends Command {
         if (frozen || WeatherService.isOverridden()) {
             chr.dropMessage(6, "!weather auto to hand it back.");
         } else {
-            chr.dropMessage(6, "!weather [day|dusk|night|dawn] [" + WeatherProfile.namesForUsage() + "] | HH:MM | auto");
+            chr.dropMessage(6, "!weather [day|dusk|night|dawn] [" + WeatherProfile.namesForUsage() + "] | HH:MM | auto | intensity <0|1|2>");
         }
     }
 

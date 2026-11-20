@@ -256,18 +256,34 @@ public final class WeatherService {
      * logic (seasonal rolls, future gameplay hooks) can ask "is it night" without
      * guessing. <b>Keep the two in step.</b>
      */
+    /**
+     * 现实化昼夜曲线：smoothstep(t)=t²(3-2t) 取代线性。
+     *
+     * <p>线性在黎明/黄昏的两个端点变化率最大，日出前突然变亮、日落后突然变暗；
+     * smoothstep 两端导数为 0、中段陡，观感更接近真实太阳高度角带来的明暗。
+     * 服务端与客户端 WeatherFx.cpp:night_from_minute() 必须逐字同步——
+     * 这是一条端到端不变量：包里虽然只发分钟，但两端用同一函数算 night level。
+     */
     public static float nightLevel() {
         int m = minuteOfDay();
         if (m < DAWN_START || m >= DUSK_END) {
             return 1.0f;
         }
         if (m < DAWN_END) {
-            return 1.0f - (float) (m - DAWN_START) / (DAWN_END - DAWN_START);
+            float t = (float) (m - DAWN_START) / (DAWN_END - DAWN_START); // 0→1 夜→昼
+            return 1.0f - smoothstep(t);
         }
         if (m < DUSK_START) {
             return 0.0f;
         }
-        return (float) (m - DUSK_START) / (DUSK_END - DUSK_START);
+        float t = (float) (m - DUSK_START) / (DUSK_END - DUSK_START); // 0→1 昼→夜
+        return smoothstep(t);
+    }
+
+    /** t∈[0,1] → t²(3-2t)；两端导数为 0，中段最陡。 */
+    private static float smoothstep(float t) {
+        float c = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+        return c * c * (3.0f - 2.0f * c);
     }
 
     /** 05:00 to 07:00 is dawn, 17:00 to 19:00 is dusk. Mirrored in weather.cpp. */
