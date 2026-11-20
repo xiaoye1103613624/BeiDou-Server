@@ -1,7 +1,6 @@
 package org.gms.service;
 
 import com.mybatisflex.core.query.QueryWrapper;
-import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.gms.client.Character;
 import org.gms.dao.entity.WeatherIntensityConfigDO;
@@ -22,7 +21,6 @@ import java.util.Arrays;
  * <p>变更即广播 0x3741；进图/登录时由 handler 侧补发一包。
  */
 @Service
-@AllArgsConstructor
 @Slf4j
 public class WeatherIntensityService {
     /** 参考语义默认档：clear/rain/snow/overcast/leaves/blossom=中，storm/blizzard/sandstorm=强。 */
@@ -30,8 +28,16 @@ public class WeatherIntensityService {
 
     private final WeatherIntensityConfigMapper intensityMapper;
 
+    // 运行时状态字段绝不能参与 Spring 构造注入：
+    // @AllArgsConstructor 曾把 int[]/int 也当作构造参数，导致
+    // "No qualifying bean of type 'int'" 启动失败（2026-11-20 11:28 实测）。
+    // 故去掉 Lombok 注解，手写构造器只注入 mapper。
     private volatile int[] intensities = DEFAULT_INTENSITIES.clone();
     private volatile int version = 0;
+
+    public WeatherIntensityService(WeatherIntensityConfigMapper intensityMapper) {
+        this.intensityMapper = intensityMapper;
+    }
 
     @PostConstruct
     public void init() {
