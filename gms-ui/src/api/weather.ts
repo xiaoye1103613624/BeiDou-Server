@@ -202,15 +202,15 @@ export function saveTiming(data: WeatherTimingRecord) {
 /** org.gms.dao.entity.WeatherIntensityConfigDO */
 export interface WeatherIntensityRecord {
   id?: number;
-  clear_intensity: number;
-  rain_intensity: number;
-  snow_intensity: number;
-  overcast_intensity: number;
-  storm_intensity: number;
-  blizzard_intensity: number;
-  leaves_intensity: number;
-  blossom_intensity: number;
-  sandstorm_intensity: number;
+  clearIntensity: number;
+  rainIntensity: number;
+  snowIntensity: number;
+  overcastIntensity: number;
+  stormIntensity: number;
+  blizzardIntensity: number;
+  leavesIntensity: number;
+  blossomIntensity: number;
+  sandstormIntensity: number;
   enabled?: number;
   remark?: string;
 }

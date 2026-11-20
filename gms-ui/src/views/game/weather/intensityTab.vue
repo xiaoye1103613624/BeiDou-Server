@@ -54,26 +54,26 @@
 
   type Level = 0 | 1 | 2;
   const rows: { key: keyof WeatherIntensityRecord; i18n: string }[] = [
-    { key: 'rain_intensity', i18n: 'weather.sky.rain' },
-    { key: 'snow_intensity', i18n: 'weather.sky.snow' },
-    { key: 'storm_intensity', i18n: 'weather.sky.storm' },
-    { key: 'blizzard_intensity', i18n: 'weather.sky.blizzard' },
-    { key: 'leaves_intensity', i18n: 'weather.sky.leaves' },
-    { key: 'blossom_intensity', i18n: 'weather.sky.blossom' },
-    { key: 'sandstorm_intensity', i18n: 'weather.sky.sandstorm' },
-    { key: 'overcast_intensity', i18n: 'weather.sky.overcast' },
+    { key: 'rainIntensity', i18n: 'weather.sky.rain' },
+    { key: 'snowIntensity', i18n: 'weather.sky.snow' },
+    { key: 'stormIntensity', i18n: 'weather.sky.storm' },
+    { key: 'blizzardIntensity', i18n: 'weather.sky.blizzard' },
+    { key: 'leavesIntensity', i18n: 'weather.sky.leaves' },
+    { key: 'blossomIntensity', i18n: 'weather.sky.blossom' },
+    { key: 'sandstormIntensity', i18n: 'weather.sky.sandstorm' },
+    { key: 'overcastIntensity', i18n: 'weather.sky.overcast' },
   ];
 
   const form = reactive<WeatherIntensityRecord>({
-    clear_intensity: 1,
-    rain_intensity: 1,
-    snow_intensity: 1,
-    overcast_intensity: 1,
-    storm_intensity: 2,
-    blizzard_intensity: 2,
-    leaves_intensity: 1,
-    blossom_intensity: 1,
-    sandstorm_intensity: 2,
+    clearIntensity: 1,
+    rainIntensity: 1,
+    snowIntensity: 1,
+    overcastIntensity: 1,
+    stormIntensity: 2,
+    blizzardIntensity: 2,
+    leavesIntensity: 1,
+    blossomIntensity: 1,
+    sandstormIntensity: 2,
     remark: '',
   });
 
@@ -86,9 +86,9 @@
         Object.assign(form, data.config);
       } else {
         const def: Record<string, number> = {
-          rain_intensity: 1, snow_intensity: 1, storm_intensity: 2,
-          blizzard_intensity: 2, leaves_intensity: 1, blossom_intensity: 1,
-          sandstorm_intensity: 2, overcast_intensity: 1, clear_intensity: 1,
+          rainIntensity: 1, snowIntensity: 1, stormIntensity: 2,
+          blizzardIntensity: 2, leavesIntensity: 1, blossomIntensity: 1,
+          sandstormIntensity: 2, overcastIntensity: 1, clearIntensity: 1,
         };
         Object.assign(form, def);
       }
