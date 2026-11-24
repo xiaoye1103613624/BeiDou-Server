@@ -50,6 +50,11 @@ public final class GeneralChatHandler extends AbstractPacketHandler {
             c.disconnect(true, false);
             return;
         }
+        // 美容院开窗命令（原生 @beauty）：与 v83 扩展一致，服务端主动下发 OPEN 包。
+        if (s.equalsIgnoreCase("@beauty")) {
+            c.sendPacket(org.gms.util.PacketCreator.beautyOpen());
+            return;
+        }
         char heading = s.charAt(0);
         if (CommandsExecutor.isCommand(c, s)) {
             CommandsExecutor.getInstance().handle(c, s);

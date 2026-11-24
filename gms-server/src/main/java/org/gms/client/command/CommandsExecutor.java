@@ -196,6 +196,10 @@ public class CommandsExecutor {
         addCommand("gacha", GachaCommand.class);
         addCommand("dispose", DisposeCommand.class);
         addCommand("changel", ChangeLanguageCommand.class);
+        addCommand("daily", CheckinCommand.class);
+        addCommand("checkin", CheckinCommand.class);
+        // 2026-11-23 192 原生 28 天每日礼物（slot2，独立于签到命令）。
+        addCommand("dailygift", DailyGiftCommand.class);
         addCommand("equiplv", EquipLvCommand.class);
         addCommand("showrates", ShowRatesCommand.class);
         addCommand("rates", RatesCommand.class);

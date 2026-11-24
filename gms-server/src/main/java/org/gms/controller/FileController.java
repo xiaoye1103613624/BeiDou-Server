@@ -8,6 +8,7 @@ import org.gms.model.dto.*;
 import org.gms.service.FileTreeService;
 import org.springframework.web.bind.annotation.*;
 
+import java.io.File;
 import java.util.*;
 
 @RestController
@@ -24,11 +25,21 @@ public class FileController {
     }
 
     @Tag(name = "/file/" + ApiConstant.LATEST)
-    @Operation(summary = "写入文件")
+    @Operation(summary = "写入文件（带 expectedHash 乐观锁；失败自动从备份回滚）")
     @PostMapping("/" + ApiConstant.LATEST + "/tree/write")
     public ResultBody<String> treeWrite(@RequestBody SubmitBody<FileWriteDTO> request) {
-        fileTreeService.writeFile(request.getData().getCurrentKey(), request.getData().getTitle(), request.getData().getContent());
+        FileWriteDTO d = request.getData();
+        fileTreeService.writeFile(d.getCurrentKey(), d.getTitle(), d.getContent(), d.getExpectedHash());
         return ResultBody.success(request,"写入成功");
+    }
+
+    @Tag(name = "/file/" + ApiConstant.LATEST)
+    @Operation(summary = "读取文件当前 hash（供乐观锁回填）")
+    @PostMapping("/" + ApiConstant.LATEST + "/tree/hash")
+    public ResultBody<String> treeHash(@RequestBody SubmitBody<FileReadDTO> request) {
+        File file = fileTreeService.resolveByTreeKey(request.getData().getCurrentKey());
+        String hash = org.gms.service.ScriptDeployService.hashOf(file.toPath());
+        return ResultBody.success(request, hash);
     }
 
     @Tag(name = "/file/" + ApiConstant.LATEST)

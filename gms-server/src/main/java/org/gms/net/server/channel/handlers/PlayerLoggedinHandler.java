@@ -241,6 +241,13 @@ public final class PlayerLoggedinHandler extends AbstractPacketHandler {
             } catch (Exception ignored) {
                 // 套装缓存未就绪时跳过
             }
+            // 2026-11-21 七彩棱镜中文包：登录下发本人染色列表（0x184 DYE_LIST，指南 §3.7）。
+            // best-effort；染色表未建或异常时静默跳过，不影响登录。
+            try {
+                org.gms.server.coloring.ColoringPrismSync.onLogin(player);
+            } catch (Exception ignored) {
+                // 染色同步失败不影响登录
+            }
             // 战斗面板属性 0x175：登录时下发一次（Profile 由 updateLocalStats 已刷新）
             try {
                 player.sendCombatPanelStats();
@@ -266,6 +273,26 @@ public final class PlayerLoggedinHandler extends AbstractPacketHandler {
             // 值 = 角色属性 characters.limitBreak（装载自 DB，默认 199999、上限 2.1e9）。
             c.sendPacket(PacketCreator.limitBreakSync(player.getLimitBreak()));
             c.sendPacket(PacketCreator.damageSkin(player.getDamageSkin()));
+            // 伤害皮肤 picker 数据：目录（价格）+ 玩家拥有列表。
+            org.gms.client.DamageSkinCatalog.loadOrSeed();
+            c.sendPacket(PacketCreator.damageSkinCatalog(org.gms.client.DamageSkinCatalog.getAll()));
+            c.sendPacket(PacketCreator.damageSkinInventory(player));
+            // 侧栏菜单树（0x3743）：DB 权威快照下发，客户端按 revision 热重载。
+            try {
+                org.gms.service.SideMenuService sideMenuService =
+                        org.gms.manager.ServerManager.getApplicationContext()
+                                .getBean(org.gms.service.SideMenuService.class);
+                if (sideMenuService != null) sideMenuService.sendTo(c);
+            } catch (Exception ignore) {
+                // 菜单下发失败不影响登录主流程；客户端保留本地缓存。
+            }
+            // 技改方案：登录下发相对「客户端版本」的技能覆盖表（空包=清覆盖回退 NX）
+            org.gms.service.skill.SkillSchemeManager skillSchemeManager =
+                    org.gms.manager.ServerManager.getApplicationContext()
+                            .getBean(org.gms.service.skill.SkillSchemeManager.class);
+            if (skillSchemeManager != null) {
+                skillSchemeManager.sendTo(c);
+            }
             if (player.isHidden()) {
                 if (!GameConfig.getServerBoolean("use_auto_hide_gm")) {
                     player.toggleHide(true);

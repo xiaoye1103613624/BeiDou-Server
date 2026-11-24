@@ -1,5 +1,6 @@
 package org.gms.service;
 
+import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.gms.exception.BizException;
 import org.gms.model.dto.FileTreeNodeDTO;
@@ -18,7 +19,11 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 @Slf4j
 @Service
+@AllArgsConstructor
 public class FileTreeService {
+
+    /** 统一写服务：低代码 deploy 与在线文本编辑器共用写锁 + 乐观锁 + 备份 + 原子替换。 */
+    private final ScriptDeployService scriptDeployService;
 
     private static final String FILE_TREE_BASE_DIR = System.getProperty("user.dir");
     private static final Path FILE_TREE_BASE_DIR_PATH = Path.of(FILE_TREE_BASE_DIR);
@@ -54,14 +59,14 @@ public class FileTreeService {
     }
 
     public void writeFile(String currentKey, String filename, String content) {
+        writeFile(currentKey, filename, content, null);
+    }
+
+    /** 带乐观锁的写入：expectedHash 非空时比对当前内容 hash，不一致拒绝（防并发覆盖）。 */
+    public void writeFile(String currentKey, String filename, String content, String expectedHash) {
         File file = resolveByTreeKey(currentKey);
         if (!filename.equals(file.getName())) throw new BizException("文件目录发生变动，请重新写入");
-        try {
-            Files.writeString(file.toPath(), content, UTF_8);
-        } catch (IOException e) {
-            log.error("io error", e);
-            throw new BizException("读取文件异常");
-        }
+        scriptDeployService.writeTextFile(file.toPath(), content, expectedHash);
     }
 
 

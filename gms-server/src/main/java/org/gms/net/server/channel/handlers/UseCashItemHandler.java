@@ -647,6 +647,8 @@ public final class UseCashItemHandler extends AbstractPacketHandler {
             c.enableActions(); // 发送启用操作的封包
             c.sendPacket(PacketCreator.sendHammerData(equip.getVicious())); // 发送锤子数据封包
             player.forceUpdateItem(equip); // 强制更新装备信息
+        } else if (itemType == 590) { // 融合外观（Anvil）cash item 5900000
+            handleAnvil(c, player, position, p);
         } else if (itemType == 561) { //VEGA'S SPELL
             if (p.readInt() != 1) {
                 return;
@@ -714,6 +716,28 @@ public final class UseCashItemHandler extends AbstractPacketHandler {
             c.enableActions();
         }
         c.enableActions();
+    }
+
+    /**
+     * 融合外观：客户端发 USE_CASH_ITEM(0x4F) + short cashSlot + 5900000 + short skinPos + short basePos。
+     * 左槽 skin（被牺牲）/右槽 base（保留），同为 Equip 且 itemId 不同 → base.anvilItemId = skin.itemId，
+     * 消耗 anvil 道具 + skin 道具，刷新 base 外观。属性/真 itemId 不变。
+     */
+    private static void handleAnvil(Client c, org.gms.client.Character player, short cashSlot, InPacket p) {
+        if (p.available() < 4) return;
+        short skinPos = (short) p.readShort();
+        short basePos = (short) p.readShort();
+        org.gms.client.inventory.Inventory equip = player.getInventory(InventoryType.EQUIPPED);
+        Item skin = equip.getItem(skinPos);
+        Item base = equip.getItem(basePos);
+        if (skin == null || base == null || !(skin instanceof Equip) || !(base instanceof Equip)) return;
+        if (skin.getItemId() == base.getItemId()) return;
+        ((Equip) base).setAnvilItemId(skin.getItemId());
+        // 消耗皮肤道具（牺牲其外观）与 anvil cash 道具
+        InventoryManipulator.removeFromSlot(c, InventoryType.EQUIPPED, skinPos, (short) 1, false);
+        remove(c, cashSlot, 5900000);
+        player.forceUpdateItem((Equip) base);
+        player.equipChanged();
     }
 
     private static void remove(Client c, short position, int itemid) {

@@ -1,0 +1,68 @@
+package org.gms.controller;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.AllArgsConstructor;
+import org.gms.constants.api.ApiConstant;
+import org.gms.model.dto.ResultBody;
+import org.gms.model.dto.SubmitBody;
+import org.gms.service.SideMenuService;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+
+/**
+ * 侧栏统一功能菜单 Web 管理 — DB 权威 JSON 快照 + revision 下发。
+ * 与 WeatherController / WitchConfigController 同范式（/sideMenu/v1/**）。
+ */
+@RestController
+@AllArgsConstructor
+@RequestMapping("/sideMenu")
+public class SideMenuController {
+    private final SideMenuService sideMenuService;
+
+    @Tag(name = "/sideMenu/" + ApiConstant.LATEST)
+    @Operation(summary = "当前菜单快照（jsonText + revision；表空返回 revision=0）")
+    @GetMapping("/{v}/get")
+    public ResultBody<Object> get(@PathVariable("v") String v) {
+        return ResultBody.success(sideMenuService.snapshot());
+    }
+
+    @Tag(name = "/sideMenu/" + ApiConstant.LATEST)
+    @Operation(summary = "当前 revision（客户端轮询热重载用）")
+    @GetMapping("/{v}/revision")
+    public ResultBody<Object> revision(@PathVariable("v") String v) {
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("revision", sideMenuService.revision());
+        return ResultBody.success(out);
+    }
+
+    @Tag(name = "/sideMenu/" + ApiConstant.LATEST)
+    @Operation(summary = "保存整棵菜单树（写库 + revision++）")
+    @PostMapping("/{v}/save")
+    public ResultBody<Object> save(@PathVariable("v") String v,
+                                   @RequestBody SubmitBody<Map<String, Object>> request) {
+        Map<String, Object> data = request == null ? null : request.getData();
+        if (data == null) throw new IllegalArgumentException("data required");
+        Object jt = data.get("jsonText");
+        Object rm = data.get("remark");
+        long next = sideMenuService.save(String.valueOf(jt), rm == null ? "" : String.valueOf(rm));
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("revision", next);
+        return ResultBody.success(out);
+    }
+
+    @Tag(name = "/sideMenu/" + ApiConstant.LATEST)
+    @Operation(summary = "可绑定内置功能列表（Web 下拉）")
+    @GetMapping("/{v}/feature/list")
+    public ResultBody<Object> features(@PathVariable("v") String v) {
+        return ResultBody.success(sideMenuService.bindableFeatures());
+    }
+
+    @Tag(name = "/sideMenu/" + ApiConstant.LATEST)
+    @Operation(summary = "可选图标 key 列表（Web 下拉）")
+    @GetMapping("/{v}/icon/list")
+    public ResultBody<Object> icons(@PathVariable("v") String v) {
+        return ResultBody.success(sideMenuService.iconKeys());
+    }
+}

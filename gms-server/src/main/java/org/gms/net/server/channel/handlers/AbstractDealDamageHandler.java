@@ -46,6 +46,8 @@ import org.gms.server.StatEffect;
 import org.gms.server.TimerManager;
 import org.gms.server.life.Element;
 import org.gms.server.life.ElementalEffectiveness;
+import org.gms.server.weather.WeatherElementDamage;
+import org.gms.server.weather.WeatherMapVisibility;
 import org.gms.server.life.MobSkill;
 import org.gms.server.life.MobSkillFactory;
 import org.gms.server.life.MobSkillId;
@@ -341,6 +343,31 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
                             }
 
                             onedList = _onedList;
+                        }
+                    }
+
+                    // 2026-11-23 天气×元素真实伤害缩放：
+                    // 只改这里的"伤害明细"一处，后续聚合(totDamageToOneMonster→map.damageMonster
+                    // 扣血)与攻击封包回显(attack.allDamage→第三方看到的伤害数字)同源，天然一致。
+                    // 位置在免疫/dojo 夹断之后、聚合之前；FIX_DAMAGE 校验(:531)在其下游。
+                    // 倍率取"技能元素×(怪物自身元素)"两轴，乘积夹在 [0.5,2.0]。
+                    {
+                        final boolean visibleSky = WeatherMapVisibility.hasVisibleSky(player.getMapId());
+                        final Element skillElement = attack.skill != 0 && theSkill != null
+                                ? theSkill.getElement() : Element.NEUTRAL;
+                        final double skillMul = WeatherElementDamage.scaleFactor(
+                                skillElement, player.getMapId(), visibleSky, WeatherElementDamage.SCOPE_SKILL);
+                        final double monsterMul = WeatherElementDamage.monsterInMultiplier(
+                                monster, player.getMapId(), visibleSky);
+                        final double combined = Math.max(0.5, Math.min(2.0, skillMul * monsterMul));
+                        if (combined != 1.0) {
+                            final java.util.List<Long> scaled = new java.util.ArrayList<>(onedList.size());
+                            for (Long v : onedList) {
+                                scaled.add(v == null ? null : WeatherElementDamage.scaleValue(v, combined));
+                            }
+                            onedList = scaled;
+                            // 攻击包回显与扣血必须用同一份缩放后的明细。
+                            attack.allDamage.put(oned, onedList);
                         }
                     }
 

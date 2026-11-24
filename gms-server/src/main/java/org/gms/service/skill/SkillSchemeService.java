@@ -1,0 +1,335 @@
+package org.gms.service.skill;
+
+import com.alibaba.fastjson2.JSON;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.gms.client.Skill;
+import org.gms.client.SkillFactory;
+import org.gms.dao.entity.SkillSchemeDO;
+import org.gms.dao.entity.SkillSchemeEntryDO;
+import org.gms.dao.mapper.SkillSchemeEntryMapper;
+import org.gms.dao.mapper.SkillSchemeMapper;
+import org.gms.exception.BizException;
+import org.gms.server.StatEffect;
+import org.gms.util.I18nUtil;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.*;
+
+/**
+ * 技改方案管理：第一版（客户端版本）初始化 / 只读锁定 / 复制改版 / diff / 激活。
+ *
+ * <p>初始化来源为服务端 SkillFactory 已加载的 WZ 技能数据（即「客户端版本」数值的权威镜像），
+ * 比裸读客户端 img/nx 更稳且无跨端密钥风险；目录来源写入 source_dir 仅作溯源。</p>
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class SkillSchemeService {
+    private final SkillSchemeMapper schemeMapper;
+    private final SkillSchemeEntryMapper entryMapper;
+    private final SkillSchemeManager manager;
+
+    public List<SkillSchemeDO> list() {
+        List<SkillSchemeDO> all = schemeMapper.selectAll();
+        all.sort(Comparator
+                .comparing((SkillSchemeDO s) -> s.isBaseline() ? 0 : 1)
+                .thenComparing(SkillSchemeDO::getId));
+        return all;
+    }
+
+    public SkillSchemeDO get(long id) {
+        SkillSchemeDO s = schemeMapper.selectOneById(id);
+        if (s == null) {
+            throw new BizException("skill scheme not found: " + id);
+        }
+        return s;
+    }
+
+    /** 当前是否已初始化第一版。 */
+    public SkillSchemeDO baseline() {
+        for (SkillSchemeDO s : schemeMapper.selectAll()) {
+            if (s.isBaseline()) {
+                return s;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 初始化「客户端版本」第一版：从 SkillFactory 全量导出每级字段。
+     * 幂等：已有基线时拒绝（除非 force=true，重初始化会写入新 content_hash 并使副本提示漂移）。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public SkillSchemeDO initBaseline(String sourceDir, boolean force) {
+        SkillSchemeDO existing = baseline();
+        if (existing != null && !force) {
+            throw new BizException("客户端版本已存在；重复初始化会覆盖第一版并使所有副本的 diff 基准漂移，禁止重复初始化。确需重建请先删除全部副本或显式 force。");
+        }
+        if (existing != null) {
+            // 重初始化：清旧 baseline 的 entry（副本的 entry 保留，diff 会体现新基线）
+            var q = new com.mybatisflex.core.query.QueryWrapper();
+            q.where("scheme_id = ?", existing.getId());
+            entryMapper.deleteByQuery(q);
+        }
+        SkillSchemeDO base = existing != null ? existing : SkillSchemeDO.builder()
+                .kind("CLIENT_BASELINE")
+                .name("客户端版本")
+                .locked(1)
+                .active(0)
+                .build();
+        base.setName("客户端版本");
+        base.setKind("CLIENT_BASELINE");
+        base.setLocked(1);
+        base.setBaselineId(null);
+        base.setSourceDir(sourceDir);
+        Date now = new Date();
+        base.setUpdateTime(now);
+        if (base.getId() == null) {
+            base.setCreateTime(now);
+            schemeMapper.insertSelective(base);
+        } else {
+            schemeMapper.update(base);
+        }
+
+        int levels = dumpFactoryInto(base.getId());
+        base.setContentHash(UUID.randomUUID().toString().replace("-", ""));
+        schemeMapper.update(base);
+        manager.reloadCache();
+        log.info("[SkillScheme] baseline initialized: id={} levels={} sourceDir={}",
+                base.getId(), levels, sourceDir);
+        return base;
+    }
+
+    /** 把 SkillFactory 当前全部技能等级导出成 entry。返回写入等级数。 */
+    private int dumpFactoryInto(long schemeId) {
+        int count = 0;
+        Date now = new Date();
+        for (Map.Entry<Integer, Skill> sk : SkillFactory.getSkills().entrySet()) {
+            Skill skill = sk.getValue();
+            for (int lv = 1; lv <= skill.getMaxLevel(); lv++) {
+                StatEffect e = skill.getEffect(lv);
+                if (e == null) {
+                    continue;
+                }
+                Map<String, Object> fields = snapshotFields(e);
+                SkillSchemeEntryDO row = SkillSchemeEntryDO.builder()
+                        .schemeId(schemeId)
+                        .skillId(sk.getKey())
+                        .skillLevel(lv)
+                        .fieldsJson(JSON.toJSONString(fields))
+                        .createTime(now)
+                        .updateTime(now)
+                        .build();
+                entryMapper.insertSelective(row);
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /** StatEffect → 字段 map（只取 SkillFieldMeta 登记的键，保证 UI/发包/热应用同源）。 */
+    private static Map<String, Object> snapshotFields(StatEffect e) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("damage", e.getDamage());
+        m.put("attackCount", e.getAttackCount());
+        m.put("mobCount", e.getMobCount());
+        m.put("mpCon", (int) e.getMpCon());
+        m.put("hpCon", (int) e.getHpCon());
+        m.put("time", e.getDuration());
+        m.put("cooltime", e.getCooldown());
+        m.put("x", e.getX());
+        m.put("y", e.getY());
+        m.put("matk", (int) e.getMatk());
+        m.put("watk", (int) e.getWatk());
+        m.put("fixdamage", e.getFixDamage());
+        m.put("bulletCount", (int) e.getBulletCount());
+        m.put("bulletConsume", (int) e.getBulletConsume());
+        return m;
+    }
+
+    /**
+     * 复制方案：深拷贝全部 entry。
+     * 新方案 baselineId 恒指向第一版（即使从副本再复制），kind=EDITABLE，locked=0。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public SkillSchemeDO copy(long sourceId, String newName) {
+        SkillSchemeDO src = get(sourceId);
+        SkillSchemeDO base = baseline();
+        if (base == null) {
+            throw new BizException("请先初始化客户端版本");
+        }
+        Date now = new Date();
+        SkillSchemeDO neu = SkillSchemeDO.builder()
+                .name(newName != null && !newName.isBlank() ? newName : src.getName() + " 副本")
+                .kind("EDITABLE")
+                .baselineId(base.getId())
+                .parentId(src.getId())
+                .active(0)
+                .locked(0)
+                .sourceDir(src.getSourceDir())
+                .remark("复制自 " + src.getName())
+                .createTime(now)
+                .updateTime(now)
+                .build();
+        schemeMapper.insertSelective(neu);
+
+        var q = new com.mybatisflex.core.query.QueryWrapper();
+        q.where("scheme_id = ?", sourceId);
+        int copied = 0;
+        for (SkillSchemeEntryDO e : entryMapper.selectListByQuery(q)) {
+            entryMapper.insertSelective(SkillSchemeEntryDO.builder()
+                    .schemeId(neu.getId())
+                    .skillId(e.getSkillId())
+                    .skillLevel(e.getSkillLevel())
+                    .fieldsJson(e.getFieldsJson())
+                    .createTime(now)
+                    .updateTime(now)
+                    .build());
+            copied++;
+        }
+        manager.reloadCache();
+        log.info("[SkillScheme] copied scheme {} -> {} entries={}", sourceId, neu.getId(), copied);
+        return neu;
+    }
+
+    /** 改单条等级字段。客户端版本（locked）拒绝。 */
+    @Transactional(rollbackFor = Exception.class)
+    public void updateEntry(long schemeId, int skillId, int level, Map<String, Object> fields) {
+        SkillSchemeDO s = get(schemeId);
+        if (s.isBaseline() || (s.getLocked() != null && s.getLocked() == 1)) {
+            throw new BizException(I18nUtil.getMessage("SkillScheme.baseline.readonly"));
+        }
+        if (fields == null || fields.isEmpty()) {
+            throw new BizException("fields required");
+        }
+        var q = new com.mybatisflex.core.query.QueryWrapper();
+        q.where("scheme_id = ?", schemeId).and("skill_id = ?", skillId).and("skill_level = ?", level);
+        SkillSchemeEntryDO row = entryMapper.selectOneByQuery(q);
+        if (row == null) {
+            throw new BizException("entry not found: " + schemeId + "/" + skillId + "/" + level);
+        }
+        row.setFieldsJson(JSON.toJSONString(fields));
+        row.setUpdateTime(new Date());
+        entryMapper.update(row);
+        manager.reloadCache();
+    }
+
+    /** 方案完整字段表（skillId → level → 字段值），供等级编辑 UI。 */
+    public Map<Integer, Map<Integer, Map<String, Object>>> entries(long schemeId) {
+        get(schemeId); // 存在性校验
+        return manager.entriesOf(schemeId);
+    }
+
+    /** diff（相对第一版）。 */
+    public Map<Integer, Map<Integer, Map<String, Object[]>>> diff(long schemeId) {
+        SkillSchemeDO s = get(schemeId);
+        long baselineId = s.getBaselineId() == null ? s.getId() : s.getBaselineId();
+        return manager.diffVsBaseline(s.getId(), baselineId);
+    }
+
+    /** 激活：全局唯一 active，热应用 + 广播。 */
+    @Transactional(rollbackFor = Exception.class)
+    public int activate(long schemeId) {
+        SkillSchemeDO target = get(schemeId);
+        for (SkillSchemeDO s : schemeMapper.selectAll()) {
+            int want = s.getId().equals(schemeId) ? 1 : 0;
+            if ((s.getActive() == null ? 0 : s.getActive()) != want) {
+                s.setActive(want);
+                s.setUpdateTime(new Date());
+                schemeMapper.update(s);
+            }
+        }
+        manager.reloadCache();   // 先刷新内存快照，activate 用最新 diff
+        int diffSkills = manager.activate(target);
+        return diffSkills;
+    }
+
+    /** 字段元数据（UI 列驱动）。 */
+    public List<Map<String, Object>> fieldMeta() {
+        return SkillFieldMeta.listForUi();
+    }
+
+    /** 技能名表（skillId → name，来自 String.wz），UI 技能树展示用。 */
+    public Map<Integer, String> skillNames() {
+        Map<Integer, String> names = new LinkedHashMap<>();
+        for (Integer id : SkillFactory.getSkills().keySet()) {
+            String name = SkillFactory.getSkillName(id);
+            names.put(id, name == null || name.isBlank() ? String.valueOf(id) : name);
+        }
+        return names;
+    }
+
+    /** 技能树元数据（含职业/转数/描述/maxLevel），供前端按「大职业→几转→技能」分层懒加载。 */
+    public List<Map<String, Object>> skillTree() {
+        List<Map<String, Object>> tree = new ArrayList<>();
+        for (Map.Entry<Integer, Skill> sk : SkillFactory.getSkills().entrySet()) {
+            int id = sk.getKey();
+            String name = SkillFactory.getSkillName(id);
+            String desc = SkillFactory.getSkillDesc(id);
+            tree.add(SkillTreeClassify.meta(id,
+                    name == null || name.isBlank() ? String.valueOf(id) : name,
+                    desc, sk.getValue().getMaxLevel()));
+        }
+        tree.sort(Comparator.comparingInt(m -> (Integer) m.get("id")));
+        return tree;
+    }
+
+    /**
+     * 扫描客户端 Data 根下的技能资源目录（img/wz/nx），供「选目录导入」展示与校验。
+     * 仅做文件清单与存在性判断，不裸读/裸拷二进制（WZ/IMG 解析循 orange-wz MCP 门禁，
+     * 服务端真正初始化以 SkillFactory 已加载的 WZ 数值镜像为权威）。
+     */
+    public Map<String, Object> scanSource(String sourceDir) {
+        Map<String, Object> result = new LinkedHashMap<>();
+        if (sourceDir == null || sourceDir.isBlank()) {
+            result.put("ok", false);
+            result.put("message", "sourceDir required");
+            result.put("files", List.of());
+            return result;
+        }
+        java.nio.file.Path root;
+        try {
+            root = java.nio.file.Path.of(sourceDir.trim()).toAbsolutePath().normalize();
+        } catch (Exception ex) {
+            result.put("ok", false);
+            result.put("message", "illegal path: " + ex.getMessage());
+            result.put("files", List.of());
+            return result;
+        }
+        if (!java.nio.file.Files.isDirectory(root)) {
+            result.put("ok", false);
+            result.put("message", "not a directory: " + root);
+            result.put("files", List.of());
+            return result;
+        }
+        final java.nio.file.Path skillRoot = root.resolve("Skill");
+        java.nio.file.Path scanRoot = java.nio.file.Files.isDirectory(skillRoot) ? skillRoot : root;
+        List<Map<String, Object>> files = new ArrayList<>();
+        try (var stream = java.nio.file.Files.walk(scanRoot, 2)) {
+            stream.filter(java.nio.file.Files::isRegularFile)
+                    .filter(p -> {
+                        String n = p.getFileName().toString().toLowerCase(java.util.Locale.ROOT);
+                        return n.endsWith(".img") || n.endsWith(".wz") || n.endsWith(".nx") || n.endsWith(".xml");
+                    })
+                    .sorted()
+                    .limit(500)
+                    .forEach(p -> {
+                        Map<String, Object> item = new LinkedHashMap<>();
+                        item.put("path", p.toString());
+                        item.put("name", p.getFileName().toString());
+                        item.put("size", p.toFile().length());
+                        files.add(item);
+                    });
+        } catch (Exception ex) {
+            log.warn("[SkillScheme] scan source failed: {}", ex.getMessage());
+        }
+        result.put("ok", true);
+        result.put("resolvedRoot", root.toString());
+        result.put("skillRoot", scanRoot.toString());
+        result.put("fileCount", files.size());
+        result.put("files", files);
+        return result;
+    }
+}

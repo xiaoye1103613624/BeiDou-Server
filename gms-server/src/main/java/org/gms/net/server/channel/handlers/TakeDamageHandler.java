@@ -48,6 +48,8 @@ import org.gms.server.life.MobSkill;
 import org.gms.server.life.MobSkillFactory;
 import org.gms.server.life.MobSkillType;
 import org.gms.server.life.Monster;
+import org.gms.server.weather.WeatherElementDamage;
+import org.gms.server.weather.WeatherMapVisibility;
 import org.gms.server.maps.MapObject;
 import org.gms.server.maps.MapleMap;
 import org.gms.util.PacketCreator;
@@ -220,6 +222,18 @@ public final class TakeDamageHandler extends AbstractPacketHandler {
 
         if (damage == -1) {
             fake = 4020002 + (chr.getJob().getId() / 10 - 40) * 100000;
+        }
+
+        // 2026-11-23 天气×元素：怪物攻击伤害按"怪物自身元素"缩放。
+        // 只改这里的 damage 一处，后续防御减伤(:280)、扣血(:309)、广播包(:313)同源一致。
+        // 门禁：室外可见天空 + 怪物有推导出的自身元素（抗性 IMMUNE/STRONG）。
+        if (damage > 0 && attacker != null && WeatherMapVisibility.hasVisibleSky(chr.getMapId())) {
+            double m = WeatherElementDamage.monsterOutMultiplier(
+                    attacker, chr.getMapId(), true);
+            if (m != 1.0) {
+                long scaled = Math.round(damage * m);
+                damage = (int) Math.max(1, Math.min(scaled, Integer.MAX_VALUE));
+            }
         }
 
         if (damage > 0) {
