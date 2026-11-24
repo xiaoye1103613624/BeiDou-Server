@@ -218,7 +218,9 @@ public final class ItemConstants {
     }
 
     public static boolean isWeapon(int itemId) {
-        return itemId >= 1302000 && itemId < 1493000;
+        // 2026-11-20 全量同步：客户端 Weapon/ 含 121xxxx~129xxxx，原仅 1302000~1493000
+        return (itemId >= 1210000 && itemId < 1300000)
+                || (itemId >= 1302000 && itemId < 1493000);
     }
 
     public static boolean isEquipment(int itemId) {

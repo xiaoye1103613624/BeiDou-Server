@@ -299,16 +299,19 @@ public class PacketCreator {
         Map<Short, Integer> maskedEquip = new LinkedHashMap<>();
         for (Item item : ii) {
             short pos = (short) (item.getPosition() * -1);  //修复其他角色无法看到现金勋章
+            // 融合外观：视觉 id 取 anvilItemId（非0），属性/真 itemId 不变。
+            int visualId = (item instanceof Equip && ((Equip) item).getAnvilItemId() != 0)
+                    ? ((Equip) item).getAnvilItemId() : item.getItemId();
             if (pos < 100 && myEquip.get(pos) == null) {
-                myEquip.put(pos, item.getItemId());
+                myEquip.put(pos, visualId);
             } else if (pos > 100 && pos != 111) { // don't ask. o.o
                 pos -= 100;
                 if (myEquip.get(pos) != null) {
                     maskedEquip.put(pos, myEquip.get(pos));
                 }
-                myEquip.put(pos, item.getItemId());
+                myEquip.put(pos, visualId);
             } else if (myEquip.get(pos) != null) {
-                maskedEquip.put(pos, item.getItemId());
+                maskedEquip.put(pos, visualId);
             }
         }
         for (Entry<Short, Integer> entry : myEquip.entrySet()) {
@@ -335,6 +338,121 @@ public class PacketCreator {
     public static Packet setExtraPendantSlot(boolean toggleExtraSlot) {
         final OutPacket p = OutPacket.create(SendOpcode.SET_EXTRA_PENDANT_SLOT);
         p.writeBool(toggleExtraSlot);
+        return p;
+    }
+
+    // 每日签到快照（S->C 0x3718）：respType=1, currentDay, claimedMask, justClaimed,
+    //   count=28, 28×iconItemId(int), 28×tooltip(string=writeShort(len)+bytes)。
+    public static Packet dailyCheckinSnapshot(int currentDay, int claimedMask, int justClaimed) {
+        final OutPacket p = OutPacket.create(SendOpcode.DAILY_CHECKIN);
+        p.writeByte(1);
+        p.writeByte(currentDay);
+        p.writeInt(claimedMask);
+        p.writeByte(justClaimed);
+        final int n = org.gms.server.DailyCheckinRewards.CYCLE_DAYS;
+        p.writeByte(n);
+        for (int d = 1; d <= n; d++)
+            p.writeInt(org.gms.server.DailyCheckinRewards.iconItemId(d));
+        for (int d = 1; d <= n; d++)
+            p.writeString(org.gms.server.DailyCheckinRewards.tooltip(d));
+        return p;
+    }
+
+    // ===== 192 原生 28 天每日礼物（slot2，私有协议 0x3721/0x3722）=====
+    // S→C 0x3722 respType=0 配置快照（服务端权威下发，客户端只展示）：
+    //   byte currentDay(可领日或已领最后日), int claimedMask(28位),
+    //   byte levelMin(=33), byte questDone(0/1), int killCount(真实quest进度 0..300),
+    //   byte premiumLeft(月内剩余次数，固定1), int rewardItemIds[28], int rewardCounts[28]。
+    // 字段顺序严格按需求包；客户端按此逐字段读取，不得插入额外字段。
+    public static Packet dailyGiftSnapshot(int currentDay, int claimedMask, int levelMin,
+                                           int questDone, int killCount, int premiumLeft) {
+        final OutPacket p = OutPacket.create(SendOpcode.DAILY_GIFT_SNAPSHOT);
+        p.writeByte(0); // respType=0 配置快照
+        p.writeByte(currentDay);
+        p.writeInt(claimedMask);
+        p.writeByte(levelMin);
+        p.writeByte(questDone);
+        p.writeInt(killCount);
+        p.writeByte(premiumLeft);
+        final int n = org.gms.server.DailyGiftRewards.CYCLE_DAYS;
+        for (int d = 1; d <= n; d++)
+            p.writeInt(org.gms.server.DailyGiftRewards.itemId(d));
+        for (int d = 1; d <= n; d++)
+            p.writeInt(org.gms.server.DailyGiftRewards.count(d));
+        return p;
+    }
+
+    // S→C 0x3722 respType=1 领奖结果：byte resultCode, byte day, int itemId, int count。
+    // resultCode: 0成功 1等级不足 2杀怪不足 3已领过 4非当前日 5月限已尽。
+    public static Packet dailyGiftResult(int resultCode, int day, int itemId, int count) {
+        final OutPacket p = OutPacket.create(SendOpcode.DAILY_GIFT_SNAPSHOT);
+        p.writeByte(1); // respType=1 领奖结果
+        p.writeByte(resultCode);
+        p.writeByte(day);
+        p.writeInt(itemId);
+        p.writeInt(count);
+        return p;
+    }
+
+    // ===== 192 魔女森林 / 突破石（2026-11-21）=====
+    // 魔女森林状态（S->C 0x371A）：respType=0, long nxCredit, int totalDraws, int secondsLeft, byte miracle
+    public static Packet witchForestState(long nxCredit, int totalDraws, int secondsLeft, int miracle) {
+        final OutPacket p = OutPacket.create(SendOpcode.WITCH_FOREST_SNAPSHOT);
+        p.writeByte(0);
+        p.writeLong(nxCredit);
+        p.writeInt(totalDraws);
+        p.writeInt(secondsLeft);
+        p.writeByte(miracle);
+        return p;
+    }
+
+    // 魔女森林结果（S->C 0x371A）：respType=1, byte drawType, byte count,
+    //   count×{int itemId, int qty, byte grade}, long nxAfter, byte special
+    public static Packet witchForestResult(int drawType, java.util.List<Integer> ids,
+                                           java.util.List<Integer> qtys,
+                                           java.util.List<Integer> grades, long nxAfter, boolean special) {
+        final OutPacket p = OutPacket.create(SendOpcode.WITCH_FOREST_SNAPSHOT);
+        p.writeByte(1);
+        p.writeByte(drawType);
+        final int n = Math.min(ids.size(), Math.min(qtys.size(), grades.size()));
+        p.writeByte(n);
+        for (int i = 0; i < n; i++) {
+            p.writeInt(ids.get(i));
+            p.writeInt(qtys.get(i));
+            p.writeByte(grades.get(i));
+        }
+        p.writeLong(nxAfter);
+        p.writeByte(special ? 1 : 0);
+        return p;
+    }
+
+    // 突破石状态（S->C 0x371C）：respType=0, long limitBreak, int stoneCount
+    public static Packet breakthroughStoneState(long limitBreak, int stoneCount) {
+        final OutPacket p = OutPacket.create(SendOpcode.BREAKTHROUGH_STONE_SNAPSHOT);
+        p.writeByte(0);
+        p.writeLong(limitBreak);
+        p.writeInt(stoneCount);
+        return p;
+    }
+
+    // 突破石结果（S->C 0x371C）：respType=1, byte success, long before, long after,
+    //   int itemId, int remaining
+    public static Packet breakthroughStoneResult(boolean success, long before, long after, int remaining) {
+        final OutPacket p = OutPacket.create(SendOpcode.BREAKTHROUGH_STONE_SNAPSHOT);
+        p.writeByte(1);
+        p.writeByte(success ? 1 : 0);
+        p.writeLong(before);
+        p.writeLong(after);
+        p.writeInt(0); // itemId：客户端仅展示占位，逻辑不消费
+        p.writeInt(remaining);
+        return p;
+    }
+
+    // Kaentake 动态聊天表情广播（S->C 0x3716）：charId + emoticonId，同图他人头顶显示。
+    public static Packet chatEmoticon(int charId, int emoticonId) {
+        final OutPacket p = OutPacket.create(SendOpcode.CHAT_EMOTICON);
+        p.writeInt(charId);
+        p.writeInt(emoticonId);
         return p;
     }
 
@@ -526,6 +644,9 @@ public class PacketCreator {
         p.writeShort(equip.getSpark());
         p.writeShort(equip.getSoul());
         p.writeByte(equip.getStarForce());
+        // NOTE: anvilItemId 不追加到装备块尾部——复合包中客户端无法用 length 可靠判断该字段是否存在，
+        // 强行 writeInt 会让旧客户端把下一项当 anvil 读 → 全装备错位（s9 exp 错位翻版）。
+        // 自己角色的视觉替换走独立 FUSION_ANVIL_SYNC 包；他人由 addCharEquips 视觉 id 替换覆盖。
 
     }
 
@@ -1332,7 +1453,16 @@ public class PacketCreator {
         if (servermessage) {
             p.writeByte(1);
         }
-        p.writeString(message);
+        // 滚动公告 / Notice 是世界级中文文案。writeString 跟 ThreadLocal 账号 language：
+        // admin 等 language=2 账号会走 US-ASCII，把「欢迎来到…」编成 ????（xy 自动登录即此号）。
+        // zh-CN 部署下强制 GBK，与 setNPCScriptable 同口径；客户端 InPacket 再 GBK→UTF-8。
+        if (CharsetConstants.isZhCN()) {
+            byte[] bytes = message.getBytes(CharsetConstants.getCharset(3));
+            p.writeShort(bytes.length);
+            p.writeBytes(bytes);
+        } else {
+            p.writeString(message);
+        }
         if (type == 3) {
             p.writeByte(channel - 1); // channel
             p.writeBool(megaEar);
@@ -1852,17 +1982,14 @@ public class PacketCreator {
     }
 
     /**
-     * ⑥ 装备掉落特效：按「相对基础值的属性增益」给掉落装备分档。
-     * 口径 = E:\MXD\扩展改动\掉落特效\PacketCreator.java:2-37 getDropItemGrade
-     * （Δ四维/攻/防/命中/回避 + HP/MP 各 /10 后求和）。
-     * 档位收敛说明：参考公式阈值产出 0..5 六档，但参考客户端
-     * dropitemaura.cpp:24 的 g_gradeNames 只有 4 档（Rare/Epic/Unique/Legendary），
-     * 且 :244 只放行 nItemGrade ∈ [1,4] —— 最高分档 5 会被判成「无光环」，
-     * 属于参考实现自身的错位。这里把 ≥55 统一并入 4（Legendary），
-     * 保证「越好的装备光环越亮」单调成立。
-     * 返回 0 = 不上光环（普通装备/金币/非装备）；-1（负增益）同样按 0 处理，
-     * 避免「穿了反而变暗」的负反馈。base 缺失时按 0（参考修复版
-     * PacketCreator:6099-6101 的 null 保护）。
+     * ⑥ 装备掉落特效：对齐 192 原生「潜能品级」语义给掉落装备分档。
+     * 口径来源：v214 DropPool.java:110 用 ItemGrade.getHiddenGradeByVal 下发隐藏品级
+     * （HiddenRare=1 / HiddenEpic=2 / HiddenUnique=3 / HiddenLegendary=4 / None=0），
+     * 本端 id 空间为 1..50，与客户端 Equip.cpp:24-35 potential_rank_of 同构分段：
+     *   0 → 0（无潜能/不上光环）、1-12 → 1(Rare)、13-24 → 2(Epic)、
+     *   25-36 → 3(Unique)、37-50 → 4(Legendary)。
+     * 原点：第一条潜能 id 决定装备潜能等级（BWIKI「第一条=当前等级」+ 095 getState）。
+     * 金币 / 非装备恒 0，与原生一致；不再使用旧的 Δ属性打分口径。
      */
     private static byte getDropItemGrade(MapItem drop) {
         if (drop == null || drop.getItem() == null) {
@@ -1875,45 +2002,22 @@ public class PacketCreator {
             return 0;
         }
 
-        ItemInformationProvider ii = ItemInformationProvider.getInstance();
-        Equip base = (Equip) ii.getEquipById(equip.getItemId());
+        // 第一条潜能 id（与客户端 get_potrank 使用同一个 p1）。
+        int p1 = equip.getPotential1();
 
-        if (base == null) {
-            return 0;
+        if (p1 <= 0) {
+            return 0;                 // 无潜能：不上光环
         }
-
-        int score = 0;
-
-        score += equip.getStr() - base.getStr();
-        score += equip.getDex() - base.getDex();
-        score += equip.getInt() - base.getInt();
-        score += equip.getLuk() - base.getLuk();
-
-        score += equip.getWatk() - base.getWatk();
-        score += equip.getMatk() - base.getMatk();
-
-        score += equip.getWdef() - base.getWdef();
-        score += equip.getMdef() - base.getMdef();
-
-        score += equip.getAcc() - base.getAcc();
-        score += equip.getAvoid() - base.getAvoid();
-
-        score += (equip.getHp() - base.getHp()) / 10;
-        score += (equip.getMp() - base.getMp()) / 10;
-
-        if (score < 6) {
-            return 0;
+        if (p1 <= 12) {
+            return 1;                 // Rare（B - 固定值段 1-12）
         }
-        if (score < 23) {
-            return 1;   // Rare
+        if (p1 <= 24) {
+            return 2;                 // Epic（A - +3% 段 13-24）
         }
-        if (score < 40) {
-            return 2;   // Epic
+        if (p1 <= 36) {
+            return 3;                 // Unique（S - +6% 段 25-36）
         }
-        if (score < 55) {
-            return 3;   // Unique
-        }
-        return 4;       // Legendary（含参考的 55..69 与 ≥70 两档）
+        return 4;                     // Legendary（SS - +9% 段 37-50）
     }
 
     public static Packet updateMapItemObject(MapItem drop, boolean giveOwnership) {
@@ -4288,6 +4392,60 @@ public class PacketCreator {
         return p;
     }
 
+    // ---- 美容院（0x174）----
+    private static final int BEAUTY_SLOTS = 6;
+
+    /** 美容院开窗应答：byte respType(0 OPEN)。 */
+    public static Packet beautyOpen() {
+        final OutPacket p = OutPacket.create(SendOpcode.BEAUTY_RESULT);
+        p.writeByte(0);
+        return p;
+    }
+
+    /**
+     * 美容院造型数据（respType=1）：byte unlocked + 3×{byte 6 + int[6]}（hair/face/skin id）
+     * + 3×{byte 6 + byte[6] saved} + byte rowCount + N×row{byte type,slot,gender + 10×int}。
+     * 与 v83 BeautyPackets.java:47-90 逐字节一致。
+     */
+    public static Packet beautyData(int unlocked, java.util.List<org.gms.server.beauty.BeautyData> rows) {
+        int[] hair = new int[BEAUTY_SLOTS], face = new int[BEAUTY_SLOTS], skin = new int[BEAUTY_SLOTS];
+        boolean[] hs = new boolean[BEAUTY_SLOTS], fs = new boolean[BEAUTY_SLOTS], ss = new boolean[BEAUTY_SLOTS];
+        if (rows != null) for (org.gms.server.beauty.BeautyData d : rows) {
+            if (d.slot() < 0 || d.slot() >= BEAUTY_SLOTS) continue;
+            if (d.type() == 0) { hair[d.slot()] = d.hair(); hs[d.slot()] = true; }
+            else if (d.type() == 1) { face[d.slot()] = d.face(); fs[d.slot()] = true; }
+            else if (d.type() == 2) { skin[d.slot()] = d.skin(); ss[d.slot()] = true; }
+        }
+        final OutPacket p = OutPacket.create(SendOpcode.BEAUTY_RESULT);
+        p.writeByte(1);            // RESP_DATA
+        p.writeByte(unlocked);
+        p.writeByte(BEAUTY_SLOTS); for (int v : hair) p.writeInt(v);
+        p.writeByte(BEAUTY_SLOTS); for (int v : face) p.writeInt(v);
+        p.writeByte(BEAUTY_SLOTS); for (int v : skin) p.writeInt(v);
+        p.writeByte(BEAUTY_SLOTS); for (boolean v : hs) p.writeByte(v ? 1 : 0);
+        p.writeByte(BEAUTY_SLOTS); for (boolean v : fs) p.writeByte(v ? 1 : 0);
+        p.writeByte(BEAUTY_SLOTS); for (boolean v : ss) p.writeByte(v ? 1 : 0);
+        p.writeByte(rows == null ? 0 : rows.size());
+        if (rows != null) for (org.gms.server.beauty.BeautyData d : rows) {
+            p.writeByte(d.type()); p.writeByte(d.slot()); p.writeByte(d.gender());
+            p.writeInt(d.skin()); p.writeInt(d.hair()); p.writeInt(d.face());
+            p.writeInt(d.hat()); p.writeInt(d.top()); p.writeInt(d.bottom());
+            p.writeInt(d.shoes()); p.writeInt(d.weapon()); p.writeInt(d.cashWeapon());
+        }
+        return p;
+    }
+
+    /**
+     * 侧栏菜单树下发（S→C 0x3743）。布局与客户端 SideMenuSyncHandler 严格一致：
+     * int revision + maple string(UTF-8 JSON body，即 side_menu.json 快照)。
+     */
+    public static Packet sideMenuSync(int revision, String json) {
+        final OutPacket p = OutPacket.create(SendOpcode.SIDE_MENU_SYNC);
+        p.writeInt(revision);
+        p.writeString(json == null ? "" : json);
+        return p;
+    }
+
     private static Packet damageMonster(int oid, int damage, int curhp, int maxhp, int skinId) {
         final OutPacket p = OutPacket.create(SendOpcode.DAMAGE_MONSTER);
         p.writeInt(oid);
@@ -4313,6 +4471,80 @@ public class PacketCreator {
     public static Packet damageSkin(int skinId) {
         final OutPacket p = OutPacket.create(SendOpcode.DAMAGE_SKIN);
         p.writeInt(skinId);
+        return p;
+    }
+
+    /** 伤害皮肤目录：short count + 每 { int skinId, long price }（价格 long 走 writeLong）。 */
+    public static Packet damageSkinCatalog(java.util.Map<Integer, Long> prices) {
+        final OutPacket p = OutPacket.create(SendOpcode.DAMAGE_SKIN_CATALOG);
+        p.writeShort(prices == null ? 0 : prices.size());
+        if (prices != null) {
+            for (java.util.Map.Entry<Integer, Long> e : prices.entrySet()) {
+                p.writeInt(e.getKey());
+                p.writeLong(e.getValue() == null ? 0L : e.getValue());
+            }
+        }
+        return p;
+    }
+
+    /** 伤害皮肤拥有：int active + short count + 每 int skinId。 */
+    public static Packet damageSkinInventory(org.gms.client.Character chr) {
+        final OutPacket p = OutPacket.create(SendOpcode.DAMAGE_SKIN_INVENTORY);
+        p.writeInt(chr.getDamageSkin());
+        java.util.Set<Integer> owned = chr.getDamageSkinInventory().getOwnedIds();
+        p.writeShort(owned.size());
+        for (int id : owned) p.writeInt(id);
+        return p;
+    }
+
+    /** 伤害皮肤操作结果：byte op + byte ok + int skinId + int mesos(packet int)。 */
+    public static Packet damageSkinResult(int op, boolean ok, int skinId, int mesos) {
+        final OutPacket p = OutPacket.create(SendOpcode.DAMAGE_SKIN_RESULT);
+        p.writeByte(op);
+        p.writeByte(ok ? 1 : 0);
+        p.writeInt(skinId);
+        p.writeInt(mesos);
+        return p;
+    }
+
+    /** 伤害皮肤广播：int characterId + int skinId（他人用它渲染伤害数字）。 */
+    public static Packet damageSkinBroadcast(int cid, int skinId) {
+        final OutPacket p = OutPacket.create(SendOpcode.DAMAGE_SKIN_BROADCAST);
+        p.writeInt(cid);
+        p.writeInt(skinId);
+        return p;
+    }
+
+    /**
+     * 技改方案覆盖包（S→C，相对「客户端版本」基线的差异）。
+     * 布局：short skillCount；每技能 { int skillId, byte levelCount;
+     *       每级 { byte level, byte fieldCount; 每字段 { byte keyIdx, int value } } }。
+     * keyIdx = org.gms.service.skill.SkillFieldMeta.FIELDS 的顺序下标（客户端按同序表映射）。
+     * 空表（skillCount=0）表示清覆盖，客户端回退 Skill.nx。
+     */
+    public static Packet skillStatOverride(
+            Map<Integer, Map<Integer, Map<String, Object[]>>> diff) {
+        final OutPacket p = OutPacket.create(SendOpcode.SKILL_STAT_OVERRIDE);
+        List<String> keys = new ArrayList<>(org.gms.service.skill.SkillFieldMeta.FIELDS.keySet());
+        if (diff == null || diff.isEmpty()) {
+            p.writeShort(0);
+            return p;
+        }
+        p.writeShort(Math.min(diff.size(), Short.MAX_VALUE));
+        for (Map.Entry<Integer, Map<Integer, Map<String, Object[]>>> sk : diff.entrySet()) {
+            p.writeInt(sk.getKey());
+            p.writeByte((byte) Math.min(sk.getValue().size(), 255));
+            for (Map.Entry<Integer, Map<String, Object[]>> lv : sk.getValue().entrySet()) {
+                p.writeByte((byte) lv.getKey().intValue());
+                p.writeByte((byte) lv.getValue().size());
+                for (Map.Entry<String, Object[]> f : lv.getValue().entrySet()) {
+                    int keyIdx = keys.indexOf(f.getKey());
+                    p.writeByte((byte) keyIdx);
+                    Object nv = f.getValue() != null && f.getValue().length > 1 ? f.getValue()[1] : null;
+                    p.writeInt(nv instanceof Number n ? n.intValue() : 0);
+                }
+            }
+        }
         return p;
     }
 
@@ -7851,6 +8083,39 @@ public class PacketCreator {
         p.writeShort(0); // asr_r
         p.writeShort(0); // buff_time_r
         p.writeShort(0); // stance_prop
+        return p;
+    }
+
+    /**
+     * 强化族统一结果快照（S→C 0x371E，自造协议，字段顺序严格按 CONTRACT.md §S→C 回包）。
+     *
+     * <p>顺序：byte action, byte result(0失败/1成功/2破坏), short equipSlot,
+     * 5×short 潜能(potential1..3 + bonusPotential1..2), short spark, short soul,
+     * byte starForce, short vicious, short slots。
+     * 与 addItemInfo 尾部的 5×short + spark/soul/starForce 对齐，便于客户端按同一 Equip 布局解析。
+     * 注意：客户端 Equip 无 setter，本包数值仅供 UI 刷新/动画提示；真正生效依赖 handler 另发的
+     * modifyInventory + forceUpdateItem（addItemInfo -> ItemParser.add_equip 重建 Equip）。
+     * 此处 equipSlot/vicious/slots 由调用方传入 short，避免写死 equip 内部字节宽度。</p>
+     */
+    public static Packet sendEnhanceResult(byte action, byte result, short equipSlot,
+                                           int potential1, int potential2, int potential3,
+                                           int bonusPotential1, int bonusPotential2,
+                                           int spark, int soul, int starForce,
+                                           int vicious, int slots) {
+        final OutPacket p = OutPacket.create(SendOpcode.ENHANCE_RESULT);
+        p.writeByte(action);
+        p.writeByte(result);
+        p.writeShort(equipSlot);
+        p.writeShort(potential1);
+        p.writeShort(potential2);
+        p.writeShort(potential3);
+        p.writeShort(bonusPotential1);
+        p.writeShort(bonusPotential2);
+        p.writeShort(spark);
+        p.writeShort(soul);
+        p.writeByte(starForce);
+        p.writeShort(vicious);
+        p.writeShort(slots);
         return p;
     }
 

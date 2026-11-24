@@ -1954,4 +1954,57 @@ public class StatEffect {
     public Map<MonsterStatus, Integer> getMonsterStati() {
         return monsterStatus;
     }
+
+    /**
+     * 技改方案热应用：仅覆盖管理端可编辑字段（WZ 名 → StatEffect 成员）。
+     * 未知键忽略；null 值跳过。
+     */
+    public void applySchemeFields(Map<String, Object> fields) {
+        if (fields == null || fields.isEmpty()) {
+            return;
+        }
+        for (Map.Entry<String, Object> e : fields.entrySet()) {
+            if (e.getKey() == null || e.getValue() == null) {
+                continue;
+            }
+            final String key = e.getKey();
+            final int asInt = toInt(e.getValue());
+            switch (key) {
+                case "damage" -> this.damage = asInt;
+                case "mad", "matk" -> this.matk = (short) asInt;
+                case "pad", "watk" -> this.watk = (short) asInt;
+                case "attackCount" -> this.attackCount = asInt;
+                case "mobCount" -> this.mobCount = asInt;
+                case "bulletCount" -> this.bulletCount = (short) asInt;
+                case "bulletConsume" -> this.bulletConsume = (short) asInt;
+                case "hpCon" -> this.hpCon = (short) asInt;
+                case "mpCon" -> this.mpCon = (short) asInt;
+                // 与 loadFromData():241 完全一致：s9 的 WZ `time` 直接赋给 duration，不换算。
+                // 若技改表用秒，请显式传 durationMs = 秒*1000，避免口径漂移。
+                case "time", "duration" -> this.duration = asInt;
+                case "durationMs" -> this.duration = asInt;
+                case "cooltime", "cooldown" -> this.cooldown = asInt;
+                case "x" -> this.x = asInt;
+                case "y" -> this.y = asInt;
+                case "prop" -> this.prop = e.getValue() instanceof Number n
+                        ? (n.doubleValue() > 1.0 ? n.doubleValue() / 100.0 : n.doubleValue())
+                        : this.prop;
+                case "fixdamage" -> this.fixdamage = asInt;
+                default -> {
+                    // ignore unsupported
+                }
+            }
+        }
+    }
+
+    private static int toInt(Object v) {
+        if (v instanceof Number n) {
+            return n.intValue();
+        }
+        try {
+            return Integer.parseInt(String.valueOf(v).trim());
+        } catch (Exception e) {
+            return 0;
+        }
+    }
 }

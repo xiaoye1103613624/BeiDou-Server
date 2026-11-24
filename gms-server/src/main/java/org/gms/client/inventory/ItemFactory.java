@@ -47,6 +47,20 @@ public enum ItemFactory {
     CASH_OVERALL(7, true),
     MARRIAGE_GIFTS(8, false),
     DUEY(9, false);
+    /**
+     * 显式列名 INSERT：避免 inventoryequipment 后续 ADD COLUMN（DEFAULT）后
+     * 隐式 VALUES 列数漂移（历史：V1.11.7 潜能、spark/soul/starForce）。
+     * 占位符 32 个，与 setEquipInsertParams 一一对应（含 anvilItemId）。
+     */
+    private static final String INSERT_INVENTORY_EQUIPMENT =
+            "INSERT INTO `inventoryequipment` ("
+                    + "`inventoryitemid`, `upgradeslots`, `level`, `str`, `dex`, `int`, `luk`, "
+                    + "`hp`, `mp`, `watk`, `matk`, `wdef`, `mdef`, `acc`, `avoid`, `hands`, "
+                    + "`speed`, `jump`, `locked`, `vicious`, `itemlevel`, `itemexp`, `ringid`, "
+                    + "`potential1`, `potential2`, `potential3`, `bonusPotential1`, `bonusPotential2`, "
+                    + "`spark`, `soul`, `starForce`, `anvilItemId`"
+                    + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
     private final int value;
     private final boolean account;
 
@@ -128,11 +142,52 @@ public enum ItemFactory {
         equip.setPotential3(rs.getInt("potential3"));
         equip.setBonusPotential1(rs.getInt("bonusPotential1"));
         equip.setBonusPotential2(rs.getInt("bonusPotential2"));
+        // ⑦ 095 强化三件套：从 inventoryequipment 新增列装载（缺列时 DB 已 ALTER 补上）。
+        equip.setSpark(rs.getInt("spark"));
+        equip.setSoul(rs.getInt("soul"));
+        equip.setStarForce(rs.getInt("starForce"));
+        equip.setAnvilItemId(rs.getInt("anvilItemId"));
         equip.setExpiration(rs.getLong("expiration"));
         equip.setGiftFrom(rs.getString("giftFrom"));
         equip.setRingId(rs.getInt("ringid"));
 
         return equip;
+    }
+
+    /** 填充 {@link #INSERT_INVENTORY_EQUIPMENT} 的 32 个占位符（含 spark/soul/starForce/anvilItemId）。 */
+    private static void setEquipInsertParams(PreparedStatement ps, int inventoryItemId, Equip equip) throws SQLException {
+        ps.setInt(1, inventoryItemId);
+        ps.setInt(2, equip.getUpgradeSlots());
+        ps.setInt(3, equip.getLevel());
+        ps.setInt(4, equip.getStr());
+        ps.setInt(5, equip.getDex());
+        ps.setInt(6, equip.getInt());
+        ps.setInt(7, equip.getLuk());
+        ps.setInt(8, equip.getHp());
+        ps.setInt(9, equip.getMp());
+        ps.setInt(10, equip.getWatk());
+        ps.setInt(11, equip.getMatk());
+        ps.setInt(12, equip.getWdef());
+        ps.setInt(13, equip.getMdef());
+        ps.setInt(14, equip.getAcc());
+        ps.setInt(15, equip.getAvoid());
+        ps.setInt(16, equip.getHands());
+        ps.setInt(17, equip.getSpeed());
+        ps.setInt(18, equip.getJump());
+        ps.setInt(19, 0); // locked
+        ps.setInt(20, equip.getVicious());
+        ps.setInt(21, equip.getItemLevel());
+        ps.setInt(22, equip.getItemExp());
+        ps.setInt(23, equip.getRingId());
+        ps.setInt(24, equip.getPotential1());
+        ps.setInt(25, equip.getPotential2());
+        ps.setInt(26, equip.getPotential3());
+        ps.setInt(27, equip.getBonusPotential1());
+        ps.setInt(28, equip.getBonusPotential2());
+        ps.setInt(29, equip.getSpark());
+        ps.setInt(30, equip.getSoul());
+        ps.setInt(31, equip.getStarForce());
+        ps.setInt(32, equip.getAnvilItemId());
     }
 
     public static List<Pair<Item, Integer>> loadEquippedItems(int id, boolean isAccount, boolean login) throws SQLException {
@@ -249,43 +304,14 @@ public enum ItemFactory {
                             psItem.executeUpdate();
 
                             if (mit.equals(InventoryType.EQUIP) || mit.equals(InventoryType.EQUIPPED)) {
-                                try (PreparedStatement psEquip = con.prepareStatement("INSERT INTO `inventoryequipment` VALUES (DEFAULT, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
+                                try (PreparedStatement psEquip = con.prepareStatement(INSERT_INVENTORY_EQUIPMENT)) {
                                     try (ResultSet rs = psItem.getGeneratedKeys()) {
                                         if (!rs.next()) {
                                             throw new RuntimeException("Inserting item failed.");
                                         }
 
-                                        psEquip.setInt(1, rs.getInt(1));
+                                        setEquipInsertParams(psEquip, rs.getInt(1), (Equip) item);
                                     }
-
-                                    Equip equip = (Equip) item;
-                                    psEquip.setInt(2, equip.getUpgradeSlots());
-                                    psEquip.setInt(3, equip.getLevel());
-                                    psEquip.setInt(4, equip.getStr());
-                                    psEquip.setInt(5, equip.getDex());
-                                    psEquip.setInt(6, equip.getInt());
-                                    psEquip.setInt(7, equip.getLuk());
-                                    psEquip.setInt(8, equip.getHp());
-                                    psEquip.setInt(9, equip.getMp());
-                                    psEquip.setInt(10, equip.getWatk());
-                                    psEquip.setInt(11, equip.getMatk());
-                                    psEquip.setInt(12, equip.getWdef());
-                                    psEquip.setInt(13, equip.getMdef());
-                                    psEquip.setInt(14, equip.getAcc());
-                                    psEquip.setInt(15, equip.getAvoid());
-                                    psEquip.setInt(16, equip.getHands());
-                                    psEquip.setInt(17, equip.getSpeed());
-                                    psEquip.setInt(18, equip.getJump());
-                                    psEquip.setInt(19, 0);
-                                    psEquip.setInt(20, equip.getVicious());
-                                    psEquip.setInt(21, equip.getItemLevel());
-                                    psEquip.setInt(22, equip.getItemExp());
-                                    psEquip.setInt(23, equip.getRingId());
-                                    psEquip.setInt(24, equip.getPotential1());
-                                    psEquip.setInt(25, equip.getPotential2());
-                                    psEquip.setInt(26, equip.getPotential3());
-                                    psEquip.setInt(27, equip.getBonusPotential1());
-                                    psEquip.setInt(28, equip.getBonusPotential2());
                                     psEquip.executeUpdate();
                                 }
                             }
@@ -443,37 +469,8 @@ public enum ItemFactory {
 
                     // Equipment
                     if (mit.equals(InventoryType.EQUIP) || mit.equals(InventoryType.EQUIPPED)) {
-                        try (PreparedStatement ps = con.prepareStatement("INSERT INTO `inventoryequipment` VALUES (DEFAULT, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
-                            ps.setInt(1, genKey);
-
-                            Equip equip = (Equip) item;
-                            ps.setInt(2, equip.getUpgradeSlots());
-                            ps.setInt(3, equip.getLevel());
-                            ps.setInt(4, equip.getStr());
-                            ps.setInt(5, equip.getDex());
-                            ps.setInt(6, equip.getInt());
-                            ps.setInt(7, equip.getLuk());
-                            ps.setInt(8, equip.getHp());
-                            ps.setInt(9, equip.getMp());
-                            ps.setInt(10, equip.getWatk());
-                            ps.setInt(11, equip.getMatk());
-                            ps.setInt(12, equip.getWdef());
-                            ps.setInt(13, equip.getMdef());
-                            ps.setInt(14, equip.getAcc());
-                            ps.setInt(15, equip.getAvoid());
-                            ps.setInt(16, equip.getHands());
-                            ps.setInt(17, equip.getSpeed());
-                            ps.setInt(18, equip.getJump());
-                            ps.setInt(19, 0);
-                            ps.setInt(20, equip.getVicious());
-                            ps.setInt(21, equip.getItemLevel());
-                            ps.setInt(22, equip.getItemExp());
-                            ps.setInt(23, equip.getRingId());
-                            ps.setInt(24, equip.getPotential1());
-                            ps.setInt(25, equip.getPotential2());
-                            ps.setInt(26, equip.getPotential3());
-                            ps.setInt(27, equip.getBonusPotential1());
-                            ps.setInt(28, equip.getBonusPotential2());
+                        try (PreparedStatement ps = con.prepareStatement(INSERT_INVENTORY_EQUIPMENT)) {
+                            setEquipInsertParams(ps, genKey, (Equip) item);
                             ps.executeUpdate();
                         }
                     }

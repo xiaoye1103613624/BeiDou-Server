@@ -84,6 +84,9 @@ public class Equip extends Item {
     private short spark, soul;
     @Getter
     private byte starForce;
+    // 融合外观（anvil）：视觉替换用的皮肤 itemId（0=无）。属性/真 itemId 不变。
+    @Getter
+    private int anvilItemId;
     private float itemExp;
     private int ringid = -1;
     private boolean wear = false;
@@ -835,6 +838,22 @@ public class Equip extends Item {
 
     public void setBonusPotential2(int v) {
         this.bonusPotential2 = (short) v;
+    }
+
+    // ⑦ 095 强化三件套 setter：供 ItemFactory 从 inventoryequipment 新增列装载。
+    // getter 由字段上的 @Getter 生成（getSpark/getSoul/getStarForce），PacketCreator 已使用。
+    public void setSpark(int v) {
+        this.spark = (short) v;
+    }
+
+    public void setSoul(int v) {
+        this.soul = (short) v;
+    }
+
+    public void setAnvilItemId(int v) { this.anvilItemId = v; }
+
+    public void setStarForce(int v) {
+        this.starForce = (byte) v;
     }
 
     public boolean isWearing() {

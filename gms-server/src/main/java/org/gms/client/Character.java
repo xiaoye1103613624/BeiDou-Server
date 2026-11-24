@@ -156,6 +156,10 @@ public class Character extends AbstractCharacterObject {
     @Setter
     private int damageSkin;
 
+    /** 玩家拥有的伤害皮肤（DB 权威，picker 用）。 */
+    @Getter
+    private final org.gms.client.DamageSkinInventory damageSkinInventory = new org.gms.client.DamageSkinInventory();
+
     @Getter
     @Setter
     private int questFame;
@@ -962,12 +966,31 @@ public class Character extends AbstractCharacterObject {
         c.setAccountName(this.client.getAccountName());//No null's for accountName
         this.setClient(c);
         this.map = c.getChannelServer().getMapFactory().getMap(getMapId());
-        Portal portal = map.findClosestPlayerSpawnpoint(getPosition());
+        // 2026-11-23 用户要求：换频道后回到该地图的「固定出生点」，而不是
+        // 按换线前旧坐标吸附到最近 spawn（那会导致落点飘忽/回到上次点位）。
+        // newClient() 全仓仅被 PlayerLoggedinHandler:226 在 !newcomer（换频道/
+        // 断线重连、内存角色已存在）分支调用，正常登录走 DB 加载不经此，故只
+        // 影响换频道落点。固定出生点 = id 最小的 SPAWN/INVISIBLE 且无目标 portal
+        // （筛选口径与 findClosestPlayerSpawnpoint 一致），通常是 id=0。
+        Portal portal = null;
+        int bestId = Integer.MAX_VALUE;
+        for (Portal p : map.getPortals()) {
+            if (p == null) {
+                continue;
+            }
+            int pt = p.getType();
+            if (pt >= 0 && pt <= 1 && p.getTargetMapId() == MapId.NONE && p.getId() < bestId) {
+                portal = p;
+                bestId = p.getId();
+            }
+        }
         if (portal == null) {
             portal = map.getPortal(0);
         }
-        this.setPosition(portal.getPosition());
-        this.initialSpawnPoint = portal.getId();
+        if (portal != null) {
+            this.setPosition(portal.getPosition());
+            this.initialSpawnPoint = portal.getId();
+        }
     }
 
     public String getMedalText() {
@@ -6740,6 +6763,8 @@ public class Character extends AbstractCharacterObject {
         chr.setLevel(charactersDO.getLevel());
         chr.setFame(charactersDO.getFame());
         chr.setDamageSkin(charactersDO.getDamageSkin() != null ? charactersDO.getDamageSkin() : 0);
+        try { chr.getDamageSkinInventory().loadSkins(charactersDO.getId()); }
+        catch (Exception e) { log.warn("load damage skins failed for {}", charactersDO.getId(), e); }
         chr.setQuestFame(charactersDO.getFquest());
         chr.setStr(charactersDO.getAttrStr());
         chr.setDex(charactersDO.getAttrDex());
@@ -8684,7 +8709,9 @@ public class Character extends AbstractCharacterObject {
 
     public boolean canGainSlots(int type, int slots) {
         slots += inventory[type].getSlotLimit();
-        return slots <= 192;  // 上限×2：原 96 → 192
+        // 单栏格子上限由 game_config.inventory_slot_limit 动态配置；读不到/非法时兜底原生默认 96
+        short limit = GameConfig.getServerShort("inventory_slot_limit");
+        return slots <= (limit > 0 ? limit : 96);
     }
 
     public boolean gainSlots(int type, int slots) {

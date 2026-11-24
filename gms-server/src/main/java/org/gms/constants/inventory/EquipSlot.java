@@ -35,28 +35,35 @@ public enum EquipSlot {
     WEAPON_2("WpSi", -11),
     LOW_WEAPON("WpSp", -11),
 
-    // 四戒 = v083 官方原生位（用户 ①「右上角增加 2 个戒指槽」= -15/-16）。
-    // 不引入 S10 的 -52/-53 六戒 sidecar：不在需求内，且 -52/-53 属扩展 arena，
-    // 多开一个可穿位就多一条被伪造穿戴包命中的路径。
-    RING("Ri", -12, -13, -15, -16),
-    // 第二项链 -51（v083 原生 BP51，no UI table entry；S10 注释 pendant2_ui=true）
+    // 六戒：原生 −12/−13/−15/−16 + sidecar −52/−53（S10 EquipSlot.RING；
+    // 国服 CMS079 六戒社区映射同值；客户端 RING5/6 主栏右上 (104,32)/(137,32)）。
+    // cash 镜像 −152/−153 与 S10 对齐。
+    RING("Ri", -12, -13, -15, -16, -52, -53, -152, -153),
+    // 第二项链 -51（v083 原生 BP51；锁定不改号）
     PENDANT("Pe", -17, -51),
 
     TAMED_MOB("Tm", -18),
     SADDLE("Sd", -19),
     SHOULDER("Sh", -20),              // 护肩 115xxxx；勿用 Sd/-8（与手套冲突）
-    // 不引入 POCKET(-33)：-33/-133 归一化 = BP33，属于 PET_BODY_PARTS(21..48)
-    // 宠物座位，S10 原文注明 -133 = 2 号宠拾取袋。口袋不在用户 7 项内。
+    // 口袋 −33 only（角色）；−133 仍属宠装拾取袋 → PET_BODY_PARTS / isPetEquipStorageSlot。
+    // 客户端 PetBodyPart 已剔除 BP33，from_wire 不把 133 归一成 33。
+    POCKET("Po", -33),
     MEDAL("Me", -49),
     BELT("Be", -50),
 
-    // 扩展（辅助）装备栏 Addon 2×4：上排图腾×4，下排 徽章/纹章/机器人/心脏
-    // BP54–62 为 S10 sidecar 位；cash 镜像 -154..-162 与正常位共用同一 arena。
+    // 徽章/图腾/纹章/心脏：UI 已分流（主栏 / totem 三格 / Android）；wire 不变。
+    // TOTEM4(-58) 仍允许存量卸下；客户端 find_equipslot 不再选 −58 作新穿。
     BADGE("Ba", -54, -154),
     TOTEM("To", -55, -56, -57, -58, -155, -156, -157, -158),
     EMBLEM("Em", -59, -159),          // 纹章 119xxxx
-    ANDROID("Dr", -60, -160),         // 机器人 166xxxx
+    // 机器人：192 原生 CAndroidTab / UIWindow4 Equip/Android = BP 1200–1206。
+    // 旧 Addon BP60/-160 仅兼容存量；新穿戴以 -1200 段为准（客户端 ANDROID1）。
+    ANDROID("Dr", -1200, -1201, -1202, -1203, -1204, -1205, -1206,
+            -1300, -1301, -1302, -1303, -1304, -1305, -1306,
+            -60, -160),
     HEART("Ht", -61, -161),           // 心脏 167xxxx
+    // 神秘徽章栏 6 格（客户端 UIMysticBadge；sidecar BP70–75）
+    MYSTIC("Mb", -70, -71, -72, -73, -74, -75, -170, -171, -172, -173, -174, -175),
 
     PET_EQUIP;
 
@@ -64,10 +71,11 @@ public enum EquipSlot {
      * v083 原版 {@code is_correct_bodypart} 的宠物座位（BP14/21..48）。
      * 现金/普通镜像都归一化到 BP 后比对，防止「帽子时装装备到宠物」。
      */
+    // BP33 已划给角色口袋 POCKET(−33)；cash −133（2 号宠拾取袋）在 isPetEquipStorageSlot 特判。
     private static final int[] PET_BODY_PARTS = {
             14,
             21, 22, 23, 24, 25, 26, 27, 28, 29,
-            30, 31, 32, 33, 34, 35, 36, 37, 38,
+            30, 31, 32, 34, 35, 36, 37, 38,
             39, 40, 41, 42, 43, 44, 45, 46, 47, 48
     };
 
@@ -92,6 +100,10 @@ public enum EquipSlot {
             return false;
         }
         int bp = -slot;
+        // 133 = cash 2 号宠拾取袋（S10）；勿归一成角色口袋 BP33。
+        if (bp == 133) {
+            return true;
+        }
         if (bp >= 100 && bp <= 199) {
             bp -= 100;
         }

@@ -138,6 +138,18 @@ public final class PacketProcessor {
     private void registerCommonHandlers() {
         registerHandler(RecvOpcode.PONG, new KeepAliveHandler());
         registerHandler(RecvOpcode.CUSTOM_PACKET, new CustomPacketHandler());
+        registerHandler(RecvOpcode.CHAT_EMOTICON, new org.gms.net.server.handlers.ChatEmoticonHandler());
+        registerHandler(RecvOpcode.DAILY_CHECKIN, new org.gms.net.server.handlers.DailyCheckinHandler());
+        // 2026-11-23 192 原生 28 天每日礼物（slot2，独立 handler，不触碰签到链路）。
+        registerHandler(RecvOpcode.DAILY_GIFT_ACTION, new org.gms.net.server.handlers.DailyGiftHandler());
+        registerHandler(RecvOpcode.WEAPON_TINT_ACTION, new org.gms.net.server.handlers.WeaponTintHandler());
+        // 2026-11-21 七彩棱镜中文包：与巴西服旧包并存，opcode 不同互不干扰。
+        registerHandler(RecvOpcode.COLORING_PRISM_ACTION, new org.gms.net.server.handlers.ColoringPrismHandler());
+        // 2026-11-21 192 魔女森林 / 突破石移植。
+        registerHandler(RecvOpcode.WITCH_FOREST_ACTION, new org.gms.net.server.handlers.WitchForestHandler());
+        registerHandler(RecvOpcode.BREAKTHROUGH_STONE_ACTION, new org.gms.net.server.handlers.BreakthroughStoneHandler());
+        // 2026-11-21 强化族移植：无外部服务依赖（概率走 EnhanceConfig 静态配置），直接 new。
+        registerHandler(RecvOpcode.ENHANCE_ACTION, new EnhanceHandler());
     }
 
     private void registerLoginHandlers() {
@@ -283,6 +295,12 @@ public final class PacketProcessor {
         registerHandler(RecvOpcode.USE_GACHA_EXP, new UseGachaExpHandler());
         registerHandler(RecvOpcode.NEW_YEAR_CARD_REQUEST, new NewYearCardHandler());
         registerHandler(RecvOpcode.CASHSHOP_SURPRISE, new CashShopSurpriseHandler());
+        // 2026-11-21 窗口商城（S10 移植）：CP 0x3730，与 CashShopWindowPackets / SendOpcode.CASHSHOP_WINDOW_SYNC 配对。
+        registerHandler(RecvOpcode.CASHSHOP_WINDOW_ACTION, new CashShopWindowHandler());
+        // 伤害皮肤选择（0x3746/0x3747）
+        registerHandler(RecvOpcode.BEAUTY_ACTION, new org.gms.net.server.handlers.BeautyHandler());
+        registerHandler(RecvOpcode.DAMAGE_SKIN_APPLY, new org.gms.net.server.handlers.DamageSkinApplyHandler());
+        registerHandler(RecvOpcode.DAMAGE_SKIN_PURCHASE, new org.gms.net.server.handlers.DamageSkinPurchaseHandler());
         registerHandler(RecvOpcode.USE_ITEM_REWARD, new ItemRewardHandler());
         registerHandler(RecvOpcode.USE_REMOTE, new RemoteGachaponHandler());
         registerHandler(RecvOpcode.ACCEPT_FAMILY, new AcceptFamilyHandler());
@@ -317,6 +335,7 @@ public final class PacketProcessor {
         registerHandler(RecvOpcode.SET_HPMPALERT, new SetHpMpAlertHandler());
         registerHandler(RecvOpcode.WORLD_MAP_PLAYERS, new WorldMapPlayersHandler());
         registerHandler(RecvOpcode.WORLD_MAP_DROP_REQUEST, new WorldMapDropRequestHandler());
+        registerHandler(RecvOpcode.WORLD_MAP_QUEST_MARKS_REQUEST, new WorldMapQuestMarksHandler());
         // 2026-11-18 套装展示文案按需请求（0x177）
         registerHandler(RecvOpcode.SET_ITEM_BONUS_REQUEST, new org.gms.net.server.channel.handlers.SetItemBonusRequestHandler());
     }

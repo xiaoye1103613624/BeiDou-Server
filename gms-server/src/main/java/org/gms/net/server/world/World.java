@@ -274,7 +274,10 @@ public class World {
         // 主动触发一次 msPerGameMinute() 强制 WeatherService 的类初始化在启动线程完成，
         // 让 SEASON_WEIGHTS 的形状断言在拒绝启动时就暴露，而不是在首次 roll 时神秘失败。
         WeatherService.msPerGameMinute();
-        weatherSchedule = tman.register(new WeatherTask(this), WeatherTask.INTERVAL_MS, WeatherTask.INTERVAL_MS);
+        // s9 timing config（V1.9.10）：广播周期从 DB 快照读（WeatherTask.intervalMs()）。
+        // 此处只在世界启动注册 Timer 时读一次——web 改 broadcast_interval_seconds 后
+        // 下次服务端重启生效，不做运行中 reschedule。
+        weatherSchedule = tman.register(new WeatherTask(this), WeatherTask.intervalMs(), WeatherTask.intervalMs());
 
         if (GameConfig.getServerBoolean("use_family_system")) {
             long timeLeft = Server.getTimeLeftForNextDay();

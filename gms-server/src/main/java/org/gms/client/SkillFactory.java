@@ -93,6 +93,11 @@ public class SkillFactory {
         return skills.get(id);
     }
 
+    /** 只读视图：技改方案初始化 / 管理端枚举用。 */
+    public static Map<Integer, Skill> getSkills() {
+        return java.util.Collections.unmodifiableMap(skills);
+    }
+
     public static void loadAllSkills() {
         final Map<Integer, Skill> loadedSkills = new HashMap<>();
         final DataDirectoryEntry root = datasource.getRoot();
@@ -411,5 +416,24 @@ public class SkillFactory {
         }
 
         return null;
+    }
+
+    /** 技能描述（String.wz Skill.img/{id}/desc），技改管理 UI 详情展示用；无则返回空串。 */
+    public static String getSkillDesc(int skillid) {
+        try {
+            Data data = DataProviderFactory.getDataProvider(WZFiles.STRING).getData("Skill.img");
+            String key = String.valueOf(skillid);
+            if (key.length() < 7) {
+                key = String.format("%07d", skillid);
+            }
+            Data node = data.getChildByPath(key);
+            if (node == null) {
+                return "";
+            }
+            String desc = DataTool.getString("desc", node, "");
+            return desc == null ? "" : desc;
+        } catch (Exception e) {
+            return "";
+        }
     }
 }

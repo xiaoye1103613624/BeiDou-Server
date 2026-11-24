@@ -65,6 +65,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
@@ -216,9 +217,9 @@ public class ItemInformationProvider {
                 || (itemId >= 1122000 && itemId < 1130000)
                 || (itemId >= 1132000 && itemId < 1140000)
                 || (itemId >= 1140000 && itemId < 1150000)
-                // 2026-11-12 高版本扩展装备号段（仅用户 7 项，S10 ItemInformationProvider:217-226）
-                // 不含 1162xxx 口袋（不在需求内，且 -33/-133 与宠物座位 BP33 冲突）。
+                // 2026-11-12 高版本扩展装备号段 + 2026-11-23 口袋 116
                 || (itemId >= 1152000 && itemId < 1160000)  // 护肩
+                || (itemId >= 1162000 && itemId < 1170000)  // 口袋
                 || (itemId >= 1182000 && itemId < 1190000)  // 徽章
                 || (itemId >= 1190000 && itemId < 1200000)  // 纹章
                 || (itemId >= 1202000 && itemId < 1210000)) // 图腾
@@ -234,7 +235,8 @@ public class ItemInformationProvider {
         } else if (itemId >= 1000000 && itemId < 1010000) {
             theData = eqpStringData;
             cat = "Eqp/Cap";
-        } else if (itemId >= 1102000 && itemId < 1103000) {
+        } else if (itemId >= 1100000 && itemId < 1110000) {
+            // 2026-11-20 全量同步：客户端 Cape/ 覆盖 1100000~1108702（1761 个），原仅 1102000~1103000
             theData = eqpStringData;
             cat = "Eqp/Cape";
         } else if (itemId >= 1040000 && itemId < 1050000) {
@@ -261,7 +263,8 @@ public class ItemInformationProvider {
         } else if (itemId >= 1112000 && itemId < 1120000) {
             theData = eqpStringData;
             cat = "Eqp/Ring";
-        } else if (itemId >= 1092000 && itemId < 1100000) {
+        } else if (itemId >= 1090000 && itemId < 1100000) {
+            // 2026-11-20 全量同步：客户端 Shield/ 含 1090000/1091000，原仅 1092000 起
             theData = eqpStringData;
             cat = "Eqp/Shield";
         } else if (itemId >= 1070000 && itemId < 1080000) {
@@ -270,7 +273,9 @@ public class ItemInformationProvider {
         } else if (itemId >= 1900000 && itemId < 2000000) {
             theData = eqpStringData;
             cat = "Eqp/Taming";
-        } else if (itemId >= 1300000 && itemId < 1800000) {
+        } else if (itemId >= 1210000 && itemId < 1800000) {
+            // 2026-11-20 全量同步：客户端 Weapon/ 含 121xxxx~129xxxx（865 个），
+            // 原仅 1300000~1800000，导致这些 id 在此返回 null → !item 误报"不存在"。
             theData = eqpStringData;
             cat = "Eqp/Weapon";
         } else if (itemId >= 4000000 && itemId < 5000000) {
@@ -304,6 +309,59 @@ public class ItemInformationProvider {
         boolean blockMouse = DataTool.getIntConvert("info/noCancelMouse", item, 0) == 1;
         noCancelMouseCache.put(itemId, blockMouse);
         return blockMouse;
+    }
+
+    /**
+     * True when Item.wz (not just String.wz) has a node for this id.
+     * 统一资源管理/客户端扫描用：判断非装备道具是否真实存在于 Item 资源树。
+     */
+    public boolean itemExists(int itemId) {
+        return getItemData(itemId) != null;
+    }
+
+    /**
+     * List item IDs inside one Item.wz pack (e.g. {@code Cash/0501.img}) by reading children once.
+     * 客户端散图同步用：一次读取 pack 子节点，避免逐 id 探测。
+     */
+    public List<Integer> listIdsInItemPack(String categoryDir, int packPrefix) {
+        if (categoryDir == null || categoryDir.isBlank() || packPrefix < 0) {
+            return List.of();
+        }
+        final String fileName = String.format(Locale.ROOT, "%04d.img", packPrefix);
+        final Data pack = itemData.getData(categoryDir + "/" + fileName);
+        if (pack == null) {
+            return List.of();
+        }
+        final List<Integer> ids = new ArrayList<>();
+        for (Data child : pack.getChildren()) {
+            if (child == null || child.getName() == null) {
+                continue;
+            }
+            try {
+                ids.add(Integer.parseInt(child.getName()));
+            } catch (NumberFormatException ignored) {
+                // skip non-numeric nodes
+            }
+        }
+        return ids;
+    }
+
+    /** Load Character/{folder}/{0#######}.img directly (O(1)). */
+    public Data getEquipDataInFolder(String folder, int itemId) {
+        if (folder == null || folder.isBlank() || itemId <= 0) {
+            return null;
+        }
+        final String idStr = "0" + itemId;
+        return equipData.getData(folder + "/" + idStr + ".img");
+    }
+
+    /** Cash flag for an equip known to live under {@code Character/{folder}}. */
+    public boolean isCashEquipInFolder(String folder, int itemId) {
+        final Data item = getEquipDataInFolder(folder, itemId);
+        if (item == null) {
+            return false;
+        }
+        return DataTool.getIntConvert("info/cash", item, 0) > 0;
     }
 
     private Data getItemData(int itemId) {
@@ -546,10 +604,11 @@ public class ItemInformationProvider {
         //   · 不覆盖 109（盾牌）：既有 WZ islot=Si 已正确，覆盖等于动原始链路。
         //   · 不覆盖 134/135：live Character/*.img 里 prefix 134 有 111 个原始武器，
         //     覆盖会把它们改判成辅助武器。
-        //   · 不加 116 口袋：-33 / -133 归一化后是 BP33（宠物座位），会串宠物装备。
+        //   · 116 口袋：−33 角色位；−133 仍宠装拾取袋（客户端不归一 133→33）。
         final int slotPrefix = itemId / 10000;
         final String forcedSlot = switch (slotPrefix) {
             case 115 -> "Sh";        // 护肩 1152xxx
+            case 116 -> "Po";        // 口袋 1162xxx
             case 118 -> "Ba";        // 徽章 1182xxx
             case 119 -> "Em";        // 纹章 1192xxx
             case 120 -> "To";        // 图腾 1202xxx

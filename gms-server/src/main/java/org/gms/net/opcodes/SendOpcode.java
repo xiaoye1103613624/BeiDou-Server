@@ -357,6 +357,8 @@ public enum SendOpcode implements Opcode {
     VEGA_SCROLL(0x166), // VEGA卷轴
     DPT_TRACKER(0x3714), // 个人伤害统计
     LIMIT_BREAK_SYNC(0x3730), // 角色破功伤害上限同步（与客户端既有 opcode 一致）
+    // 窗口版现金商城同步（S10 移植）：S→C 0x3731，本表空闲；0x3730 已被 LIMIT_BREAK_SYNC 占用，勿用。
+    CASHSHOP_WINDOW_SYNC(0x3731), // 窗口商城：byte resp + 载荷，详见 CashShopWindowPackets
 
     // 2026-11-18 天气系统：世界昼夜时钟 + 天空状态 - LP_WeatherSync。
     // 字段顺序以 org.gms.server.weather.WeatherPackets 为准，须与客户端 DLL weather.cpp 一致。
@@ -365,19 +367,52 @@ public enum SendOpcode implements Opcode {
     // 2026-11-18 天气系统：在玩家脚下放置预览路灯 - LP_LampPreview。
     // 字段顺序以 org.gms.server.lamp.LampPackets 为准。0x373E 保留为 recv twin，未使用。
     LAMP_PREVIEW(0x373F),
+    // 2026-11-20 天气现实化：9 个天空的强度档（0轻/1中/2强）下发。
     // 0x3740 保留为 recv twin，未使用；0x3741 双端实测空闲。
     WEATHER_INTENSITY(0x3741),
+    // 2026-11-23 V2 P0: 气象现象强度 + 游戏日期(MMdd) + 时段/季节，独立于锁死的 0x373D/0x3741。
+    // 0x3742 偶位 S→C，双端新包；客户端未注册时应静默忽略。
+    WEATHER_ELEMENT(0x3742),
 
     WORLD_MAP_PLAYERS(0x178), // 世界地图 tooltip 玩家列表回复
     WORLD_MAP_DROP_RESULT(0x179), // 世界地图掉落查询回复（服务端→客户端）
+    WORLD_MAP_QUEST_MARKS(0x17C), // 世界地图任务标记快照（可接灯泡/可交付书，服务端→客户端）
+    CHAT_EMOTICON(0x3716), // Kaentake 动态聊天表情广播（服务端→客户端，charId+emoticonId）
+    DAILY_CHECKIN(0x3718), // 每日签到快照（服务端→客户端）
+    // 2026-11-23 192 原生 28 天每日礼物（slot2 私有协议，S→C 偶数位）：
+    // respType=0 配置快照 / respType=1 领奖结果；与 C→S 0x3721 配对。
+    DAILY_GIFT_SNAPSHOT(0x3722), // 每日礼物快照/领奖结果（服务端→客户端）
+    // 2026-11-21 192 魔女森林 / 突破石移植（S→C）。
+    WITCH_FOREST_SNAPSHOT(0x371A), // 魔女森林状态/抽奖结果快照
+    BREAKTHROUGH_STONE_SNAPSHOT(0x371C), // 突破石状态/使用结果快照
+    // 2026-11-21 强化族移植（S→C）：与 RecvOpcode.ENHANCE_ACTION(0x371D) 配对。
+    // 自造协议，字段顺序见 CONTRACT.md 的 EnhanceResultPacket（action/result/equipSlot/
+    //   5×潜能/short spark/short soul/byte starForce/short vicious/short slots）。
+    ENHANCE_RESULT(0x371E), // 通用强化结果快照
+    WEAPON_TINT_SYNC(0x372F), // 巴西服 ColorPrism 染色同步（旧包，snapshot/result/remote table）
+    // 2026-11-21 七彩棱镜中文包：S→C 0x184（指南 §3.1）。
+    // 0x184 在本 Send 表空闲（0x110..0x11F 为椰子/雪球等，0x178..0x17A 为世界地图/套装）。
+    COLORING_PRISM(0x184), // 七彩棱镜中文包：OPEN / DYE_LIST / DYE_MERGE
 
     // 2026-11-12 ⑤ 套装系统：参考 E:\MXD\扩展改动\套装系统\README.md 的 0x175/0x176/0x179。
     // 注意 0x178(376)/0x179(377) 已被 WORLD_MAP 占用，故 SET_SKILL_BONUS 改用 0x17A(378)，
     // 避免与 WORLD_MAP_DROP_RESULT 撞号；0x177(375) 留给客户端→服务端请求（见 RecvOpcode）。
+    BEAUTY_RESULT(0x174),          // 美容院下行：byte respType(0 OPEN/1 DATA) + 造型槽数据
     SET_ITEM_FINAL_DAMAGE(0x175),   // short 最终伤害% + int 伤害皮肤 id
     SET_ITEM_SKILL_BONUS(0x176),    // count + {setId, enabled, mapleString}
     SET_SKILL_BONUS(0x17A),         // count + {skillId, addLevel}
 
+    // 2026-11-23 技改方案：相对「客户端版本」基线的技能等级字段覆盖（S→C）。
+    // 0x3742 recv twin 保留；0x3743 = 客户端 SIDE_MENU_SYNC 下发（int revision + maple string json）；
+    SIDE_MENU_SYNC(0x3743),
+    // 0x3744 保留 recv twin；选用双端均未占用的 0x3745。布局见 PacketCreator.skillStatOverride。
+    SKILL_STAT_OVERRIDE(0x3745),
+
+    // 伤害皮肤选择 UI（S→C，双端私有段 0x3746..0x3749，避开 0x3743/0x3745）
+    DAMAGE_SKIN_CATALOG(0x3746),   // short + ×{int skinId, long price}
+    DAMAGE_SKIN_INVENTORY(0x3747), // int active + short + ×int skinId
+    DAMAGE_SKIN_RESULT(0x3748),    // byte op + byte ok + int skinId + int mesos
+    DAMAGE_SKIN_BROADCAST(0x3749), // int cid + int skinId
     DAMAGE_SKIN(0xF7), // 登录下发玩家选择的伤害皮肤ID（0=默认BasicEff）
     UPDATE_HPMPAALERT(0x1000), // 更新HP/MP/EXP警报
     ;

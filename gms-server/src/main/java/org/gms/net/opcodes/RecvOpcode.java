@@ -207,7 +207,31 @@ public enum RecvOpcode implements Opcode {
 
     WORLD_MAP_PLAYERS(0x115), // 世界地图 tooltip 玩家列表请求
     WORLD_MAP_DROP_REQUEST(0x116), // 世界地图掉落查询请求（客户端→服务端）
+    WORLD_MAP_QUEST_MARKS_REQUEST(0x11E), // 世界地图任务标记快照请求（客户端→服务端，回包 0x17C）
     SET_ITEM_BONUS_REQUEST(0x177), // 悬停套装装备时按需请求展示文案（客户端→服务端）
+    CHAT_EMOTICON(0x3715), // Kaentake 动态聊天表情（客户端→服务端，int emoticonId）
+    DAILY_CHECKIN(0x3717), // 每日签到（客户端→服务端，byte action[+byte day]）
+    // 2026-11-23 192 原生 28 天每日礼物（slot2 私有协议，C→S 奇数位）：
+    // byte action(0=OPEN,1=CLAIM) + 若 CLAIM 则 byte day(1..28)；与 S→C 0x3722 配对。
+    DAILY_GIFT_ACTION(0x3721), // 每日礼物请求（客户端→服务端）
+    // 2026-11-21 192 魔女森林 / 突破石移植（C→S，奇/偶配对惯例）。
+    WITCH_FOREST_ACTION(0x3719), // 魔女森林：byte action(0=OPEN,1=DRAW)+[byte drawType]
+    BREAKTHROUGH_STONE_ACTION(0x371B), // 突破石：byte action(0=OPEN,1=USE)+[int itemId]
+    // 2026-11-21 强化族移植（C→S，奇/偶配对惯例）：与 SendOpcode.ENHANCE_RESULT(0x371E) 配对。
+    // 自造协议，字段顺序见 CONTRACT.md：byte action + short cashSlot + int cashId
+    //   + short equipSlot + short matSlot + byte mode。
+    ENHANCE_ACTION(0x371D), // 通用强化请求（魔方/锤/印章/石净化等族）
+    WEAPON_TINT_ACTION(0x372E), // 巴西服 ColorPrism 染色（旧包，byte action + payload）
+    // 2026-11-21 七彩棱镜中文包：C→S 0x11D（指南 §3.1）。
+    // 0x11D 在本 Recv 表空闲（仅 0x115/0x116 被 WORLD_MAP 占用）；0x11C/0x11E 空闲。
+    // 若与 SendOpcode.COCONUT_HIT(0x11D) 同值，方向不同（recv/send 两表独立），不冲突。
+    COLORING_PRISM_ACTION(0x11D), // 七彩棱镜中文包：byte action + payload
+    BEAUTY_ACTION(0x174), // 美容院：byte action(0 REQ/1 SAVE/2 APPLY/3 DELETE/4 UNLOCK) + 载荷
+    // 窗口版现金商城操作（S10 移植）：C→S 0x3730，本表空闲；与 SendOpcode.CASHSHOP_WINDOW_SYNC(0x3731) 配对。
+    CASHSHOP_WINDOW_ACTION(0x3730), // 窗口商城：byte action + 载荷，详见 CashShopWindowPackets
+    // 伤害皮肤选择（C→S，与 SendOpcode 0x3746..0x3749 配套的私有动作段）
+    DAMAGE_SKIN_APPLY(0x3746),    // int skinId：应用已拥有皮肤
+    DAMAGE_SKIN_PURCHASE(0x3747), // int skinId：用游戏币购买皮肤
     SET_HPMPALERT(0x1000), // 设置HP/MP警报
     ;
 

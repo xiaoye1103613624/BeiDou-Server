@@ -698,6 +698,14 @@ public class Quest {
         return ret;
     }
 
+    /**
+     * 世界地图任务标记快照（2B）：返回全部已装载任务，供逐任务 canStart/canComplete 判定。
+     * 返回只读视图，调用方不得修改。
+     */
+    public static Collection<Quest> getAllQuests() {
+        return quests.values();
+    }
+
     public static void loadAllQuests() {
         final Map<Integer, Quest> loadedQuests = new HashMap<>();
         final Map<Integer, Integer> loadedInfoNumberQuests = new HashMap<>();

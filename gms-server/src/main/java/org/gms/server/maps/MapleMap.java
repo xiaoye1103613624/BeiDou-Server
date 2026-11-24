@@ -2643,6 +2643,10 @@ public class MapleMap {
         org.gms.server.weather.WeatherPackets.sendTo(chr);
         // 2026-11-20 天气现实化：强度档独立包（0x3741），进图补发。
         org.gms.service.WeatherIntensityService.sendToStatic(chr);
+        // 2026-11-23 V2 P1：气象现象 + 游戏日期（0x3742），进图补发（HUD 显示 MM月DD日）。
+        org.gms.server.weather.WeatherService.sendElementSync(chr);
+        // 2026-11-21 七彩棱镜中文包：进图双向染色同步（我的→他人 / 他人的→我），best-effort。
+        org.gms.server.coloring.ColoringPrismSync.onEnterMap(chr);
     }
 
     private static void announcePlayerDiseases(final Client c) {
@@ -2709,11 +2713,11 @@ public class MapleMap {
         return null;
     }
 
-    /*
+    // 2026-11-24: 取消注释，暴露只读 portal 集合，供换频道取固定出生点使用。
+    // 方法体原本已写好、Collections/Collection 均已 import，仅被 /* */ 包住成为死代码。
     public Collection<Portal> getPortals() {
         return Collections.unmodifiableCollection(portals.values());
     }
-    */
 
     public void addPlayerPuppet(Character player) {
         for (Monster mm : this.getAllMonsters()) {

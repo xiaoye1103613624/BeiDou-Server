@@ -37,6 +37,11 @@ public class ServerManager implements ApplicationContextAware, ApplicationRunner
     public void run(ApplicationArguments args) throws Exception {
         Server.getInstance().init();
 
+        // 2026-11-21 窗口商城（S10 移植）：以 xy_cashshop_* 表为唯一权威，启动加载内存目录。
+        // 放在 Server.init() 之后——此时 Spring 上下文与 PlayerStorage 已就绪，
+        // CashShopCatalog.load() 内部通过 ServerManager.getApplicationContext() 取 WindowCashShopService。
+        org.gms.server.cashshop.CashShopCatalog.load();
+
         // 2026-11-18 套装系统：以 xy_set_item 表为唯一权威，启动全量加载缓存。
         // 放在 Server.init() 之后——此时世界/频道/PlayerStorage 已就绪，
         // 热更刷新与发包所需的服务端实例均可用。
@@ -45,6 +50,17 @@ public class ServerManager implements ApplicationContextAware, ApplicationRunner
         // 2026-11-18 天气系统：以 weather_* 表为唯一权威，启动全量加载配置快照并灌入
         // WeatherService，随后广播在线玩家。放在 Server.init() 之后，世界/频道/PlayerStorage 已就绪。
         org.gms.server.weather.WeatherConfigManager.reload();
+
+        // 2026-11-21 魔女森林/突破石配置：以 xy_witch_* 三表为唯一权威，启动全量加载缓存。
+        // 放在 Server.init() 之后——世界/频道/PlayerStorage 与 Spring 上下文已就绪。
+        org.gms.server.witch.WitchConfigManager.reload();
+        // 时段轮换：按配置的 cycle_minutes 定期 reload，使生效时段切换自动生效（web 改周期后下次 reload 重建）。
+        try {
+            org.gms.server.witch.WitchRotationTask.register();
+        } catch (Exception e) {
+            org.slf4j.LoggerFactory.getLogger(ServerManager.class)
+                    .warn("[WitchConfig] rotation timer register failed", e);
+        }
 
         SpringDocConfigProperties springDocConfigProperties = applicationContext.getBean(SpringDocConfigProperties.class);
         SwaggerUiConfigProperties swaggerUiConfigProperties = applicationContext.getBean(SwaggerUiConfigProperties.class);
