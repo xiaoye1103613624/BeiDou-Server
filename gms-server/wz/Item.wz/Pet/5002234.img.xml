@@ -1,0 +1,515 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<imgdir name="5002234.img">
+    <imgdir name="info">
+        <canvas name="icon" width="27" height="25">
+            <vector name="origin" x="-3" y="27"/>
+            <string name="_hash" value="ac213bb898065ba1e32f465a6a1c9c6e0592676d2be25b694cb8e7dddc9deb51"/>
+        </canvas>
+        <canvas name="iconRaw" width="30" height="27">
+            <vector name="origin" x="-1" y="27"/>
+            <string name="_hash" value="a54956563fbcd90d4df7bd9486b78a7c923c36978c3cf0345f079e047803c714"/>
+        </canvas>
+        <canvas name="iconD" width="27" height="25">
+            <vector name="origin" x="-3" y="27"/>
+            <string name="_hash" value="80ab57f1f28c83360489faae6bd7c74344ddfb5a85783128b2249a2665522d4a"/>
+        </canvas>
+        <canvas name="iconRawD" width="30" height="27">
+            <vector name="origin" x="-1" y="27"/>
+            <string name="_hash" value="f313f7092466f7c9291842ac0b804e098cfc07e0f487e98996dd77a222344bca"/>
+        </canvas>
+        <int name="nameTag" value="513"/>
+        <int name="chatBalloon" value="513"/>
+        <int name="setItemID" value="829"/>
+        <int name="life" value="90"/>
+        <int name="hungry" value="2"/>
+        <int name="cash" value="1"/>
+        <int name="multiPet" value="1"/>
+        <int name="pickupItem" value="1"/>
+        <int name="autoBuff" value="1"/>
+    </imgdir>
+    <imgdir name="interact">
+        <imgdir name="0">
+            <string name="command" value="c1"/>
+            <int name="inc" value="1"/>
+            <int name="prob" value="30"/>
+            <int name="l0" value="1"/>
+            <int name="l1" value="9"/>
+            <imgdir name="success">
+                <imgdir name="0">
+                    <string name="act" value="stand1"/>
+                    <string name="0" value="c1_s1"/>
+                    <string name="1" value="c1_s2"/>
+                </imgdir>
+            </imgdir>
+            <imgdir name="fail">
+                <imgdir name="0">
+                    <string name="act" value="stand1"/>
+                    <string name="0" value="c1_f1"/>
+                    <string name="1" value="c1_f2"/>
+                </imgdir>
+            </imgdir>
+        </imgdir>
+        <imgdir name="1">
+            <string name="command" value="c2"/>
+            <int name="inc" value="1"/>
+            <int name="prob" value="45"/>
+            <int name="l0" value="10"/>
+            <int name="l1" value="19"/>
+            <imgdir name="success">
+                <imgdir name="0">
+                    <string name="act" value="chat"/>
+                    <string name="0" value="c2_s1"/>
+                    <string name="1" value="c2_s2"/>
+                </imgdir>
+            </imgdir>
+            <imgdir name="fail">
+                <imgdir name="0">
+                    <string name="act" value="stand1"/>
+                    <string name="0" value="c2_f1"/>
+                    <string name="1" value="c2_f2"/>
+                </imgdir>
+            </imgdir>
+        </imgdir>
+        <imgdir name="2">
+            <string name="command" value="c3"/>
+            <int name="inc" value="1"/>
+            <int name="prob" value="60"/>
+            <int name="l0" value="20"/>
+            <int name="l1" value="29"/>
+            <imgdir name="success">
+                <imgdir name="0">
+                    <string name="act" value="chat"/>
+                    <string name="0" value="c3_s1"/>
+                    <string name="1" value="c3_s2"/>
+                </imgdir>
+            </imgdir>
+            <imgdir name="fail">
+                <imgdir name="0">
+                    <string name="act" value="stand1"/>
+                    <string name="0" value="c3_f1"/>
+                    <string name="1" value="c3_f2"/>
+                </imgdir>
+            </imgdir>
+        </imgdir>
+        <imgdir name="3">
+            <string name="command" value="c4"/>
+            <int name="inc" value="1"/>
+            <int name="prob" value="60"/>
+            <int name="l0" value="30"/>
+            <int name="l1" value="30"/>
+            <imgdir name="success">
+                <imgdir name="0">
+                    <string name="act" value="chat"/>
+                    <string name="0" value="c4_s1"/>
+                    <string name="1" value="c4_s2"/>
+                </imgdir>
+            </imgdir>
+            <imgdir name="fail">
+                <imgdir name="0">
+                    <string name="act" value="chat"/>
+                    <string name="0" value="c4_f1"/>
+                    <string name="1" value="c4_f2"/>
+                </imgdir>
+            </imgdir>
+        </imgdir>
+    </imgdir>
+    <imgdir name="food">
+        <imgdir name="0">
+            <int name="l0" value="1"/>
+            <int name="l1" value="9"/>
+            <imgdir name="success">
+                <imgdir name="0">
+                    <string name="act" value="eat"/>
+                    <string name="0" value="f1_s"/>
+                </imgdir>
+            </imgdir>
+            <imgdir name="fail">
+                <imgdir name="0">
+                    <string name="act" value="stand1"/>
+                    <string name="0" value="f1_f"/>
+                </imgdir>
+            </imgdir>
+        </imgdir>
+        <imgdir name="1">
+            <int name="l0" value="10"/>
+            <int name="l1" value="19"/>
+            <imgdir name="success">
+                <imgdir name="0">
+                    <string name="act" value="eat"/>
+                    <string name="0" value="f2_s"/>
+                </imgdir>
+            </imgdir>
+            <imgdir name="fail">
+                <imgdir name="0">
+                    <string name="act" value="stand1"/>
+                    <string name="0" value="f2_f"/>
+                </imgdir>
+            </imgdir>
+        </imgdir>
+        <imgdir name="2">
+            <int name="l0" value="20"/>
+            <int name="l1" value="29"/>
+            <imgdir name="success">
+                <imgdir name="0">
+                    <string name="act" value="eat"/>
+                    <string name="0" value="f3_s"/>
+                </imgdir>
+            </imgdir>
+            <imgdir name="fail">
+                <imgdir name="0">
+                    <string name="act" value="chat"/>
+                    <string name="0" value="f3_f"/>
+                </imgdir>
+            </imgdir>
+        </imgdir>
+        <imgdir name="3">
+            <int name="l0" value="30"/>
+            <int name="l1" value="30"/>
+            <imgdir name="success">
+                <imgdir name="0">
+                    <string name="act" value="eat"/>
+                    <string name="0" value="f4_s"/>
+                </imgdir>
+            </imgdir>
+            <imgdir name="fail">
+                <imgdir name="0">
+                    <string name="act" value="chat"/>
+                    <string name="0" value="f4_f"/>
+                </imgdir>
+            </imgdir>
+        </imgdir>
+    </imgdir>
+    <imgdir name="slang">
+        <imgdir name="0">
+            <int name="l0" value="1"/>
+            <int name="l1" value="9"/>
+            <string name="act" value="stand1"/>
+            <string name="0" value="s1"/>
+        </imgdir>
+        <imgdir name="1">
+            <int name="l0" value="10"/>
+            <int name="l1" value="19"/>
+            <string name="act" value="stand1"/>
+            <string name="0" value="s2"/>
+        </imgdir>
+        <imgdir name="2">
+            <int name="l0" value="20"/>
+            <int name="l1" value="29"/>
+            <string name="act" value="chat"/>
+            <string name="0" value="s3"/>
+        </imgdir>
+        <imgdir name="3">
+            <int name="l0" value="30"/>
+            <int name="l1" value="30"/>
+            <string name="act" value="chat"/>
+            <string name="0" value="s4"/>
+        </imgdir>
+    </imgdir>
+    <imgdir name="stand0">
+        <canvas name="0" width="28" height="25">
+            <vector name="origin" x="13" y="25"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_hash" value="700c482731561dc429bcbc65547839fdc1189f0afa89485ca66123bb8b495210"/>
+        </canvas>
+        <canvas name="1" width="28" height="25">
+            <vector name="origin" x="13" y="25"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_hash" value="77cecce6a7a26dea0dc04679839312b4aafca38efee39e756d036a04647dbbe4"/>
+        </canvas>
+        <canvas name="2" width="28" height="25">
+            <vector name="origin" x="13" y="25"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_hash" value="9781d2c583d0688b278afc8fabd357ac7bbce81a512da851ce029cc3d3414c28"/>
+        </canvas>
+        <canvas name="3" width="28" height="25">
+            <vector name="origin" x="13" y="25"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_hash" value="379073067bea28d0e0cf0d1704dcf02ea1d75e41dc0378700891da32c96e705e"/>
+        </canvas>
+        <canvas name="4" width="1" height="1">
+            <vector name="origin" x="13" y="25"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_inlink" value="stand0/0"/>
+        </canvas>
+        <canvas name="5" width="1" height="1">
+            <vector name="origin" x="13" y="25"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_inlink" value="stand0/1"/>
+        </canvas>
+        <canvas name="6" width="1" height="1">
+            <vector name="origin" x="13" y="25"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_inlink" value="stand0/2"/>
+        </canvas>
+        <canvas name="7" width="1" height="1">
+            <vector name="origin" x="13" y="25"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_inlink" value="stand0/1"/>
+        </canvas>
+    </imgdir>
+    <imgdir name="stand1">
+        <canvas name="0" width="27" height="25">
+            <vector name="origin" x="12" y="25"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_hash" value="46125dfe31f0d710c8f5047523406487cc8b47c5399b6235bf4f1d4d354cfd69"/>
+        </canvas>
+        <canvas name="1" width="27" height="25">
+            <vector name="origin" x="12" y="25"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_hash" value="f46e09298475092117e7563a2442d36cebf17a1649229e65e61380279b2c015b"/>
+        </canvas>
+        <canvas name="2" width="35" height="26">
+            <vector name="origin" x="20" y="26"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_hash" value="ef2e13271f53be4e8a449b22743e4fddbb3706b65d3a296b5955a5fb0496cce8"/>
+        </canvas>
+        <canvas name="3" width="45" height="25">
+            <vector name="origin" x="30" y="25"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_hash" value="4781adfe1c0f21f67c212bebc9a7d864f89ef45a560438e6d41b708a48a921da"/>
+        </canvas>
+        <canvas name="4" width="46" height="25">
+            <vector name="origin" x="31" y="25"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_hash" value="571c23b3e6fc288ace8a746d7aad902fbbec0df01bc8573d9ea726dc25c1b6e4"/>
+        </canvas>
+        <canvas name="5" width="27" height="25">
+            <vector name="origin" x="12" y="25"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_hash" value="e5ecd5f2d9f5a5ad3885738dfefe36ea8a8a08db22290a6fc6ee37e1933d5501"/>
+        </canvas>
+        <canvas name="6" width="27" height="26">
+            <vector name="origin" x="12" y="26"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_hash" value="76e0cbf5b8e4c43be699b5ac41a4aa46f52e4c49cc499ad39a73d5f55bd7f9c7"/>
+        </canvas>
+        <canvas name="7" width="1" height="1">
+            <vector name="origin" x="12" y="25"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_inlink" value="stand1/5"/>
+        </canvas>
+    </imgdir>
+    <imgdir name="move">
+        <canvas name="0" width="29" height="26">
+            <vector name="origin" x="14" y="26"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="90"/>
+            <string name="_hash" value="8cfd26a46c71beb12731b2c7a2ef6cdebc0fef3e1d7e7741989e6bafae2a7f42"/>
+        </canvas>
+        <canvas name="1" width="28" height="28">
+            <vector name="origin" x="13" y="30"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="90"/>
+            <string name="_hash" value="165af669c61801bf84291c08858b170e295b4a1dfdabe3bf351f486ab6abd06a"/>
+        </canvas>
+        <canvas name="2" width="28" height="26">
+            <vector name="origin" x="13" y="29"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="90"/>
+            <string name="_hash" value="c36dd9741ff13a4352d946ba20c3fbf81a796061cd0db009988c310b3a66eac9"/>
+        </canvas>
+        <canvas name="3" width="28" height="26">
+            <vector name="origin" x="13" y="30"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="90"/>
+            <string name="_hash" value="b8627a2845a105ee35cc3e4f58eda2c76564c2ed20dfb409fdf3e957398a905c"/>
+        </canvas>
+        <canvas name="4" width="1" height="1">
+            <vector name="origin" x="13" y="29"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="90"/>
+            <string name="_inlink" value="move/2"/>
+        </canvas>
+        <canvas name="5" width="1" height="1">
+            <vector name="origin" x="13" y="30"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="90"/>
+            <string name="_inlink" value="move/1"/>
+        </canvas>
+    </imgdir>
+    <imgdir name="jump">
+        <canvas name="0" width="29" height="26">
+            <vector name="origin" x="13" y="28"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="300"/>
+            <string name="_hash" value="0fb345508c64b673711efc744026898e4f1114468fd14843afe5e1e1e277f392"/>
+        </canvas>
+    </imgdir>
+    <imgdir name="hang">
+        <canvas name="0" width="28" height="27">
+            <vector name="origin" x="14" y="80"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_hash" value="df9874fcbb08ec307e2c43470e9c01db987ad35659ce0f75709ec986f35fda51"/>
+        </canvas>
+    </imgdir>
+    <imgdir name="hungry">
+        <canvas name="0" width="27" height="24">
+            <vector name="origin" x="13" y="24"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_hash" value="8b64cbb889858a395d5faadb70682e491623cdaf9b367c1f6cad549f961fc903"/>
+        </canvas>
+        <canvas name="1" width="27" height="23">
+            <vector name="origin" x="13" y="23"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_hash" value="a28b80c01b87226002db07f38e0cf415898eae2667ab53e0c59039f14d27473f"/>
+        </canvas>
+        <canvas name="2" width="27" height="22">
+            <vector name="origin" x="13" y="22"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_hash" value="a4229671fe4d5d38d08fb8c3eb082bf9e36833db59e43ac7419942cf094b8550"/>
+        </canvas>
+        <canvas name="3" width="1" height="1">
+            <vector name="origin" x="13" y="22"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_inlink" value="hungry/2"/>
+        </canvas>
+        <canvas name="4" width="1" height="1">
+            <vector name="origin" x="13" y="22"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_inlink" value="hungry/2"/>
+        </canvas>
+        <canvas name="5" width="1" height="1">
+            <vector name="origin" x="13" y="22"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_inlink" value="hungry/2"/>
+        </canvas>
+        <canvas name="6" width="1" height="1">
+            <vector name="origin" x="13" y="23"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_inlink" value="hungry/1"/>
+        </canvas>
+        <canvas name="7" width="1" height="1">
+            <vector name="origin" x="13" y="24"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_inlink" value="hungry/0"/>
+        </canvas>
+    </imgdir>
+    <imgdir name="eat">
+        <canvas name="0" width="1" height="1">
+            <vector name="origin" x="13" y="25"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_inlink" value="stand0/0"/>
+        </canvas>
+        <canvas name="1" width="28" height="25">
+            <vector name="origin" x="13" y="25"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_hash" value="b66ffee87304ee12e18f904ac3640361248ce35c84e94833b5a1ab94e3342226"/>
+        </canvas>
+        <canvas name="2" width="28" height="25">
+            <vector name="origin" x="13" y="25"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_hash" value="0f27ce5e6bee49e517f8a7d76fb85d45b1b40827c18662f5f467c99a74d678fc"/>
+        </canvas>
+        <canvas name="3" width="32" height="29">
+            <vector name="origin" x="17" y="29"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_hash" value="a35c3219068121de526568e2b0bbe8d3e18287e546456bebfe1ca910b8f3031f"/>
+        </canvas>
+        <canvas name="4" width="37" height="31">
+            <vector name="origin" x="17" y="31"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_hash" value="17728054ef93e7bcda741d2edd42dc8a7bf7445b7fc7945ae6489b6e8b5784eb"/>
+        </canvas>
+        <canvas name="5" width="40" height="32">
+            <vector name="origin" x="18" y="32"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_hash" value="b8792c03e2d917e8c52132139911b8bdad988445bb042001baef4e6be58b811d"/>
+        </canvas>
+        <canvas name="6" width="1" height="1">
+            <vector name="origin" x="13" y="25"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_inlink" value="stand0/2"/>
+        </canvas>
+        <canvas name="7" width="1" height="1">
+            <vector name="origin" x="13" y="25"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_inlink" value="stand0/1"/>
+        </canvas>
+    </imgdir>
+    <imgdir name="chat">
+        <canvas name="0" width="27" height="25">
+            <vector name="origin" x="12" y="25"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_hash" value="fccc8ee723afbe867ccf272885898d253da39be0e761019ec913ed4a1c9e638e"/>
+        </canvas>
+        <canvas name="1" width="27" height="25">
+            <vector name="origin" x="12" y="25"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_hash" value="558806037d4f53853eb064698a3bb9d8b2a74bb414336b071f845c862afe4740"/>
+        </canvas>
+        <canvas name="2" width="27" height="25">
+            <vector name="origin" x="12" y="25"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_hash" value="7e884b451500625316f73151af9fa415f49649c31ae1bf5e930b4908ce064b1c"/>
+        </canvas>
+        <canvas name="3" width="27" height="25">
+            <vector name="origin" x="12" y="25"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_hash" value="b5c815c4efabe13fa926f2a61b05cd67e2bf2342b5ed15e2b9e310e467fbd647"/>
+        </canvas>
+        <canvas name="4" width="27" height="25">
+            <vector name="origin" x="12" y="25"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_hash" value="71ef5850e432c9748b9f91c7ef284134c071411e0d10c55b65e553878bfd721a"/>
+        </canvas>
+        <canvas name="5" width="1" height="1">
+            <vector name="origin" x="12" y="25"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_inlink" value="chat/1"/>
+        </canvas>
+        <canvas name="6" width="27" height="25">
+            <vector name="origin" x="12" y="25"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_hash" value="8fa5e6faecd78fcdf2f17564b1688b1a93861cf062623d69e6b674b7828e8fb3"/>
+        </canvas>
+        <canvas name="7" width="27" height="25">
+            <vector name="origin" x="12" y="25"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="150"/>
+            <string name="_hash" value="b907ee7f2ed4367881b50107faf881f335874c0fb780462ec6eab931a8bc8c82"/>
+        </canvas>
+    </imgdir>
+    <imgdir name="fly">
+        <uol name="0" value="../jump/0"/>
+    </imgdir>
+</imgdir>
