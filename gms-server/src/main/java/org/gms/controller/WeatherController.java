@@ -8,8 +8,13 @@ import org.gms.dao.entity.*;
 import org.gms.model.dto.ResultBody;
 import org.gms.model.dto.SubmitBody;
 import org.gms.service.WeatherConfigService;
+import org.gms.service.WeatherAdminService;
+import org.gms.server.weather.WeatherService;
+import org.gms.server.weather.SolarTerm;
+import org.gms.server.weather.WeatherElementPackets;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -24,6 +29,24 @@ import java.util.Map;
 public class WeatherController {
     private final WeatherConfigService weatherConfigService;
     private final org.gms.service.WeatherIntensityService weatherIntensityService;
+    // 2026-11-23: 上一代 gms-ui 的即时切换体验（时段/天空双轴 + auto + 黄字提示）
+    private final WeatherAdminService weatherAdminService;
+
+    // ---- 2026-11-23 即时切换（语义同 !weather，上一代 web 管理体验移植）----
+    @Tag(name = "/weather/" + ApiConstant.LATEST)
+    @Operation(summary = "即时切换世界天气/时段（语义同 !weather；双轴/release/auto；全服黄字提示）")
+    @PostMapping("/{v}/apply")
+    public ResultBody<Object> apply(@PathVariable("v") String v,
+                                    @RequestBody(required = false) Map<String, Object> body) {
+        return ResultBody.success(weatherAdminService.apply(body));
+    }
+
+    @Tag(name = "/weather/" + ApiConstant.LATEST)
+    @Operation(summary = "即时切换状态（含 wallClock/nightLevel/等价指令/选项列表）")
+    @GetMapping("/{v}/quick/status")
+    public ResultBody<Object> quickStatus(@PathVariable("v") String v) {
+        return ResultBody.success(weatherAdminService.status());
+    }
 
     // ---- realism: intensity (0 light / 1 medium / 2 heavy) ----
     @Tag(name = "/weather/" + ApiConstant.LATEST)
@@ -190,6 +213,27 @@ public class WeatherController {
     @GetMapping("/{v}/state")
     public ResultBody<Map<String, Object>> state(@PathVariable("v") String v) {
         return ResultBody.success(weatherConfigService.state());
+    }
+
+    /** 2026-11-23 V2：季节/节气/时段/天体/现象强度/游戏日期 的只读总览。 */
+    @Tag(name = "/weather/" + ApiConstant.LATEST)
+    @Operation(summary = "天气 V2 运行时总览（季节·节气·时段·天体·现象强度）")
+    @GetMapping("/{v}/v2/status")
+    public ResultBody<Map<String, Object>> v2Status(@PathVariable("v") String v) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("season", WeatherService.currentSeason().name());
+        SolarTerm st = SolarTerm.current();
+        m.put("solarTerm", st.name());
+        m.put("solarTermId", st.id());
+        m.put("timeBand", WeatherService.timeBand());       // 0凌晨 1早 2中 3晚夜
+        m.put("minuteOfDay", WeatherService.minuteOfDay());
+        m.put("nightLevel", WeatherService.nightLevel());
+        m.put("gameDate", WeatherElementPackets.gameDate(java.time.LocalDate.now()));
+        m.put("seasonCold", WeatherService.seasonCold());
+        m.put("sky", WeatherService.currentSky() & 0xFF);
+        int[] els = new int[WeatherElementPackets.ELEMENT_COUNT]; // P1 默认全 0；P4 接 DB
+        m.put("elements", els);
+        return ResultBody.success(m);
     }
 
     // ---- 类型转换小工具（freestyle body 容错）----

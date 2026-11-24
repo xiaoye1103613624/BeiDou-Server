@@ -145,6 +145,7 @@ public final class WeatherConfigManager implements WeatherService.ConfigProvider
                     ActiveOverride o = new ActiveOverride();
                     o.profileId = row.getProfileId();
                     o.timeMinute = row.getTimeMinute();
+                    o.timeMode = row.getTimeMode() == null ? 0 : row.getTimeMode();
                     o.bareSky = row.getBareSky() != null && row.getBareSky() == 1;
                     o.expireAt = row.getExpireAt();
                     newOverride = o;
@@ -185,8 +186,17 @@ public final class WeatherConfigManager implements WeatherService.ConfigProvider
         }
         long holdMs = o.expireAt - System.currentTimeMillis();
         if (holdMs <= 0) return;
+        // 2026-11-23 V2 P0-Q1 修复：keep=不改该轴。null 轴表示"保持当前状态"，
+        // 不再无条件 clearTimeOverride/clearSkyOverride（那会把 keep 变成"清空"，
+        // 导致夜里选"不改时段+暴雨"时时间回墙钟→白天）。显式"重置为自然"走的是
+        // o==null 分支（上面已双清），与本路径不冲突。
         if (o.timeMinute != null) {
-            WeatherService.setTime(o.timeMinute);
+            // 2026-11-23: mode=1 flow 跳到该点后继续走；mode=0 freeze 定格。
+            if (o.timeMode == 1) {
+                WeatherService.setTimeFlow(o.timeMinute, o.expireAt);
+            } else {
+                WeatherService.setTimeFreeze(o.timeMinute, o.expireAt);
+            }
             WeatherService.setBareSky(o.bareSky);
         }
         if (o.profileId != null) {
@@ -296,6 +306,7 @@ public final class WeatherConfigManager implements WeatherService.ConfigProvider
     private static final class ActiveOverride {
         Integer profileId;
         Integer timeMinute;
+        int timeMode;   // 2026-11-23: 0=freeze 1=flow
         boolean bareSky;
         long expireAt;
     }

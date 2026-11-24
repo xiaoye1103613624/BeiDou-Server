@@ -61,12 +61,16 @@ public final class WeatherPackets {
         if (snap) {
             flags |= WeatherService.FLAG_SNAP;
         }
-        if (WeatherService.isTimeOverridden()) {
+        // 2026-11-23: 只有 freeze 才发 FROZEN；flow（跳到时刻后继续走）不发，
+        // 否则客户端收到 FROZEN 会停掉本地时钟，与"时间逐渐增加"矛盾。
+        if (WeatherService.isTimeFrozen()) {
             flags |= WeatherService.FLAG_FROZEN;
         }
         if (WeatherService.isBareSky()) {
             flags |= WeatherService.FLAG_BARESKY;
         }
+        // 2026-11-23 V2 P0: 时段档(bit3-4) + 冷热季(bit5)，不改包长。
+        flags |= WeatherService.v2FlagBits();
         OutPacket p = OutPacket.create(SendOpcode.WEATHER_SYNC);
         p.writeShort(WeatherService.minuteOfDay());
         p.writeInt(WeatherService.msPerGameMinute());

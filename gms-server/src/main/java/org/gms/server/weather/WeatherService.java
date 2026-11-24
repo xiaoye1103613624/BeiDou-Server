@@ -184,8 +184,16 @@ public final class WeatherService {
      */
     public static int minuteOfDay() {
         int forced = timeOverrideMinute.get();
-        if (forced >= 0 && timeOverrideUntil.get() > System.currentTimeMillis()) {
-            return forced;
+        long until = timeOverrideUntil.get();
+        long now = System.currentTimeMillis();
+        if (forced >= 0 && until > now) {
+            if (timeFlowMode) {
+                // 2026-11-23「跳到时刻后继续走」：minutes = 目标分钟 + 已流逝游戏分钟。
+                // 不设 FLAG_FROZEN，客户端据 minute 自行推进，画面继续昼夜变化。
+                long elapsedGameMin = ((now - timeFlowEpochMs) * MINUTES_PER_DAY) / DAY_LENGTH_MS;
+                return Math.floorMod(forced + (int) elapsedGameMin, MINUTES_PER_DAY);
+            }
+            return forced; // freeze：定格
         }
         return wallClockMinuteOfDay();
     }
@@ -214,6 +222,39 @@ public final class WeatherService {
 
     private static final AtomicInteger timeOverrideMinute = new AtomicInteger(-1);
     private static final AtomicLong timeOverrideUntil = new AtomicLong(0L);
+    // 2026-11-23: true=跳到目标分钟后继续自然走(flow, 不带 FROZEN)；false=定格(freeze)。
+    private static volatile boolean timeFlowMode = false;
+    private static volatile long timeFlowEpochMs = 0L;
+
+    /** 跳到 minute 后从该点继续走（flow），heldUntil 到期自动交还墙钟。 */
+    public static void setTimeFlow(int minute, long untilMs) {
+        int m = Math.floorMod(minute, MINUTES_PER_DAY);
+        synchronized (skyLock) {
+            timeFlowEpochMs = System.currentTimeMillis();
+            timeFlowMode = true;
+            timeOverrideUntil.set(untilMs);
+            timeOverrideMinute.set(m);
+        }
+    }
+
+    /** 定格在 minute（freeze，原生 GM 语义），heldUntil 到期自动交还。 */
+    public static void setTimeFreeze(int minute, long untilMs) {
+        synchronized (skyLock) {
+            timeFlowMode = false;
+            timeOverrideUntil.set(untilMs);
+            timeOverrideMinute.set(Math.floorMod(minute, MINUTES_PER_DAY));
+        }
+    }
+
+    public static boolean isTimeFlow() {
+        return timeFlowMode && timeOverrideMinute.get() >= 0
+                && timeOverrideUntil.get() > System.currentTimeMillis();
+    }
+
+    /** 仅 freeze 为真：广播 FLAG_FROZEN 用；flow 模式不带此标志，客户端才会继续推进本地时钟。 */
+    public static boolean isTimeFrozen() {
+        return isTimeOverridden() && !isTimeFlow();
+    }
 
     /** How long a forced time or sky holds before the world takes itself back. */
     public static final long OVERRIDE_HOLD_MS = 60L * 60L * 1000L;
@@ -224,17 +265,14 @@ public final class WeatherService {
 
     /** Freeze the clock at {@code minute} for {@link #OVERRIDE_HOLD_MS}. */
     public static void setTime(int minute) {
-        int m = Math.floorMod(minute, MINUTES_PER_DAY);
-        synchronized (skyLock) {
-            timeOverrideUntil.set(System.currentTimeMillis() + OVERRIDE_HOLD_MS);
-            timeOverrideMinute.set(m);
-        }
+        setTimeFreeze(minute, System.currentTimeMillis() + OVERRIDE_HOLD_MS);
     }
 
     /** Hand the clock back to wall time. */
     public static void clearTimeOverride() {
         synchronized (skyLock) {
             bareSky = false;
+            timeFlowMode = false;
             timeOverrideMinute.set(-1);
             timeOverrideUntil.set(0L);
         }
@@ -243,9 +281,11 @@ public final class WeatherService {
     // Named times, so a GM can say "night" instead of computing a minute. Literals
     // rather than expressions over DAWN_START etc: those are declared further down and
     // a static initialiser cannot forward-reference them.
-    public static final int TIME_DAWN = 6 * 60;    // 06:00, mid-ramp, half lit
+    // 2026-11-23 V2 P0-Q2 修复：原 06:00/18:00 恰在 ramp 端点之外，dawn 与正午同为 0、
+    // dusk 与黑夜同为 1（亮度档塌陷）。移到 ramp 中点 05:00/16:00 才有独立中间亮度。
+    public static final int TIME_DAWN = 5 * 60;    // 05:00, mid-ramp, half lit
     public static final int TIME_DAY = 12 * 60;    // 12:00, fully lit
-    public static final int TIME_DUSK = 18 * 60;   // 18:00, mid-ramp, half dark
+    public static final int TIME_DUSK = 16 * 60;   // 16:00, mid-ramp, half dark
     public static final int TIME_NIGHT = 0;        // 00:00, fully dark
 
     /**
@@ -286,11 +326,14 @@ public final class WeatherService {
         return c * c * (3.0f - 2.0f * c);
     }
 
-    /** 05:00 to 07:00 is dawn, 17:00 to 19:00 is dusk. Mirrored in weather.cpp. */
-    public static final int DAWN_START = 5 * 60;
-    public static final int DAWN_END = 7 * 60;
-    public static final int DUSK_START = 17 * 60;
-    public static final int DUSK_END = 19 * 60;
+    /** 2026-11-23: dawn 04:00-06:00 (dark→bright), dusk 15:00-17:00 (bright→dark),
+     *  closer to real sunset. smoothstep body (nightLevel) unchanged; deepest night
+     *  strength unchanged. MUST mirror client WeatherFx.cpp / WeatherBackLayers.cpp;
+     *  requires server restart to take effect. */
+    public static final int DAWN_START = 4 * 60;
+    public static final int DAWN_END = 6 * 60;
+    public static final int DUSK_START = 15 * 60;
+    public static final int DUSK_END = 17 * 60;
 
     public static boolean isNight() {
         return nightLevel() > 0.5f;
@@ -325,6 +368,43 @@ public final class WeatherService {
      * black sky with a moon in it, which is a different bug to look at.
      */
     public static final byte FLAG_BARESKY = 0x04;
+
+    // 2026-11-23 V2 P0: flags 空闲 5bit（不改 0x373D 定长）。
+    // bit3-4 = timeBand(0凌晨/1早/2中/3晚夜)，bit5 = seasonCold(0暖季/1冷季)。
+    public static final byte FLAG_BAND_MASK = 0x18;    // bit3-4
+    public static final byte FLAG_SEASON_COLD = 0x20;  // bit5
+
+    /**
+     * 2026-11-23 V2 P1：给单个玩家补发 0x3742（游戏日期 + 现象强度）。
+     * 元素数组当前为 P1 默认（全 0，即无额外现象）；P3 Web 配置层接上后改为读 DB。
+     */
+    public static void sendElementSync(org.gms.client.Character chr) {
+        int gameDate = WeatherElementPackets.gameDate(java.time.LocalDate.now());
+        WeatherElementPackets.sendTo(chr, 1, gameDate, new int[WeatherElementPackets.ELEMENT_COUNT]);
+    }
+
+    /** 时段档：0凌晨(0-5) 1早(5-9) 2中(9-17) 3晚夜(17-24)。 */
+    public static int timeBand() {
+        int m = minuteOfDay();
+        if (m < 5 * 60) return 0;
+        if (m < 9 * 60) return 1;
+        if (m < 17 * 60) return 2;
+        return 3;
+    }
+
+    /** 冷季（冬/初春深秋）：给客户端用于天体/调色板冷热切换的提示位。 */
+    public static boolean seasonCold() {
+        Season s = currentSeason();
+        return s == Season.WINTER || s == Season.AUTUMN;
+    }
+
+    /** 组装 flags 里的 V2 新增位（供 WeatherPackets.weatherSync 调用）。 */
+    public static byte v2FlagBits() {
+        byte f = 0;
+        f |= (byte) ((timeBand() & 0x03) << 3);
+        if (seasonCold()) f |= FLAG_SEASON_COLD;
+        return f;
+    }
 
     private static volatile boolean bareSky = false;
 
@@ -858,6 +938,23 @@ public final class WeatherService {
      * <p>This is the only place the weather table lives. It returns a
      * {@link WeatherProfile} id, which is the same byte the wire has always carried.
      */
+    /**
+     * 2026-11-23 V2 P1 防冲突：季节是否允许该天气。
+     * 硬规则（不依赖 DB，先落地核心）：夏季/暖季禁雪类与冰冻类，冷季禁花开/落叶高概率。
+     * 用户 GM 显式 override 不经过 pick，故不受此约束（强制仍生效）。
+     */
+    private static boolean seasonAllows(WeatherProfile profile, Season season) {
+        byte id = profile.id();
+        boolean coldLikeSnow = id == WeatherProfile.SNOW.id()
+                || id == WeatherProfile.BLIZZARD.id();
+        boolean warmOnly = id == WeatherProfile.BLOSSOM.id()
+                || id == WeatherProfile.LEAVES.id();
+        if (season == Season.SUMMER && coldLikeSnow) return false;
+        if (season == Season.SPRING && id == WeatherProfile.BLIZZARD.id()) return false;
+        if (season == Season.WINTER && warmOnly) return false;
+        return true;
+    }
+
     private static byte pick(WeatherRegion region) {
         ConfigProvider p = cfg();
         String seasonName = currentSeason().name();
@@ -890,9 +987,15 @@ public final class WeatherService {
         final int blossomId = WeatherProfile.BLOSSOM.id();
 
         final int[] w = new int[season.length];
+        final Season curSeason = currentSeason();
+        final WeatherProfile[] profiles = WeatherProfile.values();
         int total = 0;
         for (int i = 0; i < season.length; i++) {
             double v = season[i];
+            // 2026-11-23 V2 P1：季节防冲突（夏不下雪、冬不开花等）。
+            if (!seasonAllows(profiles[i], curSeason)) {
+                v = 0.0;
+            }
             if (bias != null) {
                 v *= bias[i];
             } else if (i == sandId || i == blossomId) {

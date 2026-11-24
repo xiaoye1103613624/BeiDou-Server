@@ -27,6 +27,33 @@ public class WeatherConfigService {
     private final WeatherOverrideMapper overrideMapper;
     private final WeatherTimingConfigMapper timingMapper;
 
+    /** 分钟 → HH:MM（等价指令/墙钟字段用）。 */
+    private static String formatMinute(int m) {
+        int mm = Math.floorMod(m, WeatherService.MINUTES_PER_DAY);
+        return String.format("%02d:%02d", mm / 60, mm % 60);
+    }
+
+    /**
+     * 等价指令（内联拼装，避免与 WeatherAdminService 循环依赖）。
+     * 语义与 WeatherAdminService.status() 保持一致：自动/冻结/裸天/强制天空。
+     */
+    private static String equivalentCommand() {
+        byte skyId = WeatherService.currentSky();
+        String skyName = WeatherService.skyName(skyId);
+        boolean timeFrozen = WeatherService.isTimeOverridden();
+        boolean skyForced = WeatherService.isOverridden();
+        boolean bareSky = WeatherService.isBareSky();
+        StringBuilder cmd = new StringBuilder("!weather");
+        if (!timeFrozen && !skyForced) {
+            cmd.append("（当前自动）");
+        } else {
+            if (bareSky) cmd.append(" midnight");
+            else if (timeFrozen) cmd.append(' ').append(WeatherService.clockString());
+            if (skyForced) cmd.append(' ').append(skyName);
+        }
+        return cmd.toString().trim();
+    }
+
     // ---- timing（s9 V1.9.10：昼夜长度/重roll间隔/广播周期 单行配置）----
 
     /** 时序边界校验（与需求一致）：非法直接抛 IllegalArgumentException 由 GlobalExceptionHandler 转错误响应。 */
@@ -181,9 +208,15 @@ public class WeatherConfigService {
         return overrideMapper.selectAll();
     }
 
-    /** 设置一条全局 override（写库 → reload 施加）。 */
-    @Transactional(rollbackFor = Exception.class)
+    /** 设置一条全局 override（freeze 语义，兼容既有 GM 调用）。 */
     public void setOverride(Integer profileId, Integer timeMinute, boolean bareSky, long holdMs, String remark) {
+        setOverride(profileId, timeMinute, 0, bareSky, holdMs, remark);
+    }
+
+    /** 设置一条全局 override（写库 → reload 施加）。timeMode: 0=freeze定格 1=flow继续走。 */
+    @Transactional(rollbackFor = Exception.class)
+    public void setOverride(Integer profileId, Integer timeMinute, Integer timeMode,
+                            boolean bareSky, long holdMs, String remark) {
         // 同一时刻只允许一条生效 override：先把旧的 enabled=1 置 0，再插新行。
         // 否则 reload 靠「到期最晚」挑选中，GM/web 连设会堆积多条 enabled=1；
         // 一旦 holdMs 可变，「最晚到期」就未必是「最新设置」，产生语义歧义。
@@ -194,6 +227,7 @@ public class WeatherConfigService {
         row.setScope("global");
         row.setProfileId(profileId);
         row.setTimeMinute(timeMinute);
+        row.setTimeMode(timeMode == null ? 0 : timeMode);
         row.setBareSky(bareSky ? 1 : 0);
         row.setExpireAt(System.currentTimeMillis() + holdMs);
         row.setEnabled(1);
@@ -222,6 +256,11 @@ public class WeatherConfigService {
     public Map<String, Object> state() {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("clock", WeatherService.clockString());
+        // 2026-11-23：补旧版 gms-ui 状态字段（墙钟对照 / 夜色强度 / 等价指令）
+        m.put("wallClock", formatMinute(WeatherService.wallClockMinuteOfDay()));
+        m.put("nightLevel", WeatherService.nightLevel());
+        // 等价指令（内联拼装，避免循环依赖）
+        m.put("equivalentCommand", equivalentCommand());
         m.put("timeOverridden", WeatherService.isTimeOverridden());
         m.put("season", WeatherService.currentSeason().name());
         m.put("sky", WeatherService.skyName(WeatherService.currentSky()));

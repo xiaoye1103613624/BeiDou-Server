@@ -27,6 +27,8 @@ public class WeatherOverrideDO implements Serializable {
     private String scope;
     private Integer profileId;
     private Integer timeMinute;
+    /** 2026-11-23: 0=freeze定格 1=flow跳到该点后继续走。 */
+    private Integer timeMode;
     private Integer bareSky;
     private Long expireAt;
     private Integer enabled;
