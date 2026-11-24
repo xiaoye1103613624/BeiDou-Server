@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<imgdir name="9970307.img">
+    <imgdir name="info">
+        <int name="range" value="800"/>
+        <int name="MobID" value="8880404"/>
+        <imgdir name="skill">
+            <int name="id" value="847"/>
+            <int name="effectAfter" value="300"/>
+        </imgdir>
+        <string name="FAttribute" value="D"/>
+        <int name="FCategory" value="7"/>
+        <int name="monsterCardID" value="2870942"/>
+        <int name="level" value="210"/>
+        <canvas name="portrait" width="496" height="296">
+            <vector name="origin" x="187" y="212"/>
+            <int name="z" value="0"/>
+            <vector name="head" x="-2" y="-144"/>
+            <vector name="lt" x="-46" y="-181"/>
+            <vector name="rb" x="53" y="-39"/>
+            <string name="_hash" value="9a109077d88dce04b8bac2e701862449c1346fab865557322b4e8610bc5ed2aa"/>
+        </canvas>
+    </imgdir>
+    <imgdir name="move">
+        <string name="link" value="stand"/>
+    </imgdir>
+    <imgdir name="stand">
+        <string name="link" value="stand"/>
+    </imgdir>
+    <imgdir name="fly">
+        <string name="link" value="stand"/>
+    </imgdir>
+    <imgdir name="jump">
+        <string name="link" value="stand"/>
+    </imgdir>
+    <imgdir name="attack">
+        <imgdir name="info">
+            <imgdir name="hit">
+                <canvas name="0" width="480" height="356">
+                    <vector name="origin" x="181" y="331"/>
+                    <int name="z" value="0"/>
+                    <vector name="head" x="0" y="-145"/>
+                    <vector name="lt" x="-42" y="-180"/>
+                    <vector name="rb" x="51" y="-44"/>
+                    <string name="_hash" value="d6787f053f20765170eb31daafaf07cb454f9708824ad77a2397897e44ebac49"/>
+                </canvas>
+            </imgdir>
+            <int name="attackAfter" value="300"/>
+        </imgdir>
+        <string name="link" value="attack1"/>
+    </imgdir>
+    <imgdir name="skill">
+        <canvas name="0" width="480" height="300">
+            <vector name="origin" x="188" y="246"/>
+            <int name="z" value="0"/>
+            <vector name="head" x="-2" y="-146"/>
+            <vector name="lt" x="-42" y="-178"/>
+            <vector name="rb" x="51" y="-44"/>
+            <string name="_hash" value="fb4ebedb25438528d576c60d0db53ea1197800dc8c06df0f5bb2df667824366c"/>
+        </canvas>
+        <canvas name="1" width="508" height="308">
+            <vector name="origin" x="190" y="246"/>
+            <int name="z" value="0"/>
+            <vector name="head" x="-2" y="-146"/>
+            <vector name="lt" x="-42" y="-178"/>
+            <vector name="rb" x="51" y="-44"/>
+            <string name="_hash" value="12e9a6a517e7dfe50dcc12cc3ea70b25b128cee0920e434e57ddf1e8c3736268"/>
+        </canvas>
+        <canvas name="2" width="496" height="308">
+            <vector name="origin" x="187" y="252"/>
+            <int name="z" value="0"/>
+            <vector name="head" x="-2" y="-146"/>
+            <vector name="lt" x="-42" y="-178"/>
+            <vector name="rb" x="51" y="-44"/>
+            <string name="_hash" value="1833fce21567c2359d2a13f328b3fa7104f7c444adbb17793980e13542636cc0"/>
+        </canvas>
+        <canvas name="3" width="360" height="304">
+            <vector name="origin" x="173" y="258"/>
+            <int name="z" value="0"/>
+            <vector name="head" x="-2" y="-146"/>
+            <vector name="lt" x="-42" y="-178"/>
+            <vector name="rb" x="51" y="-44"/>
+            <string name="_hash" value="4a0dc518350884a28cc2c704aafcc3fee689f8367a280f4793ae604be1cc6041"/>
+        </canvas>
+        <canvas name="4" width="312" height="312">
+            <vector name="origin" x="149" y="266"/>
+            <int name="z" value="0"/>
+            <vector name="head" x="-2" y="-146"/>
+            <vector name="lt" x="-42" y="-178"/>
+            <vector name="rb" x="51" y="-44"/>
+            <string name="_hash" value="efd7c1cda9bddda1ebb77778bb2a930c7b7dab9193e0f588ccea71c69cef9638"/>
+        </canvas>
+        <canvas name="5" width="324" height="324">
+            <vector name="origin" x="155" y="272"/>
+            <int name="z" value="0"/>
+            <string name="_hash" value="48fd088a7619f059d7a9d15807a8797b8c7a893471480d32d79ccad2a18f0540"/>
+        </canvas>
+        <canvas name="6" width="324" height="324">
+            <vector name="origin" x="155" y="272"/>
+            <int name="z" value="0"/>
+            <string name="_hash" value="c13ce1b5b52ad0b2fadb3e5a301d9229a96e058ac25041e6edcf70a077342ac0"/>
+        </canvas>
+        <canvas name="7" width="216" height="216">
+            <vector name="origin" x="100" y="217"/>
+            <int name="z" value="0"/>
+            <string name="_hash" value="38b5f1038cc9c25f0cdf387d498f284ecd239e2c6288903208728061bfae9eba"/>
+        </canvas>
+        <canvas name="8" width="212" height="212">
+            <vector name="origin" x="98" y="215"/>
+            <int name="z" value="0"/>
+            <string name="_hash" value="04621eca019a849db060c865025be1ecdcd51c4e1751cbe6035a7e39a425e4ca"/>
+        </canvas>
+        <canvas name="9" width="188" height="172">
+            <vector name="origin" x="95" y="198"/>
+            <int name="z" value="0"/>
+            <string name="_hash" value="7b7bfbbf63f3b48aead27a040dd228d309ae129499edba920487f2b57d57cff5"/>
+        </canvas>
+        <canvas name="10" width="340" height="272">
+            <vector name="origin" x="137" y="244"/>
+            <int name="z" value="0"/>
+            <vector name="head" x="2" y="-132"/>
+            <vector name="lt" x="-24" y="-161"/>
+            <vector name="rb" x="36" y="-58"/>
+            <string name="_hash" value="e558bd3e00db58ace63a0cc4800a21d52b110cafec35844850c92844ae8083dd"/>
+        </canvas>
+        <canvas name="11" width="516" height="312">
+            <vector name="origin" x="208" y="264"/>
+            <int name="z" value="0"/>
+            <vector name="head" x="2" y="-137"/>
+            <vector name="lt" x="-23" y="-166"/>
+            <vector name="rb" x="36" y="-55"/>
+            <string name="_hash" value="135d06314ae5c87704047ec08b094e111cf7fa4ca1781074cb0590d1123e1534"/>
+        </canvas>
+        <canvas name="12" width="568" height="336">
+            <vector name="origin" x="230" y="272"/>
+            <int name="z" value="0"/>
+            <vector name="head" x="2" y="-139"/>
+            <vector name="lt" x="-37" y="-171"/>
+            <vector name="rb" x="46" y="-40"/>
+            <string name="_hash" value="2d7edf894599e93455abc74bbc5ba7e739c2c078d08750b80df80795de8a1c38"/>
+        </canvas>
+        <canvas name="13" width="552" height="344">
+            <vector name="origin" x="223" y="281"/>
+            <int name="z" value="0"/>
+            <vector name="head" x="0" y="-139"/>
+            <vector name="lt" x="-40" y="-173"/>
+            <vector name="rb" x="47" y="-41"/>
+            <string name="_hash" value="b2d64fa026db63a33cc9ce425f923da6631919567d691bb8b47e326b0db47af2"/>
+        </canvas>
+        <canvas name="14" width="520" height="352">
+            <vector name="origin" x="206" y="285"/>
+            <int name="z" value="0"/>
+            <vector name="head" x="0" y="-141"/>
+            <vector name="lt" x="-41" y="-174"/>
+            <vector name="rb" x="48" y="-42"/>
+            <string name="_hash" value="d168dd90d745accb04813a4d4c7782012ad851ed2cb26064c9d74750455030f1"/>
+        </canvas>
+        <canvas name="15" width="520" height="328">
+            <vector name="origin" x="209" y="275"/>
+            <int name="z" value="0"/>
+            <vector name="head" x="0" y="-140"/>
+            <vector name="lt" x="-42" y="-176"/>
+            <vector name="rb" x="51" y="-43"/>
+            <string name="_hash" value="9b59041ed0d1cc7c05e26b2737ce05f8e6b2ec84c35e762c51be9bec7c963ffa"/>
+        </canvas>
+        <canvas name="16" width="480" height="316">
+            <vector name="origin" x="179" y="264"/>
+            <int name="z" value="0"/>
+            <vector name="head" x="0" y="-144"/>
+            <vector name="lt" x="-42" y="-176"/>
+            <vector name="rb" x="51" y="-43"/>
+            <string name="_hash" value="227aee13a7ae7ef5f1ed7c68c90aa2cdfe13dfd62f8d6e139fa2a73c5e74a1fb"/>
+        </canvas>
+        <canvas name="17" width="480" height="300">
+            <vector name="origin" x="184" y="248"/>
+            <int name="z" value="0"/>
+            <vector name="head" x="1" y="-146"/>
+            <vector name="lt" x="-42" y="-176"/>
+            <vector name="rb" x="51" y="-43"/>
+            <string name="_hash" value="4da997b078cc54802fcbf76cf6da10ab857ea7ade857c7b3715907eb2a4cefcf"/>
+        </canvas>
+        <canvas name="18" width="488" height="300">
+            <vector name="origin" x="194" y="246"/>
+            <int name="z" value="0"/>
+            <vector name="head" x="-1" y="-146"/>
+            <vector name="lt" x="-43" y="-180"/>
+            <vector name="rb" x="51" y="-43"/>
+            <string name="_hash" value="d808043d93bc7f74f35cad7e08cbd289eafc4a46b0471ce506c8b695b3381c48"/>
+        </canvas>
+        <canvas name="19" width="488" height="296">
+            <vector name="origin" x="193" y="242"/>
+            <int name="z" value="0"/>
+            <vector name="head" x="1" y="-147"/>
+            <vector name="lt" x="-43" y="-180"/>
+            <vector name="rb" x="51" y="-43"/>
+            <string name="_hash" value="f91330ab26ada8bdded9c8a5312d6dae6f082761f9cbdc779294e7b9772d6496"/>
+        </canvas>
+    </imgdir>
+</imgdir>

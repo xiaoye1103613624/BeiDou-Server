@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<imgdir name="9970289.img">
+    <imgdir name="info">
+        <int name="range" value="1300"/>
+        <int name="MobID" value="9303136"/>
+        <imgdir name="skill">
+            <int name="id" value="840"/>
+            <int name="effectAfter" value="3600"/>
+        </imgdir>
+        <string name="FAttribute" value="I"/>
+        <int name="FCategory" value="7"/>
+        <int name="monsterCardID" value="2870924"/>
+    </imgdir>
+    <imgdir name="stand">
+        <string name="link" value="stand"/>
+    </imgdir>
+    <imgdir name="move">
+        <string name="link" value="stand"/>
+    </imgdir>
+    <imgdir name="jump">
+        <canvas name="0" width="264" height="244">
+            <vector name="origin" x="167" y="244"/>
+            <int name="z" value="0"/>
+            <int name="delay" value="120"/>
+            <vector name="head" x="-25" y="-157"/>
+            <vector name="lt" x="-160" y="-226"/>
+            <vector name="rb" x="92" y="-12"/>
+            <string name="_hash" value="ed4e7b0f0b05665e4acc22dd8cac3067641f03ee9cb249c1f1ab705a76939107"/>
+        </canvas>
+    </imgdir>
+    <imgdir name="fly">
+        <string name="link" value="stand"/>
+    </imgdir>
+    <imgdir name="attack">
+        <string name="link" value="attack1"/>
+    </imgdir>
+    <imgdir name="skill">
+        <string name="link" value="attack1"/>
+    </imgdir>
+</imgdir>

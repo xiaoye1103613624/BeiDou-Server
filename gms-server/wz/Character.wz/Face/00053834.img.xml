@@ -1,0 +1,459 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<imgdir name="00053834.img">
+    <imgdir name="info">
+        <string name="islot" value="Fc"/>
+        <string name="vslot" value="Fc"/>
+        <int name="cash" value="1"/>
+        <imgdir name="default">
+            <uol name="face" value="../../blink/0/face"/>
+        </imgdir>
+    </imgdir>
+    <imgdir name="blink">
+        <imgdir name="0">
+            <int name="delay" value="60"/>
+            <canvas name="face" width="26" height="15">
+                <vector name="origin" x="12" y="-5"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="cb30bdc3ebcfcceb2bf03f47b03eaf54b87c9b323722c147fea8948e99885262"/>
+            </canvas>
+        </imgdir>
+        <imgdir name="1">
+            <int name="delay" value="60"/>
+            <canvas name="face" width="1" height="1">
+                <vector name="origin" x="12" y="-5"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="99c9f50c31eecc354269041bfd9675941da0ceaf75b133d4916e8d7dfff4c018"/>
+                <string name="_outlink" value="Character/Face/00053034.img/blink/1/face"/>
+            </canvas>
+        </imgdir>
+        <imgdir name="2">
+            <int name="delay" value="60"/>
+            <canvas name="face" width="26" height="15">
+                <vector name="origin" x="12" y="-5"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="23e4470be059ed697c32900b066aaa041db64218949331f5ea1e1246b33e096c"/>
+            </canvas>
+        </imgdir>
+    </imgdir>
+    <imgdir name="hit">
+        <imgdir name="0">
+            <canvas name="face" width="26" height="15">
+                <vector name="origin" x="12" y="-5"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="98f590a27acbffdb1cb9abc25bb1bcf6d468b1123768d5c27aa20a2599d260d5"/>
+            </canvas>
+        </imgdir>
+    </imgdir>
+    <imgdir name="wink">
+        <imgdir name="0">
+            <canvas name="face" width="26" height="14">
+                <vector name="origin" x="12" y="-6"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="3b9a9f8cfb78615ca3e1397066e3c1e58da1e47c4586e7970497ff7902a4fb56"/>
+            </canvas>
+        </imgdir>
+    </imgdir>
+    <imgdir name="glitter">
+        <imgdir name="0">
+            <int name="delay" value="150"/>
+            <canvas name="face" width="27" height="18">
+                <vector name="origin" x="13" y="-2"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="ef4f53fe72758dd4fbcc866035769d9f14512379855fe3de3a8e530dc786b76d"/>
+            </canvas>
+        </imgdir>
+        <imgdir name="1">
+            <int name="delay" value="150"/>
+            <canvas name="face" width="27" height="18">
+                <vector name="origin" x="13" y="-2"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="26f92fe691c0b91afae804c9ba26f6d3200c4ac23fca3e2ed361cf014f152041"/>
+            </canvas>
+        </imgdir>
+    </imgdir>
+    <imgdir name="smile">
+        <imgdir name="0">
+            <canvas name="face" width="1" height="1">
+                <vector name="origin" x="12" y="-6"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="1356b25c325884d8293c4560be5183c5b60823da879e314111336dd11dd93007"/>
+                <string name="_outlink" value="Character/Face/00053034.img/smile/0/face"/>
+            </canvas>
+        </imgdir>
+    </imgdir>
+    <imgdir name="troubled">
+        <imgdir name="0">
+            <canvas name="face" width="1" height="1">
+                <vector name="origin" x="11" y="-5"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="cd221857550f96c17200da6721fd48bac60ddac9ec1e349f6ff6483c3232ac19"/>
+                <string name="_outlink" value="Character/Face/00053034.img/troubled/0/face"/>
+            </canvas>
+        </imgdir>
+    </imgdir>
+    <imgdir name="cry">
+        <imgdir name="0">
+            <canvas name="face" width="26" height="17">
+                <vector name="origin" x="12" y="-5"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="2a8ba772f705469a105b4441c4f712ebbc9aff32794ef4d4fcda53aad48c73a7"/>
+            </canvas>
+        </imgdir>
+    </imgdir>
+    <imgdir name="angry">
+        <imgdir name="0">
+            <canvas name="face" width="1" height="1">
+                <vector name="origin" x="12" y="-4"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="35c06241d4b6cc1825f6399bae9b37873eb127d2370e07f56e3354b330c1a95c"/>
+                <string name="_outlink" value="Character/Face/00053034.img/angry/0/face"/>
+            </canvas>
+        </imgdir>
+    </imgdir>
+    <imgdir name="bewildered">
+        <imgdir name="0">
+            <canvas name="face" width="1" height="1">
+                <vector name="origin" x="9" y="-5"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="66e3d6089c7a3d58c8a48bd547efea43e4761a1b7a5cc10720cd9c5c6dc336a8"/>
+                <string name="_outlink" value="Character/Face/00053034.img/bewildered/0/face"/>
+            </canvas>
+        </imgdir>
+    </imgdir>
+    <imgdir name="stunned">
+        <imgdir name="0">
+            <canvas name="face" width="1" height="1">
+                <vector name="origin" x="12" y="-5"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="57fc41a9cca69eb471d142119013cf9da653fc7c4fdd97569a94e95874d59e69"/>
+                <string name="_outlink" value="Character/Face/00053034.img/stunned/0/face"/>
+            </canvas>
+        </imgdir>
+    </imgdir>
+    <imgdir name="vomit">
+        <imgdir name="0">
+            <int name="delay" value="120"/>
+            <canvas name="face" width="1" height="1">
+                <vector name="origin" x="14" y="-5"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="3336bc353547ee632b4f03464cebf3a2445cf7b01f75c2244a073329100c6729"/>
+                <string name="_outlink" value="Character/Face/00053034.img/vomit/0/face"/>
+            </canvas>
+        </imgdir>
+        <imgdir name="1">
+            <int name="delay" value="120"/>
+            <canvas name="face" width="1" height="1">
+                <vector name="origin" x="14" y="-5"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="e2280ca9b62f9ac46540f5b1cb39d2e843c637a4d64d7e41c235bdee820d4f76"/>
+                <string name="_outlink" value="Character/Face/00053034.img/vomit/1/face"/>
+            </canvas>
+        </imgdir>
+    </imgdir>
+    <imgdir name="oops">
+        <imgdir name="0">
+            <int name="delay" value="1640"/>
+            <canvas name="face" width="1" height="1">
+                <vector name="origin" x="11" y="-4"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="2b13868c70a08daf66195ecc2657bad1ba7ec71c5269d7abb5799e82b4d3225e"/>
+                <string name="_outlink" value="Character/Face/00053034.img/oops/0/face"/>
+            </canvas>
+        </imgdir>
+    </imgdir>
+    <imgdir name="cheers">
+        <imgdir name="0">
+            <canvas name="face" width="1" height="1">
+                <vector name="origin" x="12" y="-3"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="ce2e782cca78de58e51bbdef19e4311ba3a646a3ff94d454fc8799d9c78b5d45"/>
+                <string name="_outlink" value="Character/Face/00053034.img/cheers/0/face"/>
+            </canvas>
+        </imgdir>
+    </imgdir>
+    <imgdir name="chu">
+        <imgdir name="0">
+            <canvas name="face" width="1" height="1">
+                <vector name="origin" x="12" y="-6"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="2c7a765df5ea62caeb752b74d4259b9ca6b02e8f81626b6fdd15a5f406c1cd88"/>
+                <string name="_outlink" value="Character/Face/00053034.img/chu/0/face"/>
+            </canvas>
+        </imgdir>
+    </imgdir>
+    <imgdir name="pain">
+        <imgdir name="0">
+            <canvas name="face" width="1" height="1">
+                <vector name="origin" x="14" y="-4"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="21096ab49c06cc85dba447cf6995e70a1f528c51bb3e7a44d86e9330c9c528c9"/>
+                <string name="_outlink" value="Character/Face/00053034.img/pain/0/face"/>
+            </canvas>
+        </imgdir>
+    </imgdir>
+    <imgdir name="despair">
+        <imgdir name="0">
+            <int name="delay" value="150"/>
+            <canvas name="face" width="1" height="1">
+                <vector name="origin" x="26" y="-4"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="57aa4ccc5378b3fbbe3db0936422e92c18b590a8c98ea6f02cde45ba1fc8b343"/>
+                <string name="_outlink" value="Character/Face/00053003.img/despair/0/face"/>
+            </canvas>
+        </imgdir>
+        <imgdir name="1">
+            <int name="delay" value="150"/>
+            <canvas name="face" width="1" height="1">
+                <vector name="origin" x="28" y="-4"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="69336ef592ebddf6250706c8dcaba2992411fc30dc45766426ab109b5e49af47"/>
+                <string name="_outlink" value="Character/Face/00053003.img/despair/1/face"/>
+            </canvas>
+        </imgdir>
+    </imgdir>
+    <imgdir name="love">
+        <imgdir name="0">
+            <int name="delay" value="150"/>
+            <canvas name="face" width="1" height="1">
+                <vector name="origin" x="12" y="-1"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="9fdcfbff1b6809d3c05f60741eaec5c1740d38e16f3ff57ae8b0b7b20c3132d4"/>
+                <string name="_outlink" value="Character/Face/00053003.img/love/0/face"/>
+            </canvas>
+        </imgdir>
+        <imgdir name="1">
+            <int name="delay" value="150"/>
+            <canvas name="face" width="1" height="1">
+                <vector name="origin" x="12" y="-1"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="8b15b336e8a1001a6482c2f61c81ada3aeb476d56aa9dababf10fc610f3fe147"/>
+                <string name="_outlink" value="Character/Face/00053003.img/love/1/face"/>
+            </canvas>
+        </imgdir>
+    </imgdir>
+    <imgdir name="shine">
+        <imgdir name="0">
+            <canvas name="face" width="1" height="1">
+                <vector name="origin" x="12" y="-1"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="704450a1ff01f39c94d529409aae4b54e20f55eefa77843d78bf6909c4e4012d"/>
+                <string name="_outlink" value="Character/Face/00053003.img/shine/0/face"/>
+            </canvas>
+        </imgdir>
+    </imgdir>
+    <imgdir name="blaze">
+        <imgdir name="0">
+            <int name="delay" value="110"/>
+            <canvas name="face" width="1" height="1">
+                <vector name="origin" x="12" y="-2"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="ea162db63f8ea748d2d3df7085985945df9e72e5cb2be38ce99542bfe386f0da"/>
+                <string name="_outlink" value="Character/Face/00053003.img/blaze/0/face"/>
+            </canvas>
+        </imgdir>
+        <imgdir name="1">
+            <int name="delay" value="110"/>
+            <canvas name="face" width="1" height="1">
+                <vector name="origin" x="12" y="0"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="4798f3bccd4e50091a85099975d87d75aa03f85ab4035b0682dba0f4e28eb575"/>
+                <string name="_outlink" value="Character/Face/00053003.img/blaze/1/face"/>
+            </canvas>
+        </imgdir>
+    </imgdir>
+    <imgdir name="hum">
+        <imgdir name="0">
+            <int name="delay" value="110"/>
+            <canvas name="face" width="1" height="1">
+                <vector name="origin" x="10" y="-1"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="4dc1f33bc923852c00bfba75e1fadecdcd8cb5fe9d4ec1546130a04a018483a4"/>
+                <string name="_outlink" value="Character/Face/00053003.img/hum/0/face"/>
+            </canvas>
+        </imgdir>
+        <imgdir name="1">
+            <int name="delay" value="110"/>
+            <canvas name="face" width="1" height="1">
+                <vector name="origin" x="10" y="-1"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="ffc7a6e6559d924137d3906bcc20b1e03866448c5dabd65d0319bd4d6a3ade1e"/>
+                <string name="_outlink" value="Character/Face/00053003.img/hum/1/face"/>
+            </canvas>
+        </imgdir>
+    </imgdir>
+    <imgdir name="bowing">
+        <imgdir name="0">
+            <int name="delay" value="110"/>
+            <canvas name="face" width="1" height="1">
+                <vector name="origin" x="23" y="-3"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="f45f82126b13619bd9bb8cf36b6f2dde9d3d1e546e87d6dc8378d880db8c0606"/>
+                <string name="_outlink" value="Character/Face/00053003.img/bowing/0/face"/>
+            </canvas>
+        </imgdir>
+        <imgdir name="1">
+            <int name="delay" value="110"/>
+            <canvas name="face" width="1" height="1">
+                <vector name="origin" x="24" y="-3"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="865e0b7952c5fee306e661ac771f9dd81d282c8ccd409534eb367b7103296fd8"/>
+                <string name="_outlink" value="Character/Face/00053003.img/bowing/1/face"/>
+            </canvas>
+        </imgdir>
+    </imgdir>
+    <imgdir name="hot">
+        <imgdir name="0">
+            <int name="delay" value="110"/>
+            <canvas name="face" width="1" height="1">
+                <vector name="origin" x="28" y="-2"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="342b9c3e55c31460452466a06c200589a30bfdc96fe28dd9970e1aff0596d7ba"/>
+                <string name="_outlink" value="Character/Face/00053003.img/hot/0/face"/>
+            </canvas>
+        </imgdir>
+        <imgdir name="1">
+            <int name="delay" value="110"/>
+            <canvas name="face" width="1" height="1">
+                <vector name="origin" x="33" y="-1"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="b38e048328f6b714fef5e57ca459a52a2c678f449988f3045977fba5c961e5ae"/>
+                <string name="_outlink" value="Character/Face/00053003.img/hot/1/face"/>
+            </canvas>
+        </imgdir>
+    </imgdir>
+    <imgdir name="dam">
+        <imgdir name="0">
+            <int name="delay" value="240"/>
+            <canvas name="face" width="1" height="1">
+                <vector name="origin" x="10" y="-2"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="f7844b93dd3e16634079a055cb51b5fa8cd07a9c8cfd72dc5245d65d6aa58d87"/>
+                <string name="_outlink" value="Character/Face/00053003.img/dam/0/face"/>
+            </canvas>
+        </imgdir>
+        <imgdir name="1">
+            <int name="delay" value="240"/>
+            <canvas name="face" width="1" height="1">
+                <vector name="origin" x="10" y="-1"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="b08ba2aa5ef2875bbb4e9c3817142561698d950a036969daab1f8b97b2b54b33"/>
+                <string name="_outlink" value="Character/Face/00053003.img/dam/1/face"/>
+            </canvas>
+        </imgdir>
+    </imgdir>
+    <imgdir name="qBlue">
+        <imgdir name="0">
+            <canvas name="face" width="1" height="1">
+                <vector name="origin" x="14" y="11"/>
+                <string name="z" value="face"/>
+                <imgdir name="map">
+                    <vector name="brow" x="0" y="0"/>
+                </imgdir>
+                <string name="_hash" value="525f5323e76c45d743c37d986ea719b5842893d4d345f10c1c7510cd0b21dec3"/>
+                <string name="_outlink" value="Character/Face/00053003.img/qBlue/0/face"/>
+            </canvas>
+        </imgdir>
+    </imgdir>
+</imgdir>
