@@ -47,6 +47,17 @@ spring:
     date-format: yyyy-MM-dd HH:mm:ss
 
 gms:
+  assets:
+    http-timeout-seconds: 15
+    # 客户端 .img 解析密钥版本：GMS / CMS / LATEST / AUTO(默认，逐个 IV 自动探测)
+    img-key-spec: AUTO
+    cdn:
+      enabled: true
+      location: GMS
+      version: "83"
+    booklet:
+      enabled: true
+      icon-url-template: "https://static.mapleartale.com/images/{category}/{id}.png"
   service:
     # zh-CN en-US
     language: zh-CN
