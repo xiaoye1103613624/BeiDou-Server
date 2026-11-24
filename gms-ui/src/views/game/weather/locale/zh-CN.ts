@@ -2,6 +2,30 @@ export default {
   // 菜单
   'menu.game.weather': '天气管理',
 
+  // 2026-11-23 即时切换（上一代 gms-ui 体验移植）
+  'weather.tab.quick': '快速切换',
+  'weather.hint.axes':
+    '时段与天空是两条独立轴：同组内互斥（单选），两组之间可组合（例如「黑夜 + 下雨」= !weather night rain）。切换对全服在线玩家广播；仅在有天空的室外地图可见（如明珠港、弓箭手村），室内/洞穴/副本无效。建议用「正午+晴朗」与「黑夜+暴雨」对比测试，避免当前已是黄昏/下雨时看不出变化。',
+  'weather.hint.auto':
+    '「保存数据」会设置所选时段与天空，约 1 小时后自动交还（DB 持久）；其中正午/黄昏/黑夜/黎明是「跳到该时刻后继续自然走」，指定时刻/午夜是「定格」。「重置为自然」立即清掉设置，时间回墙钟、天气自然变化。室外有天空的地图才可见，游戏内会有黄色提示。改客户端 DLL 后需完全退出再开。',
+  'weather.wallClock': '墙钟时刻',
+  'weather.nightLevel': '夜色强度',
+  'weather.timeFrozen': '时段已冻结',
+  'weather.skyForced': '天空已强制',
+  'weather.group.time': '时段（组内互斥）',
+  'weather.group.sky': '天空（组内互斥）',
+  'weather.preview': '将执行',
+  'weather.preview.releaseTime': '解除时段冻结（保留天空强制）',
+  'weather.preview.releaseSky': '解除天空强制（保留时段冻结）',
+  'weather.preview.empty': '（请选择时段或天空）',
+  'weather.snap': '瞬间切换（不淡入）',
+  'weather.auto': '重置为自然',
+  'weather.auto.success': '已重置：时间继续走、天气自然变化',
+  'weather.message.applySuccess': '天气已切换（全服已广播）',
+  'weather.message.applyFailed': '切换失败（游戏服务可能未在线）',
+  'weather.message.statusFailed': '读取状态失败',
+  'weather.equivCmd': '等价指令',
+
   // 状态条 / 通用
   'weather.status.clock': '游戏时刻',
   'weather.status.sky': '天空',

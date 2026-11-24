@@ -1,6 +1,7 @@
 import config from '@/views/game/config/locale/en-US';
 import drop from '@/views/game/drop/locale/en-US';
 import cashShop from '@/views/game/cashShop/locale/en-US';
+import windowCashShop from '@/views/game/windowCashShop/locale/en-US';
 import npcShop from '@/views/game/npcShop/locale/en-US';
 import gachapon from '@/views/game/gachapon/locale/en-US';
 import commandInfo from '@/views/game/commandInfo/locale/en-US';
@@ -11,6 +12,14 @@ import login from '@/views/login/locale/en-US';
 import inventory from '@/views/game/inventory/locale/en-US';
 import autoban from '@/views/game/autoban/locale/en-US';
 import weather from '@/views/game/weather/locale/en-US';
+import weatherElement from '@/views/game/weatherElement/locale/en-US';
+import witchForest from '@/views/game/witchForest/locale/en-US';
+import breakthroughStone from '@/views/game/breakthroughStone/locale/en-US';
+import lowCodeScript from '@/views/game/lowCodeScript/locale/en-US';
+import sideMenu from '@/views/game/sideMenu/locale/en-US';
+import clientPath from '@/views/client/path/locale/en-US';
+import clientWindowCashShopSync from '@/views/client/windowCashShopSync/locale/en-US';
+import clientAssetHub from '@/views/client/assetHub/locale/en-US';
 import base from './en-US/base';
 
 export default {
@@ -19,14 +28,27 @@ export default {
   'menu.dashboard.informationSearch': 'Information Search',
   'menu.game': 'Game',
   'menu.game.config': 'Config',
+  'menu.game.sideMenu': 'Side Menu',
   'menu.game.npcShop': 'NPC Shop',
   'menu.game.cashShop': 'Cash Shop',
+  'menu.game.windowCashShop': 'New Cash Shop',
+  'menu.client': 'Client',
+  'menu.client.path': 'Client Path',
+  'menu.client.windowCashShopSync': 'Cash Shop Client Sync',
+  'menu.client.assetHub': 'Game Asset Hub',
+  'menu.client.skillScheme': 'Skill Balance Schemes',
+  'clientSkillScheme.desc': 'V1 is the read-only client baseline; copy it to edit. All diffs and overrides compare only against V1.',
+  'clientSkillScheme.hint': 'Skill icons come from /static/game-assets/skill/{id}.png; missing icons show a gray placeholder.',
+  'clientSkillScheme.schemes': 'Schemes',
+  'clientSkillScheme.skillTree': 'Skill Tree',
+  'clientSkillScheme.empty': 'Select a scheme and a skill',
   'menu.game.drop': 'Mob Drop',
   'menu.game.drop.global': 'Global Drop',
   'menu.game.inventory': 'Inventory',
   'menu.game.gachapon': 'Gachapon',
   'menu.game.command': 'Command',
   'menu.game.file': 'File',
+  'menu.game.lowCodeScript': 'Low-Code Scripts',
   'menu.game.autoban': 'Autoban',
   'menu.account': 'Account',
   'menu.account.list': 'Account List',
@@ -47,6 +69,10 @@ export default {
   'settings.logout': 'Logout',
   'settings.version': 'Version',
   ...base,
+  ...clientPath,
+  ...clientWindowCashShopSync,
+  ...clientAssetHub,
+  ...windowCashShop,
   ...workplace,
   ...login,
   ...account,
@@ -60,4 +86,9 @@ export default {
   ...config,
   ...autoban,
   ...weather,
+  ...witchForest,
+  ...breakthroughStone,
+  ...weatherElement,
+  ...lowCodeScript,
+  ...sideMenu,
 };

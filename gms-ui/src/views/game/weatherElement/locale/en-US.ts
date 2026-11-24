@@ -1,0 +1,15 @@
+export default {
+  'menu.game.weatherElement': 'Weather Element Rules',
+  'weatherElement.title': 'Weather × Element Damage Multiplier',
+  'weatherElement.hint': 'Configure damage multipliers by weather (incl. night) × element × scope. Only elemental skills (WZ elemAttr) and monsters with resistances are affected, and only on outdoor maps with visible sky. Multipliers are clamped to 0.50~2.00; unconfigured combinations leave damage unchanged.',
+  'weatherElement.add': 'Add Rule',
+  'weatherElement.edit': 'Edit Rule',
+  'weatherElement.col.id': 'ID',
+  'weatherElement.col.sky': 'Weather',
+  'weatherElement.col.element': 'Element',
+  'weatherElement.col.scope': 'Scope',
+  'weatherElement.col.multiplier': 'Multiplier',
+  'weatherElement.scope.skill': 'Player Skill',
+  'weatherElement.scope.monsterIn': 'Monster Incoming',
+  'weatherElement.scope.monsterOut': 'Monster Outgoing',
+};

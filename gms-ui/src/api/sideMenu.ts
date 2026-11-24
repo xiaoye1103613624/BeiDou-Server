@@ -1,0 +1,59 @@
+import axios from 'axios';
+
+/**
+ * 侧栏统一功能菜单 API — 对接 org.gms.controller.SideMenuController（/sideMenu/v1/**）。
+ * POST 走全局 interceptor 自动包 {requestId, data}，命中后端 SubmitBody<Map>。
+ */
+
+export interface SideMenuSnapshot {
+  revision: number;
+  jsonText: string | null;
+}
+
+/** 菜单项：folder 只展开目录；leaf 绑定功能（Builtin/NpcScript/ChatCmd）。 */
+export interface SideMenuItem {
+  id: string;
+  parentId: string | null;
+  kind: 'folder' | 'leaf';
+  enabled: boolean;
+  title: string;
+  iconKey: string;
+  order: number;
+  action: 'Builtin' | 'NpcScript' | 'ChatCmd';
+  arg: string;
+}
+
+export interface SideMenuDocument {
+  schemaVersion: number;
+  revision: number;
+  features: { id: string; title: string; openKey: string; enabled: boolean }[];
+  icons: { key: string }[];
+  items: SideMenuItem[];
+}
+
+export interface BindableFeature {
+  id: string;
+  title: string;
+  enabled: boolean;
+}
+
+export function getSideMenu() {
+  return axios.get<SideMenuSnapshot>('/sideMenu/v1/get');
+}
+
+export function getSideMenuRevision() {
+  return axios.get<{ revision: number }>('/sideMenu/v1/revision');
+}
+
+/** 保存整棵菜单树；后端 revision++ 后返回新版本号。 */
+export function saveSideMenu(jsonText: string, remark = '') {
+  return axios.post<{ revision: number }>('/sideMenu/v1/save', { jsonText, remark });
+}
+
+export function listBindableFeatures() {
+  return axios.get<BindableFeature[]>('/sideMenu/v1/feature/list');
+}
+
+export function listIconKeys() {
+  return axios.get<string[]>('/sideMenu/v1/icon/list');
+}

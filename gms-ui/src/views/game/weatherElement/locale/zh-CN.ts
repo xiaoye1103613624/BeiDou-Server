@@ -1,0 +1,15 @@
+export default {
+  'menu.game.weatherElement': '天气元素规则',
+  'weatherElement.title': '天气 × 元素伤害倍率',
+  'weatherElement.hint': '按天气（含夜晚）× 元素 × 作用域配置伤害倍率。仅带元素技能（WZ elemAttr）与有抗性的怪物生效，且只在室外有天空的地图触发。倍率被夹在 0.50~2.00，未配置的组合不改变伤害。',
+  'weatherElement.add': '新增规则',
+  'weatherElement.edit': '编辑规则',
+  'weatherElement.col.id': 'ID',
+  'weatherElement.col.sky': '天气',
+  'weatherElement.col.element': '元素',
+  'weatherElement.col.scope': '作用域',
+  'weatherElement.col.multiplier': '倍率',
+  'weatherElement.scope.skill': '玩家技能',
+  'weatherElement.scope.monsterIn': '怪物承受',
+  'weatherElement.scope.monsterOut': '怪物攻击',
+};

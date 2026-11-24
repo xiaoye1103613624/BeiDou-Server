@@ -2,6 +2,30 @@ export default {
   // menu
   'menu.game.weather': 'Weather',
 
+  // 2026-11-23 quick switch (ported from previous-gen gms-ui)
+  'weather.tab.quick': 'Quick Switch',
+  'weather.hint.axes':
+    'Time and sky are two independent axes: single-select within each group, combinable across groups (e.g. "Night + Rain" = !weather night rain). Broadcast to all online players; visible only on outdoor maps with sky (e.g. Maple Island, Henesys); indoor/cave/dungeon maps are unaffected. Test by comparing "Noon + Clear" with "Night + Storm" to avoid no visible change when it is already dusk/raining.',
+  'weather.hint.auto':
+    '"Save" applies the selected time and sky, auto-reverting after ~1 hour (DB-persistent): Noon/Dusk/Night/Dawn = jump to that time then keep advancing; specific clock time and Midnight = freeze. "Reset to Natural" immediately clears settings, returning time to wall clock and weather to natural rolling. Only visible on outdoor maps with sky; a yellow in-game message appears. After changing client DLL, fully exit and relaunch.',
+  'weather.wallClock': 'Wall Clock',
+  'weather.nightLevel': 'Night Level',
+  'weather.timeFrozen': 'Time Frozen',
+  'weather.skyForced': 'Sky Forced',
+  'weather.group.time': 'Time (single-select)',
+  'weather.group.sky': 'Sky (single-select)',
+  'weather.preview': 'Will execute',
+  'weather.preview.releaseTime': 'Release time freeze (keep sky override)',
+  'weather.preview.releaseSky': 'Release sky override (keep time freeze)',
+  'weather.preview.empty': '(select a time and/or sky)',
+  'weather.snap': 'Instant switch (no fade)',
+  'weather.auto': 'Reset to Natural',
+  'weather.auto.success': 'Reset: time advancing, weather rolling naturally',
+  'weather.message.applySuccess': 'Weather switched (broadcast to all)',
+  'weather.message.applyFailed': 'Switch failed (game server may be offline)',
+  'weather.message.statusFailed': 'Failed to read state',
+  'weather.equivCmd': 'Equivalent command',
+
   // status bar / common
   'weather.status.clock': 'Game Time',
   'weather.status.sky': 'Sky',

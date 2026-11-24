@@ -13,6 +13,16 @@ const GAME: AppRouteRecordRaw = {
   },
   children: [
     {
+      path: 'sideMenu',
+      name: 'SideMenu',
+      component: () => import('@/views/game/sideMenu/index.vue'),
+      meta: {
+        locale: 'menu.game.sideMenu',
+        requiresAuth: true,
+        roles: ['admin'],
+      },
+    },
+    {
       path: 'config',
       name: 'Config',
       component: () => import('@/views/game/config/index.vue'),
@@ -40,6 +50,16 @@ const GAME: AppRouteRecordRaw = {
         locale: 'menu.game.npcShop',
         requiresAuth: true,
         roles: ['admin'],
+      },
+    },
+    {
+      path: 'windowCashShop',
+      name: 'windowCashShop',
+      component: () => import('@/views/game/windowCashShop/index.vue'),
+      meta: {
+        locale: 'menu.game.windowCashShop',
+        requiresAuth: true,
+        roles: ['admin', 'operator'],
       },
     },
     {
@@ -103,6 +123,16 @@ const GAME: AppRouteRecordRaw = {
       },
     },
     {
+      path: 'lowCodeScript',
+      name: 'lowCodeScript',
+      component: () => import('@/views/game/lowCodeScript/index.vue'),
+      meta: {
+        locale: 'menu.game.lowCodeScript',
+        requiresAuth: true,
+        roles: ['admin'],
+      },
+    },
+    {
       path: 'autoban',
       name: 'autoban',
       component: () => import('@/views/game/autoban/index.vue'),
@@ -121,6 +151,37 @@ const GAME: AppRouteRecordRaw = {
         requiresAuth: true,
         roles: ['admin'],
         icon: 'icon-cloud',
+      },
+    },
+    {
+      path: 'weatherElement',
+      name: 'weatherElement',
+      component: () => import('@/views/game/weatherElement/index.vue'),
+      meta: {
+        locale: 'menu.game.weatherElement',
+        requiresAuth: true,
+        roles: ['admin'],
+        icon: 'icon-thunderbolt',
+      },
+    },
+    {
+      path: 'witchForest',
+      name: 'witchForest',
+      component: () => import('@/views/game/witchForest/index.vue'),
+      meta: {
+        locale: 'menu.game.witchForest',
+        requiresAuth: true,
+        roles: ['admin'],
+      },
+    },
+    {
+      path: 'breakthroughStone',
+      name: 'breakthroughStone',
+      component: () => import('@/views/game/breakthroughStone/index.vue'),
+      meta: {
+        locale: 'menu.game.breakthroughStone',
+        requiresAuth: true,
+        roles: ['admin'],
       },
     },
   ],

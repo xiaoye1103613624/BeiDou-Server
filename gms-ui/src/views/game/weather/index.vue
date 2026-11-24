@@ -7,8 +7,14 @@
         <a-space wrap :size="12">
           <a-tag color="arcoblue">{{ $t('weather.status.clock') }}:
             {{ state?.clock ?? '-' }}</a-tag>
+          <a-tag color="cyan">{{ $t('weather.wallClock') }}:
+            {{ state?.wallClock ?? '-' }}</a-tag>
           <a-tag color="green">{{ $t('weather.status.sky') }}:
             {{ state?.sky ?? '-' }}</a-tag>
+          <a-tag color="lime">{{ $t('weather.nightLevel') }}:
+            {{ state?.nightLevel == null ? '-' : Math.round(state.nightLevel * 100) + '%' }}</a-tag>
+          <a-typography-text code v-if="state?.equivalentCommand">
+            {{ state.equivalentCommand }}</a-typography-text>
           <a-tag color="orange">{{ $t('weather.status.season') }}:
             {{ state?.season ? $t(`weather.season.${state.season}`) : '-'
             }}</a-tag>
@@ -35,9 +41,15 @@
       <a-tabs
         lazy-load
         type="card-gutter"
-        :default-active-key="'region'"
+        :default-active-key="'quick'"
         @change="tabChange"
       >
+        <a-tab-pane key="climate" title="气候总览 V2">
+          <weather-climate-tab v-if="visited.climate" />
+        </a-tab-pane>
+        <a-tab-pane key="quick" :title="$t('weather.tab.quick')">
+          <weather-quick-tab v-if="visited.quick" @refresh-state="refreshState" />
+        </a-tab-pane>
         <a-tab-pane key="region" :title="$t('weather.tab.region')">
           <weather-region-tab v-if="visited.region" />
         </a-tab-pane>
@@ -66,12 +78,14 @@
   import { Message } from '@arco-design/web-vue';
   import { useI18n } from 'vue-i18n';
   import { getWeatherState, reloadWeather, WeatherStateResult } from '@/api/weather';
+  import WeatherQuickTab from './quickTab.vue';
   import WeatherRegionTab from './regionTab.vue';
   import WeatherSeasonWeightTab from './seasonWeightTab.vue';
   import WeatherMapRegionTab from './mapRegionTab.vue';
   import WeatherOverrideTab from './overrideTab.vue';
   import WeatherTimingTab from './timingTab.vue';
   import WeatherIntensityTab from './intensityTab.vue';
+  import WeatherClimateTab from './climateTab.vue';
 
   const { t } = useI18n();
   const state = ref<WeatherStateResult | null>(null);
@@ -80,6 +94,8 @@
 
   // lazy-load + 访问过才保持挂载（切回不重复请求首屏由子组件自行处理）
   const visited = reactive<Record<string, boolean>>({
+    climate: false,
+    quick: true,
     region: true,
     seasonWeight: false,
     mapRegion: false,

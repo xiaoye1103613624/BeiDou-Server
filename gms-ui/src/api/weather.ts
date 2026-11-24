@@ -68,6 +68,10 @@ export interface WeatherOverrideRecord {
 /** GET /weather/v1/state → WeatherConfigService.state() 的 LinkedHashMap。 */
 export interface WeatherStateResult {
   clock: string;
+  /** 2026-11-23: 墙钟对照 / 夜色强度 / 等价指令（旧版 gms-ui 体验） */
+  wallClock?: string;
+  nightLevel?: number;
+  equivalentCommand?: string;
   timeOverridden: boolean;
   season: string;
   sky: string;
@@ -78,6 +82,63 @@ export interface WeatherStateResult {
   seasonWeights: number;
   mapRegions: number;
   overrideRecords: number;
+}
+
+/**
+ * 2026-11-23: 即时切换请求（语义同 !weather，对应 POST /weather/v1/apply）。
+ */
+export interface WeatherApplyParams {
+  auto?: boolean;
+  /** keep | day | dusk | night | dawn | midnight | clock | release */
+  time?: string;
+  /** HH:MM，time=clock 时使用 */
+  clock?: string;
+  /** keep | clear|rain|snow|overcast|storm|blizzard|leaves|blossom|sandstorm | release */
+  sky?: string;
+  /** true=瞬间切换（默认）；false=淡入 */
+  snap?: boolean;
+}
+
+/** 即时切换后的状态（旧版 status 契约）。 */
+export interface WeatherQuickStatus {
+  clock: string;
+  wallClock: string;
+  nightLevel: number;
+  timeFrozen: boolean;
+  skyForced: boolean;
+  bareSky: boolean;
+  skyId: number;
+  skyName: string;
+  skyNameZh: string;
+  equivalentCommand: string;
+  timeOptions: { value: string; label: string }[];
+  skyOptions: { value: string; label: string }[];
+}
+
+// ---------- 2026-11-23 即时切换（上一代 gms-ui 体验移植）----------
+
+/**
+ * 后端用自由 Map 直收，flat 字段；transformRequest 避免拦截器二次包装。
+ * 注意：axios 0.24 覆盖 transformRequest 后不再自动补 Content-Type，若不显式指定，
+ * 会带上默认的 application/x-www-form-urlencoded，Spring @RequestBody Map 无对应
+ * HttpMessageConverter → 415 HttpMediaTypeNotSupportedException。显式声明 JSON。
+ */
+export function applyWeather(params: WeatherApplyParams) {
+  return axios.post('/weather/v1/apply', params, {
+    headers: { 'Content-Type': 'application/json' },
+    transformRequest: [
+      // 拦截器会先把 data 包成 {requestId, data: params}，transformRequest 收到的是
+      // 包装后的对象；必须从 data.data 取回原始参数展开，否则后端顶层读不到 sky/time。
+      (wrapped: any) => {
+        const params = wrapped && wrapped.data ? wrapped.data : wrapped;
+        return JSON.stringify({ requestId: `web-${Date.now()}`, ...params });
+      },
+    ],
+  });
+}
+
+export function getWeatherQuickStatus() {
+  return axios.get<WeatherQuickStatus>('/weather/v1/quick/status');
 }
 
 /**
@@ -150,12 +211,14 @@ export function getOverrideList() {
  */
 export function setOverride(params: WeatherOverrideSetParams) {
   return axios.post('/weather/v1/override/set', params, {
+    // 同 applyWeather：覆盖 transformRequest 后须显式声明 JSON，否则 415。
+    headers: { 'Content-Type': 'application/json' },
     transformRequest: [
-      (data: WeatherOverrideSetParams) =>
-        JSON.stringify({
-          requestId: `web-${Date.now()}`,
-          ...data,
-        }),
+      // 同 applyWeather：拦截器先包装，须从 data.data 取回原始参数。
+      (wrapped: any) => {
+        const params = wrapped && wrapped.data ? wrapped.data : wrapped;
+        return JSON.stringify({ requestId: `web-${Date.now()}`, ...params });
+      },
     ],
   });
 }
@@ -172,6 +235,23 @@ export function reloadWeather() {
 
 export function getWeatherState() {
   return axios.get<WeatherStateResult>('/weather/v1/state');
+}
+
+/** 2026-11-23 V2：季节/节气/时段/天体/现象强度 只读总览。 */
+export interface WeatherV2Status {
+  season: string;
+  solarTerm: string;
+  solarTermId: number;
+  timeBand: number;      // 0凌晨 1早 2中 3晚夜
+  minuteOfDay: number;
+  nightLevel: number;
+  gameDate: number;      // MMdd
+  seasonCold: boolean;
+  sky: number;
+  elements: number[];
+}
+export function getWeatherV2Status() {
+  return axios.get<WeatherV2Status>('/weather/v1/v2/status');
 }
 
 // ---------- timing ----------
