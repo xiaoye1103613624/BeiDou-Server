@@ -248,6 +248,10 @@ public enum RecvOpcode implements Opcode {
     // 神秘/奥术之力（197 TMS280 移植，C→S，私有段 0x3780 起；0x3773..0x377F 保留扩展）。
     // 与 SendOpcode.FORCE_INFO(0x3781) 配对；mode 0=查询 1=升级神秘之力 2=升级奥术之力，见 ForceHandler。
     FORCE_ACTION(0x3780), // int mode：神秘/奥术之力操作请求
+    // 公会技能（197 TMS280 移植，C→S，私有段 0x3790 起；0x3782..0x378F 保留扩展）。
+    // 197 GuildOpcode.REC_GUILD_SKLILL_PURCHASED(44) 在 s9 改用独立 opcode，避免污染既有 GUILD_OPERATION。
+    // mode 0=查询列表 / 1=购买技能 / 2=升级技能；购买/升级跟 int skillId，见 GuildSkillHandler。
+    GUILD_SKILL_ACTION(0x3790), // int mode +（购买/升级时）int skillId：公会技能请求
     SET_HPMPALERT(0x1000), // 设置HP/MP警报
     ;
 

@@ -307,6 +307,8 @@ public final class PacketProcessor {
         registerHandler(RecvOpcode.VCORE_ACTION, new org.gms.net.server.channel.handlers.VCoreHandler());
         // 2026-11-25 神秘/奥术之力（197 TMS280 移植）：CP 0x3780，与 ArcaneForceService / SendOpcode.FORCE_INFO 配对。
         registerHandler(RecvOpcode.FORCE_ACTION, new org.gms.net.server.channel.handlers.ForceHandler());
+        // 2026-11-25 公会技能（197 TMS280 移植）：CP 0x3790，与 GuildSkillService / SendOpcode.GUILD_SKILL_* 配对。
+        registerHandler(RecvOpcode.GUILD_SKILL_ACTION, new org.gms.net.server.channel.handlers.GuildSkillHandler());
         // 伤害皮肤选择（0x3746/0x3747）
         registerHandler(RecvOpcode.BEAUTY_ACTION, new org.gms.net.server.handlers.BeautyHandler());
         registerHandler(RecvOpcode.DAMAGE_SKIN_APPLY, new org.gms.net.server.handlers.DamageSkinApplyHandler());
