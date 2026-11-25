@@ -614,6 +614,11 @@ public class ItemInformationProvider {
             case 120 -> "To";        // 图腾 1202xxx
             case 166 -> "Dr";        // 机器人 1662xxx
             case 167 -> "Ht";        // 心脏 1672xxx
+            // 2026-11-25 P0：神秘/奥术之力徽章 1712xxx/1713xxx 的 WZ 无 islot（192/s9 实测），
+            // 不强制 Mb 会走 PET_EQUIP → canWearEquipment 拒绝穿戴（PACKET_EDIT.alert）。
+            // 对齐 197 ItemConstants.isArcaneForce/isAuthenticForce + EquipSlot.MYSTIC("Mb")。
+            case 1712 -> "Mb";       // 神秘之力 1712xxx
+            case 1713 -> "Mb";       // 奥术(真实)之力 1713xxx
             default -> null;
         };
         if (forcedSlot != null) {
