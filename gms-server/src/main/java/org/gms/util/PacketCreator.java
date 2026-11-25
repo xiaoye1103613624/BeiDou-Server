@@ -395,14 +395,35 @@ public class PacketCreator {
     }
 
     // ===== 192 魔女森林 / 突破石（2026-11-21）=====
-    // 魔女森林状态（S->C 0x371A）：respType=0, long nxCredit, int totalDraws, int secondsLeft, byte miracle
-    public static Packet witchForestState(long nxCredit, int totalDraws, int secondsLeft, int miracle) {
+    // 魔女森林状态（S->C 0x371A）：respType=0, long nxCredit, int totalDraws, int secondsLeft, byte miracle,
+    //   byte previewCount, previewCount×{int itemId, byte grade}（各档代表奖励，供待抽奖格子预览）
+    public static Packet witchForestState(long nxCredit, int totalDraws, int secondsLeft, int miracle,
+                                          java.util.List<Integer> previewIds, java.util.List<Integer> previewGrades,
+                                          int normalCount, int advancedCount) {
         final OutPacket p = OutPacket.create(SendOpcode.WITCH_FOREST_SNAPSHOT);
         p.writeByte(0);
         p.writeLong(nxCredit);
         p.writeInt(totalDraws);
         p.writeInt(secondsLeft);
         p.writeByte(miracle);
+        p.writeByte(normalCount);
+        p.writeByte(advancedCount);
+        final int n = Math.min(previewIds.size(), previewGrades.size());
+        p.writeByte(n);
+        for (int i = 0; i < n; i++) {
+            p.writeInt(previewIds.get(i));
+            p.writeByte(previewGrades.get(i));
+        }
+        return p;
+    }
+
+    // 魔女森林全服获奖广播（S->C 0x371F）：string playerName, int itemId, byte grade
+    public static Packet witchForestBroadcast(String playerName, int itemId, int grade, boolean advanced) {
+        final OutPacket p = OutPacket.create(SendOpcode.WITCH_FOREST_BROADCAST);
+        p.writeString(playerName);
+        p.writeInt(itemId);
+        p.writeByte(grade);
+        p.writeByte(advanced ? 1 : 0);
         return p;
     }
 
@@ -684,6 +705,42 @@ public class PacketCreator {
         p.writeShort(equip.getSpark());
         p.writeShort(equip.getSoul());
         p.writeByte(equip.getStarForce());
+        // 2026-11-25 D2 三端同步：第 6 槽 bonusPotential3 追加在现有 15B 尾段之后（+15，2B）。
+        // 关键：绝不插在 5×short 中间，否则 spark/soul/star 全部平移 2B（s9 exp 4B/8B 错位翻版）。
+        // 客户端 ItemParser 用 length()>=2 门控读取；旧客户端不读这 2B 也不影响前 15B。
+        p.writeShort(equip.getBonusPotential3());
+        // 2026-11-25 197 独立品级：potState/addState 各 1B，继续追加在包尾（不平移已有字段）。
+        // 值域 0=无 / 1..4 普通 / 17..20 附加；客户端据此算品级，不再从 option id 数值分段推导。
+        p.writeByte(equip.getPotState());
+        p.writeByte(equip.getAddState());
+        // 197 武器突破上限（方案 C，2026-11-25）：long limitBreak + long addLimitPoint + int addLimitNum，
+        // 继续追加在包尾（不平移已有字段）。客户端 ItemParser 用 length()>=20 门控读取；旧包不读保持 0。
+        p.writeLong(equip.getLimitBreak());
+        p.writeLong(equip.getAddLimitPoint());
+        p.writeInt(equip.getAddLimitNum());
+        // 2026-11-25 19维火花属性下发协议：在装备包尾追加 1B marker + 19×short。
+        // 依据：org.gms.client.inventory.NirvanaFlame.java:30-48 的 19 个 short 字段顺序（严格不得重排）。
+        // 关键：全部追加在最后，不平移任何已有字段；客户端读到 0xF9 才读后 38B，旧客户端/旧包不误读。
+        p.writeByte((byte) 0xF9); // magic marker，客户端 ItemParser.add_equip 据此判定本段是否存在
+        p.writeShort(equip.getNirvanaFlame().getNstr());          // 01 nstr
+        p.writeShort(equip.getNirvanaFlame().getNdex());          // 02 ndex
+        p.writeShort(equip.getNirvanaFlame().getNint());          // 03 nint
+        p.writeShort(equip.getNirvanaFlame().getNluk());          // 04 nluk
+        p.writeShort(equip.getNirvanaFlame().getNhp());           // 05 nhp
+        p.writeShort(equip.getNirvanaFlame().getNmp());           // 06 nmp
+        p.writeShort(equip.getNirvanaFlame().getNwatk());         // 07 nwatk
+        p.writeShort(equip.getNirvanaFlame().getNmatk());         // 08 nmatk
+        p.writeShort(equip.getNirvanaFlame().getNwdef());         // 09 nwdef
+        p.writeShort(equip.getNirvanaFlame().getNmdef());         // 10 nmdef (Lombok getNmdef)
+        p.writeShort(equip.getNirvanaFlame().getNacc());          // 11 nacc
+        p.writeShort(equip.getNirvanaFlame().getNavoid());        // 12 navoid
+        p.writeShort(equip.getNirvanaFlame().getNhands());        // 13 nhands
+        p.writeShort(equip.getNirvanaFlame().getNspeed());        // 14 nspeed
+        p.writeShort(equip.getNirvanaFlame().getNjump());         // 15 njump
+        p.writeShort(equip.getNirvanaFlame().getNbossDamage());   // 16 nbossDamage
+        p.writeShort(equip.getNirvanaFlame().getNignorePDR());    // 17 nignorePDR
+        p.writeShort(equip.getNirvanaFlame().getNtotalDamage());  // 18 ntotalDamage
+        p.writeShort(equip.getNirvanaFlame().getNallStat());      // 19 nallStat
         // NOTE: anvilItemId 不追加到装备块尾部——复合包中客户端无法用 length 可靠判断该字段是否存在，
         // 强行 writeInt 会让旧客户端把下一项当 anvil 读 → 全装备错位（s9 exp 错位翻版）。
         // 自己角色的视觉替换走独立 FUSION_ANVIL_SYNC 包；他人由 addCharEquips 视觉 id 替换覆盖。
@@ -2042,7 +2099,14 @@ public class PacketCreator {
             return 0;
         }
 
-        // 第一条潜能 id（与客户端 get_potrank 使用同一个 p1）。
+        // 2026-11-25 197 同步：优先用独立品级 state（197 Equip.getState()），
+        // state=0 时回退旧 p1 id 分段（老存档平滑兼容）。
+        int state = equip.getPotState();
+        if (state >= 1 && state <= 4) {
+            return (byte) state;      // 1..4 = Rare/Epic/Unique/Legendary
+        }
+
+        // 第一条潜能 id（旧 id 空间 1..50 回退分段）。
         int p1 = equip.getPotential1();
 
         if (p1 <= 0) {
