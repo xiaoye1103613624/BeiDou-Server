@@ -7503,6 +7503,22 @@ public class Character extends AbstractCharacterObject {
                 equipwatk += equip.getWatk();
                 //equipspeed += equip.getSpeed();
                 //equipjump += equip.getJump();
+                // 2026-11-25 缺口2：火花 19 维中的 15 个「固定值」属性在此层消费（与装备基础
+                // 属性同一乘区），百分比 3 键仍由 FlameStatProvider 产出 CombatStatModifier。
+                // 只追加本功能行，不动上方 limitbreak 会话未提交改动。
+                NirvanaFlame flame = equip.getNirvanaFlame();
+                equipstr += flame.getNstr();
+                equipdex += flame.getNdex();
+                equipint_ += flame.getNint();
+                equipluk += flame.getNluk();
+                equipmaxhp += flame.getNhp();
+                equipmaxmp += flame.getNmp();
+                equipwatk += flame.getNwatk();
+                equipmagic += flame.getNmatk();
+                // 防御/命中/回避/手套/速度/跳跃：s9 本层无对应 local 字段
+                // （Character.java:303-304 仅定义 localstr/dex/int_/luk/magic/watk + equip*），
+                // 其基础属性同样未在此层累计。为避免引入新持久化字段/改 wire，本轮仅落库留数，
+                // 不在此处伪造加成；待 s9 为这些属性建立 local 字段后再接（见报告“未做项”）。
             }
 
             equipchanged = false;

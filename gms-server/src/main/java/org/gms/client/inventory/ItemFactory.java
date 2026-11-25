@@ -50,7 +50,7 @@ public enum ItemFactory {
     /**
      * 显式列名 INSERT：避免 inventoryequipment 后续 ADD COLUMN（DEFAULT）后
      * 隐式 VALUES 列数漂移（历史：V1.11.7 潜能、spark/soul/starForce）。
-     * 占位符 32 个，与 setEquipInsertParams 一一对应（含 anvilItemId）。
+     * 占位符 57 个，与 setEquipInsertParams 一一对应（含 anvilItemId、limitBreak 三列与火花 19 列）。
      */
     private static final String INSERT_INVENTORY_EQUIPMENT =
             "INSERT INTO `inventoryequipment` ("
@@ -59,8 +59,12 @@ public enum ItemFactory {
                     + "`speed`, `jump`, `locked`, `vicious`, `itemlevel`, `itemexp`, `ringid`, "
                     + "`potential1`, `potential2`, `potential3`, `bonusPotential1`, `bonusPotential2`, `bonusPotential3`, "
                     + "`potState`, `addState`, `spark`, `soul`, `starForce`, `anvilItemId`, "
-                    + "`limitBreak`, `addLimitPoint`, `addLimitNum`"
-                    + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                    + "`limitBreak`, `addLimitPoint`, `addLimitNum`, "
+                    // 2026-11-25 缺口2：火花 19 维（V1.11.35__nirvana_flame.sql），
+                    // 与 NirvanaFlame.java:30-48 字段逐字对应；DEFAULT 0 兼容旧库列缺失后的补列。
+                    + "`nstr`, `ndex`, `nint`, `nluk`, `nhp`, `nmp`, `nwatk`, `nmatk`, `nwdef`, `nmdef`, "
+                    + "`nacc`, `navoid`, `nhands`, `nspeed`, `njump`, `nbossDamage`, `nignorePDR`, `ntotalDamage`, `nallStat`"
+                    + ") VALUES (" + String.join(",", java.util.Collections.nCopies(57, "?")) + ")";
 
     private final int value;
     private final boolean account;
@@ -156,6 +160,29 @@ public enum ItemFactory {
         equip.setLimitBreak(rs.getLong("limitBreak"));
         equip.setAddLimitPoint(rs.getLong("addLimitPoint"));
         equip.setAddLimitNum(rs.getInt("addLimitNum"));
+        // 2026-11-25 缺口2：从 inventoryequipment 的 19 列装载火花（V1.11.35）。
+        // DEFAULT 0 ⇒ 老装备读出零值容器，与 Equip 字段默认值语义一致。
+        NirvanaFlame flame = new NirvanaFlame();
+        flame.setNstr((short) rs.getInt("nstr"));
+        flame.setNdex((short) rs.getInt("ndex"));
+        flame.setNint((short) rs.getInt("nint"));
+        flame.setNluk((short) rs.getInt("nluk"));
+        flame.setNhp((short) rs.getInt("nhp"));
+        flame.setNmp((short) rs.getInt("nmp"));
+        flame.setNwatk((short) rs.getInt("nwatk"));
+        flame.setNmatk((short) rs.getInt("nmatk"));
+        flame.setNwdef((short) rs.getInt("nwdef"));
+        flame.setNmdef((short) rs.getInt("nmdef"));
+        flame.setNacc((short) rs.getInt("nacc"));
+        flame.setNavoid((short) rs.getInt("navoid"));
+        flame.setNhands((short) rs.getInt("nhands"));
+        flame.setNspeed((short) rs.getInt("nspeed"));
+        flame.setNjump((short) rs.getInt("njump"));
+        flame.setNbossDamage((short) rs.getInt("nbossDamage"));
+        flame.setNignorePDR((short) rs.getInt("nignorePDR"));
+        flame.setNtotalDamage((short) rs.getInt("ntotalDamage"));
+        flame.setNallStat((short) rs.getInt("nallStat"));
+        equip.setNirvanaFlame(flame);
         equip.setExpiration(rs.getLong("expiration"));
         equip.setGiftFrom(rs.getString("giftFrom"));
         equip.setRingId(rs.getInt("ringid"));
@@ -163,7 +190,7 @@ public enum ItemFactory {
         return equip;
     }
 
-    /** 填充 {@link #INSERT_INVENTORY_EQUIPMENT} 的 38 个占位符（含 bonusPotential3/potState/addState/spark/soul/starForce/anvilItemId/limitBreak/addLimitPoint/addLimitNum）。 */
+    /** 填充 {@link #INSERT_INVENTORY_EQUIPMENT} 的 57 个占位符（38 基础 + 19 火花列）。 */
     private static void setEquipInsertParams(PreparedStatement ps, int inventoryItemId, Equip equip) throws SQLException {
         ps.setInt(1, inventoryItemId);
         ps.setInt(2, equip.getUpgradeSlots());
@@ -204,6 +231,28 @@ public enum ItemFactory {
         ps.setLong(36, equip.getLimitBreak());
         ps.setLong(37, equip.getAddLimitPoint());
         ps.setInt(38, equip.getAddLimitNum());
+        // 2026-11-25 缺口2：19 维火花落库（V1.11.35）；NirvanaFlame 永不为 null（Equip 字段默认零值容器）。
+        // 顺序与 INSERT 列顺序、NirvanaFlame.java:30-48 字段顺序三者严格一致。
+        NirvanaFlame f = equip.getNirvanaFlame();
+        ps.setInt(39, f.getNstr());
+        ps.setInt(40, f.getNdex());
+        ps.setInt(41, f.getNint());
+        ps.setInt(42, f.getNluk());
+        ps.setInt(43, f.getNhp());
+        ps.setInt(44, f.getNmp());
+        ps.setInt(45, f.getNwatk());
+        ps.setInt(46, f.getNmatk());
+        ps.setInt(47, f.getNwdef());
+        ps.setInt(48, f.getNmdef());
+        ps.setInt(49, f.getNacc());
+        ps.setInt(50, f.getNavoid());
+        ps.setInt(51, f.getNhands());
+        ps.setInt(52, f.getNspeed());
+        ps.setInt(53, f.getNjump());
+        ps.setInt(54, f.getNbossDamage());
+        ps.setInt(55, f.getNignorePDR());
+        ps.setInt(56, f.getNtotalDamage());
+        ps.setInt(57, f.getNallStat());
     }
 
     public static List<Pair<Item, Integer>> loadEquippedItems(int id, boolean isAccount, boolean login) throws SQLException {

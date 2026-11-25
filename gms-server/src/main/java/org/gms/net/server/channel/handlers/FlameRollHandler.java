@@ -115,6 +115,8 @@ public final class FlameRollHandler {
 
         int entryCount = weightedInt(ENTRY_COUNT_WEIGHTS);
         Map<String, Integer> rolled = new LinkedHashMap<>();
+        int representativeIndex = 0;   // 0 = 无命中；1..19 对应 FLAG_ORDER 下标+1
+        int representativeValue = -1;  // 命中数值最高者作为 spark 代表 id（并列取 FLAG_ORDER 靠前者）
         for (int i = 0; i < entryCount; i++) {
             String flag = weightedString(FLAG_WEIGHTS, FLAG_ORDER);
             int level = Math.min(cap, weightedInt(ENTRY_LEVEL_WEIGHTS));
@@ -122,11 +124,19 @@ public final class FlameRollHandler {
                     ? HP_MP_VALUE_PER_LEVEL : VALUE_PER_LEVEL;
             int value = level * perLevel;
             // 同一 flag 多次命中时累加（197 add 语义）。
-            rolled.merge(flag, value, Integer::sum);
+            int newValue = rolled.merge(flag, value, Integer::sum);
+            if (newValue > representativeValue) {
+                representativeValue = newValue;
+                representativeIndex = FLAG_ORDER.indexOf(flag) + 1;
+            }
         }
 
         NirvanaFlame flame = NirvanaFlame.fromRoll(rolled);
         equip.setNirvanaFlame(flame);
+        // 2026-11-25 缺口2：旧协议只下发 spark 单列（short），19 维另存 V1.11.35 新列。
+        // 重登后 19 维从新列恢复；spark 写「命中数值最高的 flag 索引(1..19)」，
+        // 让只认 spark 的旧 tooltip / 发包至少不丢一个代表词条（非完整显示，真实词条需新协议）。
+        equip.setSpark((short) representativeIndex);
         return flame;
     }
 
