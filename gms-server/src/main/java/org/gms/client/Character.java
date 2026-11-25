@@ -966,31 +966,12 @@ public class Character extends AbstractCharacterObject {
         c.setAccountName(this.client.getAccountName());//No null's for accountName
         this.setClient(c);
         this.map = c.getChannelServer().getMapFactory().getMap(getMapId());
-        // 2026-11-23 用户要求：换频道后回到该地图的「固定出生点」，而不是
-        // 按换线前旧坐标吸附到最近 spawn（那会导致落点飘忽/回到上次点位）。
-        // newClient() 全仓仅被 PlayerLoggedinHandler:226 在 !newcomer（换频道/
-        // 断线重连、内存角色已存在）分支调用，正常登录走 DB 加载不经此，故只
-        // 影响换频道落点。固定出生点 = id 最小的 SPAWN/INVISIBLE 且无目标 portal
-        // （筛选口径与 findClosestPlayerSpawnpoint 一致），通常是 id=0。
-        Portal portal = null;
-        int bestId = Integer.MAX_VALUE;
-        for (Portal p : map.getPortals()) {
-            if (p == null) {
-                continue;
-            }
-            int pt = p.getType();
-            if (pt >= 0 && pt <= 1 && p.getTargetMapId() == MapId.NONE && p.getId() < bestId) {
-                portal = p;
-                bestId = p.getId();
-            }
-        }
+        Portal portal = map.findClosestPlayerSpawnpoint(getPosition());
         if (portal == null) {
             portal = map.getPortal(0);
         }
-        if (portal != null) {
-            this.setPosition(portal.getPosition());
-            this.initialSpawnPoint = portal.getId();
-        }
+        this.setPosition(portal.getPosition());
+        this.initialSpawnPoint = portal.getId();
     }
 
     public String getMedalText() {

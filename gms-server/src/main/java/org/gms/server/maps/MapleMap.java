@@ -2713,11 +2713,11 @@ public class MapleMap {
         return null;
     }
 
-    // 2026-11-24: 取消注释，暴露只读 portal 集合，供换频道取固定出生点使用。
-    // 方法体原本已写好、Collections/Collection 均已 import，仅被 /* */ 包住成为死代码。
+    /*
     public Collection<Portal> getPortals() {
         return Collections.unmodifiableCollection(portals.values());
     }
+    */
 
     public void addPlayerPuppet(Character player) {
         for (Monster mm : this.getAllMonsters()) {
