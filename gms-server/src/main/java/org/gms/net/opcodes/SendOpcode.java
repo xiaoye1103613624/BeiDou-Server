@@ -440,6 +440,10 @@ public enum SendOpcode implements Opcode {
     // 0x3755..0x3760 保留；FAMILIAR_LIST/RESULT 为客户端解析契约，字段布局见 FamiliarHandler 顶部注释。
     FAMILIAR_LIST(0x3761),   // int count + ×{int familiarId, string name, byte grade, byte level, int exp, int skill, int opt1, int opt2, int opt3, byte summon}
     FAMILIAR_RESULT(0x3762), // int mode + int code + int familiarId
+    // V 核心（197 TMS280 移植，S→C，私有段 0x3771 起；与 RecvOpcode.VCORE_ACTION 0x3770 配对）。
+    // 字段布局见 VCoreHandler 顶部注释（VCORE_LIST / VCORE_RESULT）。
+    VCORE_LIST(0x3771),   // int count + ×{int vcoreid, byte slot, byte level, int skill1/2/3, int index}
+    VCORE_RESULT(0x3772), // int action + int code + int vcoreid
     UPDATE_HPMPAALERT(0x1000), // 更新HP/MP/EXP警报
     ;
     private int code = -2;

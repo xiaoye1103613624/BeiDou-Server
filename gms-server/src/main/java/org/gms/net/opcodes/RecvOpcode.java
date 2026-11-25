@@ -242,6 +242,9 @@ public enum RecvOpcode implements Opcode {
     // 精灵/怪物收藏（197 TMS280 移植，C→S，私有段 0x3760 起）：0x3751 AUCTION 之后空闲段。
     // 约定 0x3752..0x375F 保留给拍卖后续扩展；精灵动作固定 0x3760。
     FAMILIAR_ACTION(0x3760), // int mode + 载荷：mode 0=进入(下发列表) / 1=召唤切换 / 2=升级，见 FamiliarHandler
+    // V 矩阵核心（197 TMS280 移植，C→S，私有段 0x3770 起）：0x3763..0x376F 保留。
+    // 197 VCoreOpcode 模式：装备0/卸下1/移动2/强化4/分解5/批量分解6/制作7/栏位增强9/扩展栏位10/初始化11/锁定13/解锁14。
+    VCORE_ACTION(0x3770), // int action + 载荷：V 核心操作请求，见 VCoreHandler
     SET_HPMPALERT(0x1000), // 设置HP/MP警报
     ;
 
