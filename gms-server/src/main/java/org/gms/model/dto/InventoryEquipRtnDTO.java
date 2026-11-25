@@ -106,4 +106,37 @@ public class InventoryEquipRtnDTO {
      * 戒指id，对应ringid
      */
     private Integer ringId;
+
+    // ===== 2026-11-25 强化字段补全（197 option id 语义）：登录 DTO 链路之前完全没读这些 =====
+    private Integer potential1;
+    private Integer potential2;
+    private Integer potential3;
+    private Integer bonusPotential1;
+    private Integer bonusPotential2;
+    private Integer bonusPotential3;
+    private Byte potState;
+    private Byte addState;
+    private Integer spark;
+    private Integer soul;
+    private Integer starForce;
+    // 火花 19 维（V1.11.35 列）
+    private Short nstr;
+    private Short ndex;
+    private Short nint;
+    private Short nluk;
+    private Short nhp;
+    private Short nmp;
+    private Short nwatk;
+    private Short nmatk;
+    private Short nwdef;
+    private Short nmdef;
+    private Short nacc;
+    private Short navoid;
+    private Short nhands;
+    private Short nspeed;
+    private Short njump;
+    private Short nbossDamage;
+    private Short nignorePDR;
+    private Short ntotalDamage;
+    private Short nallStat;
 }

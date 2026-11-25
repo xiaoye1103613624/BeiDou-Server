@@ -203,6 +203,25 @@ public class InventoryService {
                     .itemLevel(obj.getByte("itemlevel"))
                     .itemExp(obj.getInt("itemexp"))
                     .ringId(obj.getInt("ringid"))
+                    // 2026-11-25 强化字段：登录/背包 DTO 链路补全（之前这里全缺，导致发包 potential=0）
+                    .potential1(obj.getInt("potential1"))
+                    .potential2(obj.getInt("potential2"))
+                    .potential3(obj.getInt("potential3"))
+                    .bonusPotential1(obj.getInt("bonusPotential1"))
+                    .bonusPotential2(obj.getInt("bonusPotential2"))
+                    .bonusPotential3(obj.getInt("bonusPotential3"))
+                    .potState(obj.getByte("potState"))
+                    .addState(obj.getByte("addState"))
+                    .spark(obj.getInt("spark"))
+                    .soul(obj.getInt("soul"))
+                    .starForce(obj.getInt("starForce"))
+                    .nstr(obj.getShort("nstr")) .ndex(obj.getShort("ndex")) .nint(obj.getShort("nint"))
+                    .nluk(obj.getShort("nluk")) .nhp(obj.getShort("nhp")) .nmp(obj.getShort("nmp"))
+                    .nwatk(obj.getShort("nwatk")) .nmatk(obj.getShort("nmatk")) .nwdef(obj.getShort("nwdef"))
+                    .nmdef(obj.getShort("nmdef")) .nacc(obj.getShort("nacc")) .navoid(obj.getShort("navoid"))
+                    .nhands(obj.getShort("nhands")) .nspeed(obj.getShort("nspeed")) .njump(obj.getShort("njump"))
+                    .nbossDamage(obj.getShort("nbossDamage")) .nignorePDR(obj.getShort("nignorePDR"))
+                    .ntotalDamage(obj.getShort("ntotalDamage")) .nallStat(obj.getShort("nallStat"))
                     .build());
         }
         return rtnDTO;
@@ -256,6 +275,12 @@ public class InventoryService {
                         .itemLevel(equip.getItemLevel())
                         .itemExp(equip.getItemExp())
                         .ringId(equip.getRingId())
+                        // 2026-11-25 强化字段（在线对象 → DTO）
+                        .potential1(equip.getPotential1()) .potential2(equip.getPotential2()) .potential3(equip.getPotential3())
+                        .bonusPotential1(equip.getBonusPotential1()) .bonusPotential2(equip.getBonusPotential2())
+                        .bonusPotential3(equip.getBonusPotential3())
+                        .potState(equip.getPotState()) .addState(equip.getAddState())
+                        .spark((int) equip.getSpark()) .soul((int) equip.getSoul()) .starForce((int) equip.getStarForce())
                         .build());
             }
             return rtnDTO;
