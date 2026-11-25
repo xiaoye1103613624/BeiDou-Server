@@ -567,6 +567,47 @@ public class InventoryManipulator {
 
             itemChanged = true;
         }
+        // ===== 2026-11-25 P0：穿戴机器人/心脏副作用（197 MapleInventoryManipulator:1174-1207 逻辑参考） =====
+        // 197 对心脏直接置「不可交易」并 checkAndroidFlag()；s9 的 Equip.flag 有 UNTRADEABLE(0x08) 位，
+        // 但没有 ANDROID_ACTIVATED bit（ItemConstants 仅 LOCK/SPIKES/.../MERGE_UNTRADEABLE），
+        // 故此处只落地「不可交易」flag；ANDROID_ACTIVATED 位标注预留。
+        if (ItemConstants.isHeart(source.getItemId())) {
+            short flag = source.getFlag();
+            if ((flag & ItemConstants.UNTRADEABLE) == 0) {
+                flag |= ItemConstants.UNTRADEABLE;
+                source.setFlag(flag);
+                itemChanged = true;
+            }
+            // 预留：197 的 ANDROID_ACTIVATED flag bit s9 无定义，不动 wire/flag 枚举。
+            log.info("[AndroidHeart]穿戴心脏: 角色={}, itemId={}, slot={}, 已置不可交易flag(0x08); ANDROID_ACTIVATED位预留(s9无bit)",
+                    chr.getName(), source.getItemId(), dst);
+        }
+        // 197 对机器人首次穿戴会 setUniqueId + MapleAndroid.create + flag|=不可交易；
+        // s9 无 uniqueId 字段、无 MapleAndroid 实体类，不凭空造——落地「不可交易」flag + 状态记录。
+        if (ItemConstants.isAndroid(source.getItemId())) {
+            short flag = source.getFlag();
+            if ((flag & ItemConstants.UNTRADEABLE) == 0) {
+                flag |= ItemConstants.UNTRADEABLE;
+                source.setFlag(flag);
+                itemChanged = true;
+            }
+            log.info("[AndroidHeart]穿戴机器人: 角色={}, itemId={}, slot={}, 已置不可交易flag(0x08); "
+                            + "197 MapleAndroid.create/setUniqueId/MapleAndroid 实体广播预留（s9无底座），完整机器人外观实体未实现，仅装备状态同步",
+                    chr.getName(), source.getItemId(), dst);
+        }
+        // 197 equip :1208-1215：机器人槽变化（已有 android 时）按 dst 段重置/更新外观。
+        // s9 wire 保持自洽（EquipSlot.ANDROID = -1200..-1206 / -1300..-1306 / -60/-160），
+        // 但无 AndroidPacket，故仅日志预留，不广播。
+        if (chr.getEquippedAndroidItemId() != 0) {
+            if (dst <= -1300) {
+                log.info("[AndroidHeart]机器人槽重置预留: 角色={}, slot={} (197 setAndroid(现android) 重置)",
+                        chr.getName(), dst);
+            } else if (dst <= -1200) {
+                log.info("[AndroidHeart]机器人槽外观更新预留: 角色={}, slot={}, itemId={} "
+                                + "(197 updateAndroid(dst,itemId); s9无AndroidPacket)",
+                        chr.getName(), dst, source.getItemId());
+            }
+        }
         switch (dst) {
         case -6: // unequip the overall
             Item top = eqpdInv.getItem((short) -5);
@@ -673,6 +714,8 @@ public class InventoryManipulator {
         mods.add(new ModifyInventory(2, source, src));
         c.sendPacket(PacketCreator.modifyInventory(true, mods));
         chr.equipChanged();
+        // 换装后统一同步机器人/心脏装备状态（197 此处为 setAndroid/checkHearts 广播；s9 仅状态+日志）
+        chr.refreshAndroidHeartState();
     }
 
     public static void unequip(Client c, short src, short dst) {
@@ -714,6 +757,25 @@ public class InventoryManipulator {
             eqpdInv.addItemFromDB(target);
         }
 
+        // ===== 2026-11-25 P0：卸下机器人/心脏副作用（197 MapleInventoryManipulator:1423-1429 逻辑参考） =====
+        // 197 此处 removeAndroid() + AndroidPacket.removeAndroidHeart() 广播；s9 无实体/包，
+        // 仅记录 INFO 日志并由 refreshAndroidHeartState 清除状态，标注「完整实体未实现」。
+        if (ItemConstants.isAndroid(source.getItemId())) {
+            log.info("[AndroidHeart]卸下机器人: 角色={}, itemId={}, slot={}; "
+                            + "197 removeAndroid() 广播预留（s9 无 AndroidPacket）",
+                    chr.getName(), source.getItemId(), src);
+        }
+        if (ItemConstants.isHeart(source.getItemId())) {
+            log.info("[AndroidHeart]卸下心脏: 角色={}, itemId={}, slot={}; "
+                            + "197 removeAndroidHeart()+removeAndroid() 广播预留（s9 无 AndroidPacket）",
+                    chr.getName(), source.getItemId(), src);
+        }
+        // 197 unequip :1430-1436：其它机器人槽卸下时 setAndroid/updateAndroid(src,0)，s9 仅日志预留。
+        if (chr.getEquippedAndroidItemId() != 0 && src <= -1200) {
+            log.info("[AndroidHeart]机器人槽卸下更新预留: 角色={}, slot={} "
+                            + "(197 src<=-1300 setAndroid / src<=-1200 updateAndroid(src,0); s9无AndroidPacket)",
+                    chr.getName(), src);
+        }
         int petIndex = ItemConstants.PETS_NAME_TAG.indexOf(src);
         if (petIndex != -1) {
             Pet pet = chr.getPet(petIndex);
@@ -724,6 +786,8 @@ public class InventoryManipulator {
         
         c.sendPacket(PacketCreator.modifyInventory(true, Collections.singletonList(new ModifyInventory(2, source, src))));
         chr.equipChanged();
+        // 换装后统一同步机器人/心脏装备状态（清除已卸下的 itemId；197 为 broadcast 移除，s9 仅状态+日志）
+        chr.refreshAndroidHeartState();
     }
 
     private static boolean isDisappearingItemDrop(Item it) {

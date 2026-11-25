@@ -110,6 +110,17 @@ public final class ItemConstants {
         return itemId / 1000 == 5000;
     }
 
+    // ===== 2026-11-25 P0：机器人/心脏号段判定（197 逻辑参考；与 ItemInformationProvider 的 WZ 分类一致） =====
+    /** 机器人道具号段 1662000~1669999（对齐 s9 ItemInformationProvider:229 的 Eqp/Android）。 */
+    public static boolean isAndroid(int itemId) {
+        return itemId >= 1662000 && itemId < 1670000;
+    }
+
+    /** 心脏道具号段 1672000~1679999（对齐 s9 ItemInformationProvider:232 的 Eqp/Heart）。s9 槽位 -61/-161。 */
+    public static boolean isHeart(int itemId) {
+        return itemId >= 1672000 && itemId < 1680000;
+    }
+
     public static boolean isExpirablePet(int itemId) {
         return GameConfig.getServerBoolean("use_erase_pet_on_expiration") || itemId == ItemId.PET_SNAIL;
     }
