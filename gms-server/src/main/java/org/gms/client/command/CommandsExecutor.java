@@ -358,6 +358,7 @@ public class CommandsExecutor {
         addCommand("servermessage", 4, ServerMessageCommand.class);
         addCommand("proitem", 4, ProItemCommand.class);
         addCommand("seteqstat", 4, SetEqStatCommand.class);
+        addCommand("enhstat", 4, EnhStatCommand.class);   // 2026-11-25 强化测试：在线写入装备强化属性并即时发包
         addCommand("exprate", 4, ExpRateCommand.class);
         addCommand("mesorate", 4, MesoRateCommand.class);
         addCommand("droprate", 4, DropRateCommand.class);
