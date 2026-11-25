@@ -252,6 +252,10 @@ public enum RecvOpcode implements Opcode {
     // 197 GuildOpcode.REC_GUILD_SKLILL_PURCHASED(44) 在 s9 改用独立 opcode，避免污染既有 GUILD_OPERATION。
     // mode 0=查询列表 / 1=购买技能 / 2=升级技能；购买/升级跟 int skillId，见 GuildSkillHandler。
     GUILD_SKILL_ACTION(0x3790), // int mode +（购买/升级时）int skillId：公会技能请求
+    // 强化卷轴品质（197 TMS280 移植，C→S，私有段 0x3794=14228；0x3793 保留扩展）。
+    // 与 SendOpcode.SCROLL_QUALITY_LIST(0x3795)/RESULT(0x3796) 配对；
+    // mode 0=查询列表(int equipSlot) / 1=应用品质(int scrollIndex + int equipSlot)，见 ScrollQualityHandler。
+    SCROLL_QUALITY_ACTION(0x3794), // int mode + 载荷：强化卷轴品质请求
     SET_HPMPALERT(0x1000), // 设置HP/MP警报
     ;
 

@@ -451,6 +451,10 @@ public enum SendOpcode implements Opcode {
     // 字段布局见 GuildSkillHandler 顶部注释（GUILD_SKILL_LIST / GUILD_SKILL_RESULT）。
     GUILD_SKILL_LIST(0x3791),   // int count + ×{int skillId, int level, long timestamp, string purchaser}
     GUILD_SKILL_RESULT(0x3792), // int mode + int code + int skillId
+    // 强化卷轴品质（197 TMS280 移植，S→C，私有段 0x3795/0x3796；与 RecvOpcode.SCROLL_QUALITY_ACTION 0x3794 配对）。
+    // 字段布局见 ScrollQualityHandler 顶部注释（SCROLL_QUALITY_LIST / SCROLL_QUALITY_RESULT）。
+    SCROLL_QUALITY_LIST(0x3795),   // int count + ×{byte index, string name, int successRate, int need, int mask, int valuesCount, int[] values}
+    SCROLL_QUALITY_RESULT(0x3796), // int mode + int code + int equipSlot
     UPDATE_HPMPAALERT(0x1000), // 更新HP/MP/EXP警报
     ;
     private int code = -2;
