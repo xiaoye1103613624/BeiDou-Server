@@ -235,6 +235,13 @@ public enum RecvOpcode implements Opcode {
     // 伤害皮肤选择（C→S，与 SendOpcode 0x3746..0x3749 配套的私有动作段）
     DAMAGE_SKIN_APPLY(0x3746),    // int skinId：应用已拥有皮肤
     DAMAGE_SKIN_PURCHASE(0x3747), // int skinId：用游戏币购买皮肤
+    // 拍卖行（197 TMS280 移植，C→S，私有段 0x3750 起）
+    // 0x3750/0x3752..0x375F 尚未占用；SendOpcode 同名段 0x3750..0x3754 为下行，不影响本表。
+    // 选 0x3751（双端均未占用；与 SendOpcode.AUCTION_LIST 同值但方向不同，不冲突）。
+    AUCTION_ACTION(0x3751), // int mode + 载荷：拍卖请求（13 模式，见 AuctionHandler）
+    // 精灵/怪物收藏（197 TMS280 移植，C→S，私有段 0x3760 起）：0x3751 AUCTION 之后空闲段。
+    // 约定 0x3752..0x375F 保留给拍卖后续扩展；精灵动作固定 0x3760。
+    FAMILIAR_ACTION(0x3760), // int mode + 载荷：mode 0=进入(下发列表) / 1=召唤切换 / 2=升级，见 FamiliarHandler
     SET_HPMPALERT(0x1000), // 设置HP/MP警报
     ;
 

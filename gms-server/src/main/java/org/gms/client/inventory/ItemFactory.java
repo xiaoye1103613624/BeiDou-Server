@@ -57,9 +57,10 @@ public enum ItemFactory {
                     + "`inventoryitemid`, `upgradeslots`, `level`, `str`, `dex`, `int`, `luk`, "
                     + "`hp`, `mp`, `watk`, `matk`, `wdef`, `mdef`, `acc`, `avoid`, `hands`, "
                     + "`speed`, `jump`, `locked`, `vicious`, `itemlevel`, `itemexp`, `ringid`, "
-                    + "`potential1`, `potential2`, `potential3`, `bonusPotential1`, `bonusPotential2`, "
-                    + "`spark`, `soul`, `starForce`, `anvilItemId`"
-                    + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+                    + "`potential1`, `potential2`, `potential3`, `bonusPotential1`, `bonusPotential2`, `bonusPotential3`, "
+                    + "`potState`, `addState`, `spark`, `soul`, `starForce`, `anvilItemId`, "
+                    + "`limitBreak`, `addLimitPoint`, `addLimitNum`"
+                    + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
 
     private final int value;
     private final boolean account;
@@ -142,11 +143,19 @@ public enum ItemFactory {
         equip.setPotential3(rs.getInt("potential3"));
         equip.setBonusPotential1(rs.getInt("bonusPotential1"));
         equip.setBonusPotential2(rs.getInt("bonusPotential2"));
+        equip.setBonusPotential3(rs.getInt("bonusPotential3")); // 2026-11-25 D2 第6槽
+        // 2026-11-25 197 独立品级字段：主/附加潜能 state（0=无，1..4/17..20）。
+        equip.setPotState(rs.getInt("potState"));
+        equip.setAddState(rs.getInt("addState"));
         // ⑦ 095 强化三件套：从 inventoryequipment 新增列装载（缺列时 DB 已 ALTER 补上）。
         equip.setSpark(rs.getInt("spark"));
         equip.setSoul(rs.getInt("soul"));
         equip.setStarForce(rs.getInt("starForce"));
         equip.setAnvilItemId(rs.getInt("anvilItemId"));
+        // 197 武器突破值：V1.11.30 三列（DEFAULT 0，旧装备读出 0 即无突破属性）。
+        equip.setLimitBreak(rs.getLong("limitBreak"));
+        equip.setAddLimitPoint(rs.getLong("addLimitPoint"));
+        equip.setAddLimitNum(rs.getInt("addLimitNum"));
         equip.setExpiration(rs.getLong("expiration"));
         equip.setGiftFrom(rs.getString("giftFrom"));
         equip.setRingId(rs.getInt("ringid"));
@@ -154,7 +163,7 @@ public enum ItemFactory {
         return equip;
     }
 
-    /** 填充 {@link #INSERT_INVENTORY_EQUIPMENT} 的 32 个占位符（含 spark/soul/starForce/anvilItemId）。 */
+    /** 填充 {@link #INSERT_INVENTORY_EQUIPMENT} 的 38 个占位符（含 bonusPotential3/potState/addState/spark/soul/starForce/anvilItemId/limitBreak/addLimitPoint/addLimitNum）。 */
     private static void setEquipInsertParams(PreparedStatement ps, int inventoryItemId, Equip equip) throws SQLException {
         ps.setInt(1, inventoryItemId);
         ps.setInt(2, equip.getUpgradeSlots());
@@ -184,10 +193,17 @@ public enum ItemFactory {
         ps.setInt(26, equip.getPotential3());
         ps.setInt(27, equip.getBonusPotential1());
         ps.setInt(28, equip.getBonusPotential2());
-        ps.setInt(29, equip.getSpark());
-        ps.setInt(30, equip.getSoul());
-        ps.setInt(31, equip.getStarForce());
-        ps.setInt(32, equip.getAnvilItemId());
+        ps.setInt(29, equip.getBonusPotential3()); // 2026-11-25 D2 第6槽
+        ps.setInt(30, equip.getPotState());        // 2026-11-25 197 独立品级
+        ps.setInt(31, equip.getAddState());
+        ps.setInt(32, equip.getSpark());
+        ps.setInt(33, equip.getSoul());
+        ps.setInt(34, equip.getStarForce());
+        ps.setInt(35, equip.getAnvilItemId());
+        // 197 武器突破值三列（V1.11.30）。
+        ps.setLong(36, equip.getLimitBreak());
+        ps.setLong(37, equip.getAddLimitPoint());
+        ps.setInt(38, equip.getAddLimitNum());
     }
 
     public static List<Pair<Item, Integer>> loadEquippedItems(int id, boolean isAccount, boolean login) throws SQLException {

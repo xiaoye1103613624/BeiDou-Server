@@ -75,15 +75,33 @@ public class Equip extends Item {
     private byte level, itemLevel;
     private short flag;
     private short str, dex, _int, luk, hp, mp, watk, matk, wdef, mdef, acc, avoid, hands, speed, jump, vicious;
-    // 095 潜能/魔方：3 条主潜能 + 2 条 bonus 潜能（值为 PotentialOption 行 id，0 = 空）。
-    private short potential1, potential2, potential3, bonusPotential1, bonusPotential2;
+    // 095 潜能/魔方：3 条主潜能 + 3 条 bonus 潜能（值为 PotentialOption / 197 option id，0 = 空）。
+    // 2026-11-25：第 6 槽 bonusPotential3 对齐 197 Equip.java:56-61 的 6 槽模型（D2 三端同步）。
+    private short potential1, potential2, potential3, bonusPotential1, bonusPotential2, bonusPotential3;
+    // 2026-11-25 197 同步：潜能品级从「p1 id 分段」改为独立 state 字段。
+    // 197 Equip.java:877 getState(): state/addState 两 byte；值域 1..4（普通）/17..20（附加），0=无。
+    // state 独立下发后，客户端 potential_rank_of 不再靠 option id 数值推品级。
+    private byte potState, addState;
     // ⑦ 095 强化三件套（Round 15）：火花(AdditionalOption) / 宝珠(Soul) / 星之力(StarForce)。
     // 值语义与潜能一致：spark/soul 是词条 id（0 = 无），starForce 是星数 0..25。
     // 与客户端 ItemParser.add_equip 尾部 5 字节严格对齐：short + short + byte。
     @Getter
     private short spark, soul;
+    // 2026-11-25 197 TMS280 火花移植：20 维属性容器（与 spark 词条 id 并存，不删除 spark 以保兼容）。
+    // 默认 new NirvanaFlame()：未 roll 过时为零值容器，避免 null 判断扩散。
+    @Getter
+    private NirvanaFlame nirvanaFlame = new NirvanaFlame();
     @Getter
     private byte starForce;
+    // 197 TMS280 武器级突破上限（方案 C 混合，2026-11-25）：对齐 197 Equip.java:68-71。
+    // limitBreak = 突破上限卷累计值；addLimitPoint = 极限突破石一次性加成；addLimitNum = 0/1 防重复标记。
+    // 三者都是数值加数（非 flag），经 Character.computeEffectiveDamageCap 汇总后由 0x3730 下发。
+    @Getter
+    private long limitBreak;
+    @Getter
+    private long addLimitPoint;
+    @Getter
+    private int addLimitNum;
     // 融合外观（anvil）：视觉替换用的皮肤 itemId（0=无）。属性/真 itemId 不变。
     @Getter
     private int anvilItemId;
@@ -130,6 +148,24 @@ public class Equip extends Item {
         ret.itemLevel = itemLevel;
         ret.itemExp = itemExp;
         ret.level = level;
+        // 2026-11-25 修复（研究 R7）：copy() 原本漏拷潜能/强化字段，分裂/镜像路径会丢属性。
+        ret.potential1 = potential1;
+        ret.potential2 = potential2;
+        ret.potential3 = potential3;
+        ret.bonusPotential1 = bonusPotential1;
+        ret.bonusPotential2 = bonusPotential2;
+        ret.bonusPotential3 = bonusPotential3;
+        ret.potState = potState;
+        ret.addState = addState;
+        ret.spark = spark;
+        ret.soul = soul;
+        // 197 火花容器用 copy 构造复制，避免 copy() 后与原装备共享同一容器实例。
+        ret.nirvanaFlame = new NirvanaFlame(nirvanaFlame);
+        ret.starForce = starForce;
+        // 197 武器突破值：copy() 必须拷贝，避免分裂/镜像路径丢失突破属性（研究 R7 同类问题）。
+        ret.limitBreak = limitBreak;
+        ret.addLimitPoint = addLimitPoint;
+        ret.addLimitNum = addLimitNum;
         ret.itemLog = new LinkedList<>(itemLog);
         ret.setOwner(getOwner());
         ret.setQuantity(getQuantity());
@@ -840,10 +876,30 @@ public class Equip extends Item {
         this.bonusPotential2 = (short) v;
     }
 
+    /** 第 6 槽（附加潜能 3）：197 六槽模型，2026-11-25 D2 三端同步新增。 */
+    public int getBonusPotential3() {
+        return bonusPotential3;
+    }
+
+    public void setBonusPotential3(int v) {
+        this.bonusPotential3 = (short) v;
+    }
+
+    /** 197 独立品级字段（主潜能 state / 附加潜能 addState）；0=无，1..4 普通，17..20 附加。 */
+    public byte getPotState() { return potState; }
+    public void setPotState(int v) { this.potState = (byte) v; }
+    public byte getAddState() { return addState; }
+    public void setAddState(int v) { this.addState = (byte) v; }
+
     // ⑦ 095 强化三件套 setter：供 ItemFactory 从 inventoryequipment 新增列装载。
     // getter 由字段上的 @Getter 生成（getSpark/getSoul/getStarForce），PacketCreator 已使用。
     public void setSpark(int v) {
         this.spark = (short) v;
+    }
+
+    /** 197 TMS280 火花容器 setter：null 时回填零值容器，保证后续读取不为 null。 */
+    public void setNirvanaFlame(NirvanaFlame nirvanaFlame) {
+        this.nirvanaFlame = nirvanaFlame == null ? new NirvanaFlame() : nirvanaFlame;
     }
 
     public void setSoul(int v) {
@@ -854,6 +910,16 @@ public class Equip extends Item {
 
     public void setStarForce(int v) {
         this.starForce = (byte) v;
+    }
+
+    // 197 TMS280 武器突破值 setter（getter 由字段 @Getter 生成）。脚本/掉落/DB 装载统一走这里。
+    public void setLimitBreak(long v) { this.limitBreak = v; }
+    public void setAddLimitPoint(long v) { this.addLimitPoint = v; }
+    public void setAddLimitNum(int v) { this.addLimitNum = v; }
+
+    /** 该装备的武器突破总加数（WZ 基础值本部署为 0，见 PLAN.md D3）。 */
+    public long getTotalLimitBreak() {
+        return limitBreak + addLimitPoint;
     }
 
     public boolean isWearing() {

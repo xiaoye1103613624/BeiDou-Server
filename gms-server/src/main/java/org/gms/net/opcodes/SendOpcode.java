@@ -393,6 +393,7 @@ public enum SendOpcode implements Opcode {
     // 自造协议，字段顺序见 CONTRACT.md 的 EnhanceResultPacket（action/result/equipSlot/
     //   5×潜能/short spark/short soul/byte starForce/short vicious/short slots）。
     ENHANCE_RESULT(0x371E), // 通用强化结果快照
+    WITCH_FOREST_BROADCAST(0x371F), // 魔女森林全服获奖广播（string name,int itemId,byte grade,byte advanced）
     WEAPON_TINT_SYNC(0x372F), // 巴西服 ColorPrism 染色同步（旧包，snapshot/result/remote table）
     // 2026-11-21 七彩棱镜中文包：S→C 0x184（指南 §3.1）。
     // 0x184 在本 Send 表空闲（0x110..0x11F 为椰子/雪球等，0x178..0x17A 为世界地图/套装）。
@@ -418,6 +419,27 @@ public enum SendOpcode implements Opcode {
     DAMAGE_SKIN_RESULT(0x3748),    // byte op + byte ok + int skinId + int mesos
     DAMAGE_SKIN_BROADCAST(0x3749), // int cid + int skinId
     DAMAGE_SKIN(0xF7), // 登录下发玩家选择的伤害皮肤ID（0=默认BasicEff）
+    // ========================================================================
+    // 拍卖行（197 TMS280 移植，S→C，私有段 0x3750 起）
+    // 占用情况（写完本段时核对，避免冲突）：
+    //   0x3730 LIMIT_BREAK_SYNC / 0x3731 CASHSHOP_WINDOW_SYNC
+    //   0x373D WEATHER_SYNC / 0x373F LAMP_PREVIEW / 0x3741 WEATHER_INTENSITY
+    //   0x3742 WEATHER_ELEMENT / 0x3743 SIDE_MENU_SYNC / 0x3745 SKILL_STAT_OVERRIDE
+    //   0x3746..0x3749 DAMAGE_SKIN_*
+    //   0x3744 / 0x374A..0x374F 保留（recv twin / 未占用）
+    //   本拍卖段：0x3750 = 模式消息回包 / 0x3751 = 列表快照 /
+    //             0x3752 = 出售窗口 / 0x3753 = 完成窗口 / 0x3754 = 购买反馈
+    // 与 RecvOpcode.AUCTION_ACTION(0x3751) 异表同值不冲突（方向不同）。
+    // ========================================================================
+    AUCTION_MESSAGE(0x3750),     // int mode + int code + int invId：通用模式消息/错误码
+    AUCTION_LIST(0x3751),        // int subMode + int count + ×{条目}：首页搜索/行情快照
+    AUCTION_SELL_LIST(0x3752),   // int count + ×{条目}：出售窗口快照
+    AUCTION_COMPLETE_LIST(0x3753), // int count + ×{条目}：完成窗口快照
+    AUCTION_BUY_RESULT(0x3754),  // int code + long price + int invId：购买反馈
+    // 精灵/怪物收藏（197 TMS280 移植，S→C，私有段 0x3761 起；与 RecvOpcode.FAMILIAR_ACTION 0x3760 配对）。
+    // 0x3755..0x3760 保留；FAMILIAR_LIST/RESULT 为客户端解析契约，字段布局见 FamiliarHandler 顶部注释。
+    FAMILIAR_LIST(0x3761),   // int count + ×{int familiarId, string name, byte grade, byte level, int exp, int skill, int opt1, int opt2, int opt3, byte summon}
+    FAMILIAR_RESULT(0x3762), // int mode + int code + int familiarId
     UPDATE_HPMPAALERT(0x1000), // 更新HP/MP/EXP警报
     ;
     private int code = -2;

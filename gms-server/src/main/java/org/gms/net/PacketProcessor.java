@@ -299,6 +299,10 @@ public final class PacketProcessor {
         registerHandler(RecvOpcode.CASHSHOP_SURPRISE, new CashShopSurpriseHandler());
         // 2026-11-21 窗口商城（S10 移植）：CP 0x3730，与 CashShopWindowPackets / SendOpcode.CASHSHOP_WINDOW_SYNC 配对。
         registerHandler(RecvOpcode.CASHSHOP_WINDOW_ACTION, new CashShopWindowHandler());
+        // 2026-11-25 拍卖行（197 TMS280 移植）：CP 0x3751，与 AuctionService / SendOpcode.AUCTION_* 配对。
+        registerHandler(RecvOpcode.AUCTION_ACTION, new org.gms.net.server.channel.handlers.AuctionHandler());
+        // 2026-11-25 精灵/怪物收藏（197 TMS280 移植）：CP 0x3760，与 FamiliarService / SendOpcode.FAMILIAR_* 配对。
+        registerHandler(RecvOpcode.FAMILIAR_ACTION, new org.gms.net.server.channel.handlers.FamiliarHandler());
         // 伤害皮肤选择（0x3746/0x3747）
         registerHandler(RecvOpcode.BEAUTY_ACTION, new org.gms.net.server.handlers.BeautyHandler());
         registerHandler(RecvOpcode.DAMAGE_SKIN_APPLY, new org.gms.net.server.handlers.DamageSkinApplyHandler());

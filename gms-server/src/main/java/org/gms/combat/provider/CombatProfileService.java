@@ -26,6 +26,8 @@ public final class CombatProfileService {
         // 当前均为占位 Provider（零值短路）；规则表就位后逐步填充真实实现。
         register(new EnhanceStatProvider());
         register(new PotentialStatProvider());
+        // 2026-11-25 197 TMS280 火花移植：火花百分比乘区（boss/无视/总伤害）。
+        register(new FlameStatProvider());
         register(new CarryItemStatProvider());
         register(new TalentStatProvider());
         register(new BuffStatProvider());
