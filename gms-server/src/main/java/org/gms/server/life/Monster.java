@@ -776,6 +776,10 @@ public class Monster extends AbstractLoadedLife {
             int _partyExp = expValueToInteger(partyExp);
 
             attacker.gainExp(_personalExp, _partyExp, true, false, white);
+            // 192 战斗统计（B2）：记录分配之后的「实得经验」（_personalExp/_partyExp 已含 MVP/等级差/家族加成），
+            // 仅此怪物击杀路径调用；任务/道具/扭蛋经验走 Character.gainGachaExp 等其它路径，不在此记录。
+            attacker.battleStatsRecordExp(_personalExp, _partyExp);
+            attacker.battleStatsBroadcastParty();
             attacker.increaseEquipExp(_personalExp);
             attacker.raiseQuestMobCount(getId());
             VeteranHunterMedal.onMonsterKilled(attacker, this);
@@ -803,6 +807,16 @@ public class Monster extends AbstractLoadedLife {
     }
 
     public Character killBy(final Character killer) {
+        // 192 战斗统计（B2）：服务端在怪物死亡结算处给击杀者记数，不依赖客户端包带 cid。
+        // 取伤害最高者作为归属（与 looter 选择一致），killer 为空时回退到传入击杀者。
+        Character statsKiller = map != null ? map.getCharacterById(getHighestDamagerId()) : null;
+        if (statsKiller == null) {
+            statsKiller = killer;
+        }
+        if (statsKiller != null) {
+            statsKiller.battleStatsRecordKill(getId());
+        }
+
         distributeExperience(killer != null ? killer.getId() : 0);
 
         final Pair<Character, Boolean> lastController = aggroRemoveController();

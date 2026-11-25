@@ -562,6 +562,18 @@ public class Character extends AbstractCharacterObject {
         }
     }
 
+    // 192 原生战斗统计（B2）运行时状态：与 dpt* 伤害榜字段完全隔离；按角色实例持有，不跨角色共享。
+    // 全部统计字段仅服务端写，客户端只读（经 BATTLE_STATS_PARTY 下发）；口径为「实得」而非理论值。
+    private boolean battleStatsActive = false;   // 当前角色统计是否开启
+    private long battleStatsStartMs = 0L;        // 本次统计起始时间（ms），0 表示未开启
+    private long battleStatsEndMs = 0L;          // 最近一次结束时间（ms），供时长计算
+    private int battleStatsStartField = 0;       // 原生 m_nStartFieldID
+    private int battleStatsEndField = 0;         // 原生 m_nEndFieldID
+    private long battleStatsExp = 0L;            // 实得战斗经验（怪物击杀分配，personal+party）
+    private long battleStatsMeso = 0L;           // 拾取金币增量（排除交易/任务）
+    private long battleStatsKill = 0L;           // 服务端击杀结算记数
+    private long battleStatsDamage = 0L;         // 本人累计伤害（复用 dptOnDamage 入口，见 dptOnDamage 内附加记录）
+
     private long dptStartMs = 0L;
     private long dptTotalDmg = 0L;
     private boolean dptActive = false;
@@ -1828,6 +1840,8 @@ public class Character extends AbstractCharacterObject {
         this.clearBanishPlayerData();
         Trade.cancelTrade(this, Trade.TradeResult.UNSUCCESSFUL_ANOTHER_MAP);
         this.closePlayerInteractions();
+        // 原生切图重置：战斗统计运行时清理（dpt 伤害榜不动）。
+        battleStatsOnLeave("change-map");
 
         Party e = null;
         if (this.getParty() != null && this.getParty().getEnemy() != null) {
@@ -2144,10 +2158,13 @@ public class Character extends AbstractCharacterObject {
                                     for (Character partymem : mpcs) {
                                         if (partymem.isLoggedInWorld()) {
                                             partymem.gainMeso(mesosamm, true, true, false);
+                                            // B2：组队平分的掉落金币计入各自战斗统计（仅掉落拾取路径）。
+                                            partymem.battleStatsRecordMeso(mesosamm);
                                         }
                                     }
                                 } else {
                                     this.gainMeso(mapitem.getMeso(), true, true, false);
+                                    this.battleStatsRecordMeso(mapitem.getMeso());
                                 }
 
                                 this.getMap().pickItemDrop(pickupPacket, mapitem);
@@ -2189,10 +2206,13 @@ public class Character extends AbstractCharacterObject {
                             for (Character partymem : mpcs) {
                                 if (partymem.isLoggedInWorld()) {
                                     partymem.gainMeso(mesosamm, true, true, false);
+                                    // B2：组队平分的掉落金币计入各自战斗统计（仅掉落拾取路径）。
+                                    partymem.battleStatsRecordMeso(mesosamm);
                                 }
                             }
                         } else {
                             this.gainMeso(mapitem.getMeso(), true, true, false);
+                            this.battleStatsRecordMeso(mapitem.getMeso());
                         }
                     } else if (mItem.getItemId() / 10000 == 243) {
                         ScriptedItem info = ii.getScriptedItemInfo(mItem.getItemId());
@@ -5600,6 +5620,176 @@ public class Character extends AbstractCharacterObject {
         }
     }
 
+    // ------------------------------------------------------------------------------------------------
+    // 192 原生战斗统计（B2）：开关/清理/归因/组队聚合。独立于 dpt* 伤害榜，禁止改动 dpt 字段与发包。
+    // ------------------------------------------------------------------------------------------------
+
+    /**
+     * 处理 956 上行 bClear：清空本角色统计运行时（不动 dpt）。
+     */
+    public void battleStatsClear(String reason) {
+        this.battleStatsActive = false;
+        this.battleStatsStartMs = 0L;
+        this.battleStatsEndMs = 0L;
+        this.battleStatsStartField = 0;
+        this.battleStatsEndField = 0;
+        this.battleStatsExp = 0L;
+        this.battleStatsMeso = 0L;
+        this.battleStatsKill = 0L;
+        this.battleStatsDamage = 0L;
+        sendPacket(PacketCreator.battleStatsReset());
+        log.info(I18nUtil.getLogMessage("BattleStats.clear"), getName(), reason);
+    }
+
+    /**
+     * 处理 956 上行 bOn：isNew 时从当前时间起新统计，否则若尚未开始则沿用 0 起点。
+     * durationSec 来自客户端（原生 Encode2 时长秒），服务端只记录起点，不采信客户端数值口径。
+     */
+    public void battleStatsOpen(boolean isNew, int durationSec) {
+        if (isNew || this.battleStatsStartMs <= 0L) {
+            this.battleStatsStartMs = System.currentTimeMillis();
+            this.battleStatsExp = 0L;
+            this.battleStatsMeso = 0L;
+            this.battleStatsKill = 0L;
+            this.battleStatsDamage = 0L;
+        }
+        if (this.battleStatsStartField == 0) {
+            this.battleStatsStartField = getMapId();
+        }
+        this.battleStatsActive = true;
+        // 开启时立刻下发一次全量队员快照（含自己），便于面板 Start 后拿到 0 值基线。
+        battleStatsBroadcastParty();
+        log.info(I18nUtil.getLogMessage("BattleStats.open"), getName(), getMapId(), isNew, durationSec);
+    }
+
+    /**
+     * 处理 956 上行 bOn=0：结束统计并记录结束地图与结束时间。
+     */
+    public void battleStatsClose(int durationSec) {
+        if (!this.battleStatsActive && this.battleStatsStartMs <= 0L) {
+            return;
+        }
+        this.battleStatsActive = false;
+        this.battleStatsEndMs = System.currentTimeMillis();
+        this.battleStatsEndField = getMapId();
+        // 结束态最后再同步一次，确保 End 按钮关闭前面板字段为最终值。
+        battleStatsBroadcastParty();
+        log.info(I18nUtil.getLogMessage("BattleStats.close"), getName(), durationSec);
+    }
+
+    /** 记录怪物击杀分配的「实得经验」（personal+party，已含 MVP/等级差/家族加成），仅怪物击杀路径调用。 */
+    public void battleStatsRecordExp(long personalExp, long partyExp) {
+        if (!this.battleStatsActive) {
+            return;
+        }
+        long total = personalExp + partyExp;
+        if (total <= 0L) {
+            return;
+        }
+        this.battleStatsExp += total;
+        log.info(I18nUtil.getLogMessage("BattleStats.exp"), getName(), total, personalExp, partyExp, this.battleStatsExp);
+    }
+
+    /** 记录拾取金币增量（仅 mapitem 掉落拾取路径调用，交易/任务/商店不调用）。 */
+    public void battleStatsRecordMeso(long amount) {
+        if (!this.battleStatsActive || amount <= 0L) {
+            return;
+        }
+        this.battleStatsMeso += amount;
+        log.info(I18nUtil.getLogMessage("BattleStats.meso"), getName(), amount, this.battleStatsMeso);
+    }
+
+    /** 记录服务端怪物死亡结算的击杀数（不依赖客户端包带 cid）。 */
+    public void battleStatsRecordKill(int mobId) {
+        if (!this.battleStatsActive) {
+            return;
+        }
+        this.battleStatsKill += 1L;
+        log.info(I18nUtil.getLogMessage("BattleStats.kill"), getName(), mobId, this.battleStatsKill);
+    }
+
+    /** 时长（秒）：进行中取 now-start，已结束取 end-start；未开启为 0。 */
+    private int battleStatsDurationSec() {
+        if (this.battleStatsStartMs <= 0L) {
+            return 0;
+        }
+        long end = this.battleStatsActive ? System.currentTimeMillis() : this.battleStatsEndMs;
+        if (end <= 0L) {
+            end = System.currentTimeMillis();
+        }
+        return (int) Math.max(0L, Math.min(Integer.MAX_VALUE, (end - this.battleStatsStartMs) / 1000L));
+    }
+
+    /** 切图/换频道/下线统一清理（对齐原生切图重置语义）；保留字段定义，重置为未开启。 */
+    private void battleStatsOnLeave(String reason) {
+        if (this.battleStatsStartMs > 0L || this.battleStatsActive) {
+            battleStatsClear(reason);
+        }
+    }
+
+    /**
+     * B2 组队聚合：按 map.getAllPlayers() 范式取同图队员，逐队员下发个人累计（exp/meso/kill/damage）。
+     * 只有开启统计的队员才计入；队伍为空时至少下发自己。下行用独立 0x3BD，不改 DPT_TRACKER。
+     */
+    public void battleStatsBroadcastParty() {
+        if (!this.battleStatsActive) {
+            return;
+        }
+
+        final MapleMap map = getMap();
+        if (map == null) {
+            return;
+        }
+
+        final int partyId = this.party != null ? this.party.getId() : 0;
+        final Collection<Character> mapPlayers = new ArrayList<>(map.getAllPlayers());
+
+        // 先收集本次快照的队员（含自己），再对每个 viewer 下发「全量队员行」。
+        // 这样客户端可用 charId 整表覆盖（收到第 1 行前 clear，之后 upsert）。
+        final List<Character> rows = new ArrayList<>();
+        for (Character member : mapPlayers) {
+            if (member == null || !member.battleStatsActive) {
+                continue;
+            }
+            if (partyId != 0) {
+                if (member.getParty() == null || member.getParty().getId() != partyId) {
+                    continue;
+                }
+            } else if (member.getId() != getId()) {
+                continue;
+            }
+            rows.add(member);
+        }
+        if (rows.isEmpty()) {
+            return;
+        }
+
+        int sent = 0;
+        for (Character viewer : rows) {
+            if (!viewer.isLoggedInWorld()) {
+                continue;
+            }
+            // 每个 viewer 的时长用 viewer 自己的计时（个人维度），队员行其余字段为各自累计。
+            final int durationSec = viewer.battleStatsDurationSec();
+            for (Character member : rows) {
+                viewer.sendPacket(PacketCreator.battleStatsPlayerUpdate(
+                        member.getId(),
+                        member.getName(),
+                        member.getJob() != null ? member.getJob().getId() : 0,
+                        partyId,
+                        member.battleStatsExp,
+                        member.battleStatsMeso,
+                        member.battleStatsKill,
+                        member.battleStatsDamage,
+                        durationSec
+                ));
+            }
+            sent += 1;
+        }
+
+        log.info(I18nUtil.getLogMessage("BattleStats.broadcast"), getName(), sent);
+    }
+
     public void damageRankOpen() {
         if (this.dptStartMs > 0L && !this.dptActive) {
             this.dptActive = true;
@@ -5668,6 +5858,11 @@ public class Character extends AbstractCharacterObject {
 
         if (this.dptActive) {
             this.dptTotalDmg += dmg;
+            // B2：伤害累计在 dpt 通道之外额外记入战斗统计（dpt 发包与字段保持原样）。
+            if (this.battleStatsActive) {
+                this.battleStatsDamage += dmg;
+            battleStatsBroadcastParty();
+            }
 
             DptSkillStat stat = dptSkillStats.computeIfAbsent(
                     normalizedSkillId,
@@ -9999,6 +10194,8 @@ public class Character extends AbstractCharacterObject {
 
     public void logOff() {
         this.loggedIn = false;
+        // 下线清理战斗统计运行时（换频道/断线同走 Client.disconnect → logOff）。
+        battleStatsOnLeave("logout");
         characterService.update(CharactersDO.builder()
                 .id(id)
                 .lastLogoutTime(new Timestamp(System.currentTimeMillis()))

@@ -356,6 +356,10 @@ public enum SendOpcode implements Opcode {
     VICIOUS_HAMMER(0x162), // 恶毒锤子
     VEGA_SCROLL(0x166), // VEGA卷轴
     DPT_TRACKER(0x3714), // 个人伤害统计
+    // 192 原生战斗统计：OnServerOnCalcRequestResult@0x628900 下行 956(0x3BC)，包体恒为 1B 许可，勿加 subtype。
+    BATTLE_STATS_RESULT(0x3BC), // 战斗统计许可（服务端→客户端，1B m_bServerOnCalc）
+    // 组队/地图聚合下发：独立下行 0x3BD，避免改动 DPT_TRACKER(0x3714) 既有伤害榜子类型。
+    BATTLE_STATS_PARTY(0x3BD), // 战斗统计逐队员快照（服务端→客户端，byte subtype + 队员字段）
     LIMIT_BREAK_SYNC(0x3730), // 角色破功伤害上限同步（与客户端既有 opcode 一致）
     // 窗口版现金商城同步（S10 移植）：S→C 0x3731，本表空闲；0x3730 已被 LIMIT_BREAK_SYNC 占用，勿用。
     CASHSHOP_WINDOW_SYNC(0x3731), // 窗口商城：byte resp + 载荷，详见 CashShopWindowPackets

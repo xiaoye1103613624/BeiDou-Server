@@ -138,6 +138,8 @@ public final class PacketProcessor {
     private void registerCommonHandlers() {
         registerHandler(RecvOpcode.PONG, new KeepAliveHandler());
         registerHandler(RecvOpcode.CUSTOM_PACKET, new CustomPacketHandler());
+        // 192 原生战斗统计（B2）：独立 opcode 956，与 CUSTOM_PACKET 子类型通道解耦。
+        registerHandler(RecvOpcode.BATTLE_STATS_REQUEST, new org.gms.net.server.handlers.BattleStatsHandler());
         registerHandler(RecvOpcode.CHAT_EMOTICON, new org.gms.net.server.handlers.ChatEmoticonHandler());
         registerHandler(RecvOpcode.DAILY_CHECKIN, new org.gms.net.server.handlers.DailyCheckinHandler());
         // 2026-11-23 192 原生 28 天每日礼物（slot2，独立 handler，不触碰签到链路）。

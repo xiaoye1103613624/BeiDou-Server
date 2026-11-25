@@ -23,6 +23,9 @@ package org.gms.net.opcodes;
 
 public enum RecvOpcode implements Opcode {
     CUSTOM_PACKET(0x3713),//13 37 lol // 自定义封包
+    // 192 原生战斗统计：RequestOnCalc@0x62ee00 上行 956(0x3BC)。
+    // 包体：byte bOn + byte bIsNew + byte bClear +（bOn 时）short 时长秒；全库确认 0x3BC 未被占用。
+    BATTLE_STATS_REQUEST(0x3BC), // 战斗统计开关请求（客户端→服务端）
 
     LOGIN_PASSWORD(0x01), // 登录密码
     GUEST_LOGIN(0x02), // 游客登录

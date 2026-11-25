@@ -456,6 +456,46 @@ public class PacketCreator {
         return p;
     }
 
+    /**
+     * 192 原生战斗统计许可回包（S->C opcode 956/0x3BC）。
+     * 取证：OnServerOnCalcRequestResult@0x628900 只读 1B m_bServerOnCalc；禁止附带 subtype 或额外字段，
+     * 否则客户端后续包解析会错位。许可=0 时客户端自行关闭面板并清本地 m_bOnCalc。
+     */
+    public static Packet battleStatsResult(boolean allowed) {
+        final OutPacket p = OutPacket.create(SendOpcode.BATTLE_STATS_RESULT);
+        p.writeByte(allowed ? 1 : 0);
+        return p;
+    }
+
+    /**
+     * 192 战斗统计逐队员快照（S->C opcode 0x3BD，B2 新增独立下行，不动 DPT_TRACKER/0x3714）。
+     * 子类型 1=队员明细：byte 1 / int charId / int jobId / string name / int partyId /
+     *   long exp / long meso / long kill / long damage / uint16 durationSec。
+     * 子类型 0=重置通知；只有 subtype 1 携带队员字段。客户端按 charId 覆盖同队员行。
+     */
+    public static Packet battleStatsPlayerUpdate(int charId, String name, int jobId, int partyId,
+                                                  long exp, long meso, long kill, long damage, int durationSec) {
+        final OutPacket p = OutPacket.create(SendOpcode.BATTLE_STATS_PARTY);
+        p.writeByte(1);
+        p.writeInt(charId);
+        p.writeInt(jobId);
+        p.writeString(name != null ? name : "");
+        p.writeInt(partyId);
+        p.writeLong(exp);
+        p.writeLong(meso);
+        p.writeLong(kill);
+        p.writeLong(damage);
+        p.writeShort(Math.max(0, Math.min(0xFFFF, durationSec)));
+        return p;
+    }
+
+    /** 战斗统计重置通知（清空客户端已缓存的队员行）。 */
+    public static Packet battleStatsReset() {
+        final OutPacket p = OutPacket.create(SendOpcode.BATTLE_STATS_PARTY);
+        p.writeByte(0);
+        return p;
+    }
+
     public static Packet dptReset() {
         final OutPacket p = OutPacket.create(SendOpcode.DPT_TRACKER);
         p.writeByte(0);
