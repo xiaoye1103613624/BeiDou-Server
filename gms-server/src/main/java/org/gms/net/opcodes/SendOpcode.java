@@ -444,6 +444,9 @@ public enum SendOpcode implements Opcode {
     // 字段布局见 VCoreHandler 顶部注释（VCORE_LIST / VCORE_RESULT）。
     VCORE_LIST(0x3771),   // int count + ×{int vcoreid, byte slot, byte level, int skill1/2/3, int index}
     VCORE_RESULT(0x3772), // int action + int code + int vcoreid
+    // 神秘/奥术之力（197 TMS280 移植，S→C，私有段 0x3781；与 RecvOpcode.FORCE_ACTION 0x3780 配对）。
+    // 布局：int arcaneForce + int authenticForce + int arcaneLevel + int authenticLevel，见 ForceHandler 顶部注释。
+    FORCE_INFO(0x3781), // 神秘/奥术之力信息回包
     UPDATE_HPMPAALERT(0x1000), // 更新HP/MP/EXP警报
     ;
     private int code = -2;

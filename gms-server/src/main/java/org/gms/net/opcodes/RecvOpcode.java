@@ -245,6 +245,9 @@ public enum RecvOpcode implements Opcode {
     // V 矩阵核心（197 TMS280 移植，C→S，私有段 0x3770 起）：0x3763..0x376F 保留。
     // 197 VCoreOpcode 模式：装备0/卸下1/移动2/强化4/分解5/批量分解6/制作7/栏位增强9/扩展栏位10/初始化11/锁定13/解锁14。
     VCORE_ACTION(0x3770), // int action + 载荷：V 核心操作请求，见 VCoreHandler
+    // 神秘/奥术之力（197 TMS280 移植，C→S，私有段 0x3780 起；0x3773..0x377F 保留扩展）。
+    // 与 SendOpcode.FORCE_INFO(0x3781) 配对；mode 0=查询 1=升级神秘之力 2=升级奥术之力，见 ForceHandler。
+    FORCE_ACTION(0x3780), // int mode：神秘/奥术之力操作请求
     SET_HPMPALERT(0x1000), // 设置HP/MP警报
     ;
 

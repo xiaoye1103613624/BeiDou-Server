@@ -305,6 +305,8 @@ public final class PacketProcessor {
         registerHandler(RecvOpcode.FAMILIAR_ACTION, new org.gms.net.server.channel.handlers.FamiliarHandler());
         // 2026-11-25 V 矩阵核心（197 TMS280 移植）：CP 0x3770，与 VCoreService / SendOpcode.VCORE_* 配对。
         registerHandler(RecvOpcode.VCORE_ACTION, new org.gms.net.server.channel.handlers.VCoreHandler());
+        // 2026-11-25 神秘/奥术之力（197 TMS280 移植）：CP 0x3780，与 ArcaneForceService / SendOpcode.FORCE_INFO 配对。
+        registerHandler(RecvOpcode.FORCE_ACTION, new org.gms.net.server.channel.handlers.ForceHandler());
         // 伤害皮肤选择（0x3746/0x3747）
         registerHandler(RecvOpcode.BEAUTY_ACTION, new org.gms.net.server.handlers.BeautyHandler());
         registerHandler(RecvOpcode.DAMAGE_SKIN_APPLY, new org.gms.net.server.handlers.DamageSkinApplyHandler());
