@@ -257,6 +257,111 @@ public class Equip extends Item {
         this.flag = flag;
     }
 
+    /**
+     * 装备继承单参便捷重载（任务契约签名 {@code public void inherit(Equip src)}）。
+     * 2026-11-26：内部以当前 this 的副本作为继承前快照，再调双参版本，
+     * 保证差值累加公式 {@code this.X += src.X - decBefore.X} 与 197 一致。
+     *
+     * @param src 属性来源装备（197 调用中的 decEquip）
+     */
+    public void inherit(Equip src) {
+        inherit(src, (Equip) copy());
+    }
+
+    /**
+     * 装备继承（传承卷轴；2026-11-26，方案A，严格照搬 197 TMS280）。
+     *
+     * <p><b>权威依据</b>：197 Equip.java:332-380 {@code inherit(srcEquip, decEquip)} +
+     * ItemScrollHandler.java:546-550 mode==2 入口 + :579-597 inheritEquip。
+     * 197 调用方式为 {@code srcEquip.inherit(decEquip, srcEquip)}：
+     * 本方法在「幸存目标装备」(src 槽) 上调用，{@code src} 传「属性来源装备」(dec 槽)，
+     * {@code decBefore} 传幸存目标装备继承前的字段快照。
+     *
+     * <p><b>属性累加语义</b>：基础属性一律 {@code this.X += src.X - decBefore.X}，
+     * 保证只把「来源相对目标原有值的增量」搬到目标，而非直接覆盖。
+     * 其余字段按 197 顺序直接覆盖为 src 的值。
+     *
+     * <p><b>s9 缺失字段映射/跳过清单（照 197 :348-384 逐项核对）</b>：
+     * <ul>
+     *   <li>upgradeSlots/level/itemEXP/durability/vicious/addvicious/platinumHammer/
+     *       enhance/charmExp/pvpDamage/incSkill → s9 对应 upgradeSlots/level/itemExp/
+     *       (durability 无)/vicious/(addvicious、platinumHammer、charmExp、pvpDamage、
+     *       incSkill 无)/starForce(enhance=星数)；有则覆盖，无则跳过。</li>
+     *   <li>limitBreak/addLimitInfo/addLimitPoint/addLimitNum → s9 有
+     *       limitBreak/addLimitPoint/addLimitNum，无 addLimitInfo（跳过）。</li>
+     *   <li>enhanctBuff/reqLevel/yggdrasilWisdom/finalStrike/bossDamage/ignorePDR/
+     *       totalDamage/allStat/karmaCount/fire → s9 无对应字段；这些增强维度统一由
+     *       nirvanaFlame（20 维短值容器）承载，随容器整包复制。</li>
+     *   <li>nirvanaFlame = new NirvanaFlame(src.nirvanaFlame)：197 :373 逐字段 copy 构造，
+     *       避免与来源装备共享同一容器实例。</li>
+     *   <li>soulname/soulenchanter/soulpotential/soulSkill → s9 仅单个 short soul，
+     *       直接拷 src.soul。</li>
+     *   <li>sealed/socket → s9 无（跳过）。</li>
+     *   <li>copyPotential：6 槽潜能 + potState/addState，逐字段覆盖（197 :392-401）。</li>
+     * </ul>
+     *
+     * @param src       属性来源装备（dec 槽，继承成功后从背包删除）
+     * @param decBefore 目标装备继承前的字段快照（即调用前的 this，197 中记作 srcEquip）
+     */
+    public void inherit(Equip src, Equip decBefore) {
+        if (src == null || decBefore == null) {
+            return;
+        }
+        // ---- 197 Equip.java:333-347：基础属性按差值累加（增量继承） ----
+        this.str += (short) (src.str - decBefore.str);
+        this.dex += (short) (src.dex - decBefore.dex);
+        this._int += (short) (src._int - decBefore._int);
+        this.luk += (short) (src.luk - decBefore.luk);
+        this.hp += (short) (src.hp - decBefore.hp);
+        this.mp += (short) (src.mp - decBefore.mp);
+        this.matk += (short) (src.matk - decBefore.matk);
+        this.mdef += (short) (src.mdef - decBefore.mdef);
+        this.watk += (short) (src.watk - decBefore.watk);
+        this.wdef += (short) (src.wdef - decBefore.wdef);
+        this.acc += (short) (src.acc - decBefore.acc);
+        this.avoid += (short) (src.avoid - decBefore.avoid);
+        this.hands += (short) (src.hands - decBefore.hands);
+        this.speed += (short) (src.speed - decBefore.speed);
+        this.jump += (short) (src.jump - decBefore.jump);
+
+        // ---- 197 Equip.java:348-358：强化进度字段直接覆盖 ----
+        this.upgradeSlots = src.upgradeSlots;
+        this.level = src.level;
+        this.itemExp = src.itemExp;                 // 197 itemEXP
+        this.vicious = src.vicious;                 // 197 vicioushammer
+        this.starForce = src.starForce;             // 197 enhance（星数）
+        // 197 durability/addvicioushammer/platinumHammer/charmExp/pvpDamage/incSkill：s9 无对应字段，跳过。
+
+        // ---- 197 Equip.java:359-362：武器突破值（s9 无 addLimitInfo） ----
+        this.limitBreak = src.limitBreak;
+        this.addLimitPoint = src.addLimitPoint;
+        this.addLimitNum = src.addLimitNum;
+
+        // ---- 197 Equip.java:363-372：增强维度 → s9 由 nirvanaFlame 承载 ----
+        this.nirvanaFlame = new NirvanaFlame(src.nirvanaFlame); // 197 :373，copy 构造，不共享引用
+
+        // ---- 197 Equip.java:374-376：soul 族 → s9 仅单个 short soul ----
+        this.soul = src.soul;
+        // 197 :374-376 soulname/soulenchanter/soulpotential + soulSkill：s9 无对应字段，跳过。
+        // 197 :377-381 sealedLevel/sealedExp/socket1..3：s9 无对应字段，跳过。
+        // 197 :382 equipAddFlag：s9 无对应字段，跳过。
+
+        // ---- 197 Equip.java:384 → copyPotential(197 :392-401)：6 槽潜能 + 品级 ----
+        copyPotential(src);
+    }
+
+    /** 197 Equip.java:392-401 copyPotential：6 槽潜能 + state/addState 逐字段覆盖。 */
+    private void copyPotential(Equip src) {
+        this.potential1 = src.potential1;
+        this.potential2 = src.potential2;
+        this.potential3 = src.potential3;
+        this.bonusPotential1 = src.bonusPotential1;
+        this.bonusPotential2 = src.bonusPotential2;
+        this.bonusPotential3 = src.bonusPotential3;
+        this.potState = src.potState;
+        this.addState = src.addState;
+    }
+
     public void setStr(short str) {
         this.str = str;
     }

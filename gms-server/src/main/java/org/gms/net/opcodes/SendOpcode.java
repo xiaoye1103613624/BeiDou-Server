@@ -455,6 +455,10 @@ public enum SendOpcode implements Opcode {
     // 字段布局见 ScrollQualityHandler 顶部注释（SCROLL_QUALITY_LIST / SCROLL_QUALITY_RESULT）。
     SCROLL_QUALITY_LIST(0x3795),   // int count + ×{byte index, string name, int successRate, int need, int mask, int valuesCount, int[] values}
     SCROLL_QUALITY_RESULT(0x3796), // int mode + int code + int equipSlot
+    // 装备继承回包（方案A，2026-11-26）：S→C 0x3798(14232)，与 RecvOpcode.INHERIT_ACTION(0x3797) 配对。
+    // 布局：int mode（回显）+ int code（0 成功 / 1 无卷轴 / 2 无源装备 / 3 无目标装备 / 4 内部错误）。
+    // 成功后另发 PacketCreator.modifyInventory(true, mods) 让客户端重建 src/dec/卷轴物品。
+    INHERIT_RESULT(0x3798), // int mode + int code：装备继承结果
     UPDATE_HPMPAALERT(0x1000), // 更新HP/MP/EXP警报
     ;
     private int code = -2;

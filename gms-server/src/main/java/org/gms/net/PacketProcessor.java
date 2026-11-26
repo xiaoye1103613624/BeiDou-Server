@@ -311,6 +311,9 @@ public final class PacketProcessor {
         registerHandler(RecvOpcode.GUILD_SKILL_ACTION, new org.gms.net.server.channel.handlers.GuildSkillHandler());
         // 2026-11-25 强化卷轴品质（197 TMS280 移植）：CP 0x3794，与 EnchantScrollEntry / SendOpcode.SCROLL_QUALITY_* 配对。
         registerHandler(RecvOpcode.SCROLL_QUALITY_ACTION, new ScrollQualityHandler());
+        // 2026-11-26 装备继承（传承卷轴 2538000，方案A）：CP 0x3797，与 SendOpcode.INHERIT_RESULT(0x3798) 配对。
+        // 197 依据：ItemScrollHandler.java:546-550 mode==2 / :579-597 inheritEquip / Equip.java:332-380 inherit。
+        registerHandler(RecvOpcode.INHERIT_ACTION, new org.gms.net.server.channel.handlers.InheritHandler());
         // 伤害皮肤选择（0x3746/0x3747）
         registerHandler(RecvOpcode.BEAUTY_ACTION, new org.gms.net.server.handlers.BeautyHandler());
         registerHandler(RecvOpcode.DAMAGE_SKIN_APPLY, new org.gms.net.server.handlers.DamageSkinApplyHandler());

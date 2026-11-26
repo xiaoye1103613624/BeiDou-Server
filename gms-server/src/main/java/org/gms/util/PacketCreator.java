@@ -2803,6 +2803,19 @@ public class PacketCreator {
         return p;
     }
 
+    /**
+     * 装备继承结果回包（2026-11-26，方案A，197 ItemScrollHandler.java:546-550 / :579-597）。
+     * S→C 0x3798：int mode（回显请求 mode）+ int code。
+     * code：0=成功 / 1=无卷轴 / 2=无源装备 / 3=无目标装备 / 4=内部错误。
+     * 成功后客户端另收 modifyInventory(true, mods) 重建 src/dec/卷轴物品。
+     */
+    public static Packet inheritResult(int mode, int code) {
+        final OutPacket p = OutPacket.create(SendOpcode.INHERIT_RESULT);
+        p.writeInt(mode);
+        p.writeInt(code);
+        return p;
+    }
+
     public static Packet modifyInventory(boolean updateTick, final List<ModifyInventory> mods) {
         OutPacket p = OutPacket.create(SendOpcode.INVENTORY_OPERATION);
         p.writeBool(updateTick);

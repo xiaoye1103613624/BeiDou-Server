@@ -256,6 +256,12 @@ public enum RecvOpcode implements Opcode {
     // 与 SendOpcode.SCROLL_QUALITY_LIST(0x3795)/RESULT(0x3796) 配对；
     // mode 0=查询列表(int equipSlot) / 1=应用品质(int scrollIndex + int equipSlot)，见 ScrollQualityHandler。
     SCROLL_QUALITY_ACTION(0x3794), // int mode + 载荷：强化卷轴品质请求
+    // 装备继承（传承卷轴，方案A；197 TMS280 ItemScrollHandler.java:546-550 mode==2 语义）：
+    // C→S 0x3797(14231)，与 SendOpcode.INHERIT_RESULT(0x3798) 配对。
+    // 布局：int mode（0=开窗校验 + int scrollSlot / 1=执行 + int scrollSlot, int srcSlot, int decSlot）。
+    // 2026-11-26；slot 语义照 197：srcSlot 可 EQUIPPED(负)/EQUIP(正)，decSlot 固定 EQUIP；
+    // dec 槽装备是「属性值来源」并在成功后消失，src 槽装备是幸存目标并加不可交易 flag。
+    INHERIT_ACTION(0x3797), // int mode + 载荷：装备继承请求
     SET_HPMPALERT(0x1000), // 设置HP/MP警报
     ;
 
