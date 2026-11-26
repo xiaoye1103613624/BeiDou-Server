@@ -33,6 +33,7 @@
 package org.gms.service;
 
 import org.gms.client.inventory.VCoreSkillEntry;
+import org.gms.dao.VCoreDAO;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -95,6 +96,8 @@ public final class VCoreService {
     private static final ConcurrentHashMap<Integer, Integer> FRAGMENTS = new ConcurrentHashMap<>();
     /** 角色 id → 各栏位 extend 等级（197 VMatrixSlotEntry.extend 的进程内替代）。 */
     private static final ConcurrentHashMap<Integer, int[]> SLOT_EXTEND = new ConcurrentHashMap<>();
+    /** 已从 DB 载入过的角色集合；避免每次 getCores 都重复 SELECT。 */
+    private static final java.util.Set<Integer> LOADED = java.util.concurrent.ConcurrentHashMap.newKeySet();
     /** 栏位增强上限（197 MapleItemInformationProvider.java:522 equipSlotEnhanceMax=5 默认值）。 */
     public static final int EQUIP_SLOT_ENHANCE_MAX = 5;
 
@@ -107,9 +110,9 @@ public final class VCoreService {
 
     /** 取玩家核心列表（不可修改视图；重启后为空，TODO loadFromDb）。 */
     public static List<VCoreSkillEntry> getCores(int characterId) {
+        loadOnce(characterId);
         List<VCoreSkillEntry> list = CACHE.get(characterId);
         if (list == null) {
-            // TODO(简化)：此处应 loadFromDb(characterId)；当前只返回空列表。
             return Collections.emptyList();
         }
         return Collections.unmodifiableList(list);
@@ -127,6 +130,7 @@ public final class VCoreService {
 
     /** 取碎片余额（197 player.getVCraftCore() 简化）。 */
     public static int getFragments(int characterId) {
+        loadOnce(characterId);
         return FRAGMENTS.getOrDefault(characterId, 0);
     }
 
@@ -137,7 +141,27 @@ public final class VCoreService {
 
     /** 取栏位 extend 数组（197 VMatrixSlotEntry.extend 简化）。 */
     public static int[] getSlotExtend(int characterId) {
+        loadOnce(characterId);
         return SLOT_EXTEND.computeIfAbsent(characterId, k -> new int[SLOT_MAX]);
+    }
+
+    /**
+     * 首次访问某角色时从 DB 载入 V 核心/碎片/栏位；之后走内存缓存。
+     * 与登录预加载（PlayerLoggedinHandler 调 VCoreService.load）共用同一守卫。
+     */
+    public static void loadOnce(int characterId) {
+        if (LOADED.contains(characterId)) {
+            return;
+        }
+        synchronized (LOADED) {
+            if (!LOADED.add(characterId)) {
+                return;
+            }
+        }
+        VCoreDAO.loadAll(characterId, SLOT_MAX,
+                cores -> CACHE.put(characterId, cores),
+                frags -> FRAGMENTS.put(characterId, frags),
+                ext -> SLOT_EXTEND.put(characterId, ext));
     }
 
     /**
@@ -215,6 +239,7 @@ public final class VCoreService {
         // 占用目标栏位（197 第 5679-5685 行，激活态 slot=2）。
         core.setIndex(index);
         core.setSlot(2);
+        touch(characterId);
         log.info("[V核心] 装备成功 cid={} vcoreOid={} index={}", characterId, vcoreOid, index);
         return CODE_OK;
     }
@@ -230,6 +255,7 @@ public final class VCoreService {
         }
         core.setSlot(1);
         core.setIndex(-1);
+        touch(characterId);
         log.info("[V核心] 卸下成功 cid={} vcoreOid={}", characterId, vcoreOid);
         return CODE_OK;
     }
@@ -280,6 +306,7 @@ public final class VCoreService {
             material.setSlot(0);
             material.setExp(0);
         }
+        touch(characterId);
         log.info("[V核心] 强化完成 cid={} targetOid={} gainedExp={} newLevel={}",
                 characterId, targetOid, gainedExp, target.getLevel());
         return CODE_OK;
@@ -314,6 +341,7 @@ public final class VCoreService {
             CACHE.put(characterId, next);
         }
         gainFragments(characterId, pieces);
+        touch(characterId);
         log.info("[V核心] 分解完成 cid={} vcoreOid={} pieces={}", characterId, vcoreOid, pieces);
         return pieces;
     }
@@ -352,6 +380,7 @@ public final class VCoreService {
             list.add(new VCoreSkillEntry(vcoreId, 1, 0, skill1, 0, 0, -1L, 1, -1, 0));
         }
         CACHE.put(characterId, list);
+        touch(characterId);
         log.info("[V核心] 制作完成 cid={} vcoreId={} num={} cost={}", characterId, vcoreId, num, need);
         return CODE_OK;
     }
@@ -370,6 +399,7 @@ public final class VCoreService {
         }
         // TODO(简化)：197 此处扣除 matrixPoint；s9 无对应资源，当前只递增 extend。
         extend[slotIndex]++;
+        touch(characterId);
         log.info("[V核心] 栏位增强 cid={} slotIndex={} extend={}", characterId, slotIndex, extend[slotIndex]);
         return CODE_OK;
     }
@@ -383,17 +413,25 @@ public final class VCoreService {
         List<VCoreSkillEntry> list = new ArrayList<>(getCores(characterId));
         list.add(core);
         CACHE.put(characterId, list);
+        touch(characterId);
     }
 
-    /** 触发缓存写回占位（197 setChanged_vcores(true)；当前无 DB，仅保留 API）。 */
+    /** 将某角色的 V 核心/碎片/栏位一次性写回 DB（单事务）。 */
     public static void touch(int characterId) {
-        // TODO(简化)：真上线时在此落库（saveToDb）。
+        VCoreDAO.saveAll(characterId, getCores(characterId), getFragments(characterId), getSlotExtend(characterId));
+    }
+
+    /** 登录预加载别名：与 loadOnce 等价，供 PlayerLoggedinHandler 调用。 */
+    public static void load(int characterId) {
+        loadOnce(characterId);
     }
 
     /** 清空指定角色缓存（测试/掉线清理用）。 */
     public static void clear(int characterId) {
+        VCoreDAO.saveAll(characterId, java.util.Collections.emptyList(), 0, new int[SLOT_MAX]);
         CACHE.remove(characterId);
         FRAGMENTS.remove(characterId);
         SLOT_EXTEND.remove(characterId);
+        LOADED.remove(characterId);
     }
 }

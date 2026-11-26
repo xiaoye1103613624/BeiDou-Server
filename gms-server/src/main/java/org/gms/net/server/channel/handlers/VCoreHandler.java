@@ -68,6 +68,8 @@ public final class VCoreHandler extends AbstractPacketHandler {
     private static final int ACTION_UNEQUIP = 1;
     private static final int ACTION_ENHANCE = 4;
     private static final int ACTION_DECOMPOSE = 5;
+    /** action=3：查询核心列表（客户端打开 V 矩阵时主动拉取，服务端回 VCORE_LIST）。 */
+    private static final int ACTION_LIST = 3;
 
     @Override
     public void handlePacket(InPacket p, Client c) {
@@ -84,6 +86,7 @@ public final class VCoreHandler extends AbstractPacketHandler {
                 case ACTION_UNEQUIP -> handleUnequip(c, cid, p);
                 case ACTION_ENHANCE -> handleEnhance(c, cid, p);
                 case ACTION_DECOMPOSE -> handleDecompose(c, cid, p);
+                case ACTION_LIST -> c.sendPacket(listPacket(cid));
                 // TODO(明确的未实现模式，均来自 197 VCoreOpcode.java 第 9-18 行)：
                 // case 2 移动核心：197 PlayerHandler 未在本任务指定的 5620-5760 段内实现；待补。
                 // case 6 批量分解核心：197 PlayerHandler.java:5778-5795；待补（需批量读 oid + 累计碎片）。
@@ -184,7 +187,8 @@ public final class VCoreHandler extends AbstractPacketHandler {
     // ========================================================================
 
     /** VCORE_LIST：int count + ×{int vcoreid, byte slot, byte level, int skill1/2/3, int index}。 */
-    private static Packet listPacket(int characterId) {
+    /** 构造 VCORE_LIST 封包（登录同步与 action=3 查询共用）。 */
+    public static Packet listPacket(int characterId) {
         OutPacket out = OutPacket.create(SendOpcode.VCORE_LIST);
         List<VCoreSkillEntry> list = VCoreService.getCores(characterId);
         out.writeInt(list.size());
