@@ -146,6 +146,10 @@ public class InventorySearchRtnDTO {
                 nf.setNallStat(Optional.ofNullable(eq.getNallStat()).orElse((short) 0));
                 equip.setNirvanaFlame(nf);
             }
+            // 2026-11-26 突破三件套（DTO → Equip）：DB有值但登录读成0的根因，补上
+            equip.setLimitBreak(Optional.ofNullable(eq.getLimitBreak()).orElse(0L));
+            equip.setAddLimitPoint(Optional.ofNullable(eq.getAddLimitPoint()).orElse(0L));
+            equip.setAddLimitNum(Optional.ofNullable(eq.getAddLimitNum()).orElse(0));
             item = equip;
         } else {
             item = new Item(getItemId(), getPosition(), getQuantity(), getPetId());

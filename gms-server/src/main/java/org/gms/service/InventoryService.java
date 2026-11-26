@@ -222,6 +222,9 @@ public class InventoryService {
                     .nhands(obj.getShort("nhands")) .nspeed(obj.getShort("nspeed")) .njump(obj.getShort("njump"))
                     .nbossDamage(obj.getShort("nbossDamage")) .nignorePDR(obj.getShort("nignorePDR"))
                     .ntotalDamage(obj.getShort("ntotalDamage")) .nallStat(obj.getShort("nallStat"))
+                    // 2026-11-26 突破三件套（DB→DTO）：login 链路之前没读，DB有值发包也为0
+                    .limitBreak(obj.getLong("limitBreak")) .addLimitPoint(obj.getLong("addLimitPoint"))
+                    .addLimitNum(obj.getInt("addLimitNum"))
                     .build());
         }
         return rtnDTO;
@@ -281,6 +284,9 @@ public class InventoryService {
                         .bonusPotential3(equip.getBonusPotential3())
                         .potState(equip.getPotState()) .addState(equip.getAddState())
                         .spark((int) equip.getSpark()) .soul((int) equip.getSoul()) .starForce((int) equip.getStarForce())
+                        // 2026-11-26 突破三件套（在线对象 → DTO）
+                        .limitBreak(equip.getLimitBreak()) .addLimitPoint(equip.getAddLimitPoint())
+                        .addLimitNum(equip.getAddLimitNum())
                         .build());
             }
             return rtnDTO;

@@ -139,4 +139,9 @@ public class InventoryEquipRtnDTO {
     private Short nignorePDR;
     private Short ntotalDamage;
     private Short nallStat;
+    // ===== 2026-11-26 突破三件套补全（197 武器突破）：登录 DTO 链路之前没读这些，
+    // 导致 DB limitBreak/addLimitPoint/addLimitNum 有值但发包为 0、tooltip 不显示突破行 =====
+    private Long limitBreak;
+    private Long addLimitPoint;
+    private Integer addLimitNum;
 }
