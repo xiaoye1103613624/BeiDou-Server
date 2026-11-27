@@ -33,11 +33,28 @@ public class MakeCharInfoValidator {
             case EVAN -> character.isMale() ? charMale : charFemale;
             case NOBLESSE -> character.isMale() ? premiumCharMale : premiumCharFemale;
             case LEGEND -> character.isMale() ? orientCharMale : orientCharFemale;
+            // 192 创角职业：其脸/发/肤在精简 WZ 中同样与冒险家共用 Info/CharMale|CharFemale 池；
+            // verifyCharacter 对非 BEGINNER/NOBLESSE/LEGEND 不校验装备，故不会因武器池二次拒绝。
+            case RESISTANCE_LEGIONNAIRE, WIND_ARCHER_BEGINNER, DEMON_SLAYER, PHANTOM, MIHILE,
+                 LUMINOUS, KAISER, ANGELIC_BUSTER, XENON, ZERO, SHADE, PINK_BEAN, KINESIS,
+                 CADENA, ILLIUM, ARK, HOYOUNG, ADELE, KAIN, YETI, LARA, MOXUAN, HAYATO,
+                 KANNA, CHASE -> character.isMale() ? charMale : charFemale;
             default -> null;
         };
     }
 
+    /** 192 建角标记：192 外观 id 不在 s9 的 083 MakeCharInfo WZ 池内，需跳过 083 池校验。 */
+    private static final ThreadLocal<Boolean> SKIP_083_POOL = ThreadLocal.withInitial(() -> Boolean.FALSE);
+
+    public static void begin192() { SKIP_083_POOL.set(Boolean.TRUE); }
+    public static void end192() { SKIP_083_POOL.set(Boolean.FALSE); }
+
     public static boolean isNewCharacterValid(Character character) {
+        // 192 模式：CreateCharHandler.handle192 已做通用外观不变量校验，
+        // 且 s9 无 192 MakeCharInfo 池，跳过 083 池校验（否则 30 职业全被拒）。
+        if (Boolean.TRUE.equals(SKIP_083_POOL.get())) {
+            return true;
+        }
         MakeCharInfo makeCharInfo = getMakeCharInfo(character);
         if (makeCharInfo == null) return false;
 

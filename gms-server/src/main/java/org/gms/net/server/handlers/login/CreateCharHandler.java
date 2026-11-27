@@ -23,6 +23,9 @@ package org.gms.net.server.handlers.login;
 
 import lombok.extern.slf4j.Slf4j;
 import org.gms.client.Client;
+import org.gms.client.creator.MakeCharInfoValidator;
+import org.gms.client.creator.JobType;
+import org.gms.client.creator.novice.JobTypeCreator;
 import org.gms.client.creator.novice.BeginnerCreator;
 import org.gms.client.creator.novice.DualBladeCreator;
 import org.gms.client.creator.novice.EvanCreator;
@@ -53,6 +56,15 @@ public final class CreateCharHandler extends AbstractPacketHandler {
         int shoes = p.readInt();
         int weapon = p.readInt();
         int gender = p.readByte();
+
+        // [192 整链] 192 模式 job 字段 = 100000 + JobType.type；083 模式仍发 0..4。
+        // 192 分支在此早退，083 原校验/switch 一字不改，零回归。
+        JobType type192 = JobType.fromPacketJob(job);
+        if (type192 != null)
+        {
+            handle192(c, name, type192, face, hair, hairColor, skinColor, top, bottom, shoes, weapon, gender);
+            return;
+        }
 
         if (!ItemConstants.isNewCharDefaultFace(job, gender, face)) {
             log.warn("非法创建角色，使用了非默认参数 职业 {} 性别 {} 脸型 {}", job, gender, face);
@@ -132,6 +144,42 @@ public final class CreateCharHandler extends AbstractPacketHandler {
             c.sendPacket(PacketCreator.getLoginFailed(1));       //断开客户端请求，避免客户端假死
         } else if(status != 0) {
             c.sendPacket(PacketCreator.deleteCharResponse(0, 9));       //发送未知错误的弹窗提示
+        }
+    }
+
+    /**
+     * [192 整链] 192 模式建角：type code 已由 JobType.fromPacketJob 解析。
+     * 外观校验只保留通用不变量（发色/肤色 + 装备 id 非负），职业专属默认外观白名单
+     * 是 083 语义，192 客户端发的 30 职业外观 id 不在其中，故不套用。
+     */
+    private void handle192(Client c, String name, JobType type, int face, int hair, int hairColor,
+                           int skinColor, int top, int bottom, int shoes, int weapon, int gender) {
+        // 只保留真正通用的不变量：外观/装备 id 非负。
+        // 不套用 ItemConstants.isNewCharDefault* / MakeCharInfo 的 083 WZ 池——
+        // 192 客户端发的 30 职业外观 id 不在这些 083 白名单内（与 job3/4 死锁同类），
+        // 否则 30 职业会全部被误拒。
+        if (face < 0 || hair < 0 || hairColor < 0 || skinColor < 0
+                || top < 0 || bottom < 0 || shoes < 0 || weapon < 0
+                || gender < 0 || gender > 1) {
+            log.warn("非法创建角色(192)，外观/装备 id 非法 职业 {} 性别 {}", type.getType(), gender);
+            c.sendPacket(PacketCreator.deleteCharResponse(0, 9));
+            return;
+        }
+
+        // 按 197 惯例：enable 开关缺省开放（192 职业逐个开关留待后续，先保证可创建）。
+        // 192 外观 id 不在 s9 的 083 MakeCharInfo 池内，标记 validator 跳过 083 池校验；
+        // try/finally 保证标记不泄漏到后续 083 建角请求。
+        MakeCharInfoValidator.begin192();
+        int status;
+        try {
+            status = JobTypeCreator.createCharacter(c, name, type, face, hair + hairColor,
+                    skinColor, top, bottom, shoes, weapon, gender);
+        } finally {
+            MakeCharInfoValidator.end192();
+        }
+
+        if (status != 0) {
+            c.sendPacket(PacketCreator.deleteCharResponse(0, 9));
         }
     }
 }

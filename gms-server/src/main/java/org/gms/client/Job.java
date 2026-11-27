@@ -67,7 +67,36 @@ public enum Job {
     ARAN1(2100, I18nUtil.getMessage("job.name.2100")), ARAN2(2110, I18nUtil.getMessage("job.name.2110")), ARAN3(2111, I18nUtil.getMessage("job.name.2111")), ARAN4(2112, I18nUtil.getMessage("job.name.2112")),
 
     EVAN1(2200,I18nUtil.getMessage("job.name.2200")), EVAN2(2210, I18nUtil.getMessage("job.name.2210")), EVAN3(2211, I18nUtil.getMessage("job.name.2211")), EVAN4(2212, I18nUtil.getMessage("job.name.2212")), EVAN5(2213, I18nUtil.getMessage("job.name.2213")), EVAN6(2214, I18nUtil.getMessage("job.name.2214")),
-    EVAN7(2215, I18nUtil.getMessage("job.name.2215")), EVAN8(2216, I18nUtil.getMessage("job.name.2216")), EVAN9(2217, I18nUtil.getMessage("job.name.2217")), EVAN10(2218, I18nUtil.getMessage("job.name.2218"));
+    EVAN7(2215, I18nUtil.getMessage("job.name.2215")), EVAN8(2216, I18nUtil.getMessage("job.name.2216")), EVAN9(2217, I18nUtil.getMessage("job.name.2217")), EVAN10(2218, I18nUtil.getMessage("job.name.2218")),
+
+    // ---- 192 创角职业（JobType.type → s9 内部 jobId，取自 197 JobType.java）----
+    // 注意：Job.getById() 对未知 id 静默回落 BEGINNER，故新职业 id 必须真实登记，
+    // 否则重登后职业丢失。出生规格/白名单见 creator.JobType。
+    RESISTANCE_LEGIONNAIRE(3000, I18nUtil.getMessage("job.name.3000")),
+    WIND_ARCHER_BEGINNER(2002, I18nUtil.getMessage("job.name.2002")),
+    DEMON_SLAYER(3001, I18nUtil.getMessage("job.name.3001")),
+    PHANTOM(2003, I18nUtil.getMessage("job.name.2003")),
+    MIHILE(5000, I18nUtil.getMessage("job.name.5000")),
+    LUMINOUS(2004, I18nUtil.getMessage("job.name.2004")),
+    KAISER(6000, I18nUtil.getMessage("job.name.6000")),
+    ANGELIC_BUSTER(6001, I18nUtil.getMessage("job.name.6001")),
+    XENON(3002, I18nUtil.getMessage("job.name.3002")),
+    ZERO(10112, I18nUtil.getMessage("job.name.10112")),
+    SHADE(2005, I18nUtil.getMessage("job.name.2005")),
+    PINK_BEAN(13100, I18nUtil.getMessage("job.name.13100")),
+    KINESIS(14000, I18nUtil.getMessage("job.name.14000")),
+    CADENA(6002, I18nUtil.getMessage("job.name.6002")),
+    ILLIUM(15000, I18nUtil.getMessage("job.name.15000")),
+    ARK(15001, I18nUtil.getMessage("job.name.15001")),
+    HOYOUNG(16000, I18nUtil.getMessage("job.name.16000")),
+    ADELE(15002, I18nUtil.getMessage("job.name.15002")),
+    KAIN(6003, I18nUtil.getMessage("job.name.6003")),
+    YETI(13500, I18nUtil.getMessage("job.name.13500")),
+    LARA(16001, I18nUtil.getMessage("job.name.16001")),
+    MOXUAN(17000, I18nUtil.getMessage("job.name.17000")),
+    HAYATO(4001, I18nUtil.getMessage("job.name.4001")),
+    KANNA(4002, I18nUtil.getMessage("job.name.4002")),
+    CHASE(11212, I18nUtil.getMessage("job.name.11212"));
 
     @Getter
     private final int id;
