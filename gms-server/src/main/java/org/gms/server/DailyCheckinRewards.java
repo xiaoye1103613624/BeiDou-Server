@@ -57,14 +57,40 @@ public final class DailyCheckinRewards {
 
     private DailyCheckinRewards() {}
 
+    /**
+     * 直读 Java 常量表（不经过缓存），仅供 DailyCheckinConfigManager.reload() 作回退/打底。
+     * 注意：本方法不得反向调用 Manager，否则加载时递归。
+     */
+    public static Reward defaultReward(int day) {
+        return (day >= 1 && day <= DAYS.length) ? DAYS[day - 1] : null;
+    }
+
+    /** 当前生效配置（DB 权威，表空回退常量）。 */
+    private static Reward current(int day) {
+        return org.gms.server.daily.DailyCheckinConfigManager.reward(day);
+    }
+
     public static int iconItemId(int day) {
-        return (day >= 1 && day <= DAYS.length) ? DAYS[day - 1].iconItemId() : 0;
+        Reward r = current(day);
+        return r != null ? r.iconItemId() : 0;
+    }
+
+    /**
+     * 第 day 天展示给客户端的道具数量（0-based 无）。
+     * 与 tooltip 中「xN」保持同一来源：取当天 grants[0].qty()（主 icon 对应道具）。
+     * 多 grants 时只展示主道具数量；mesos 不计入数量，由 tooltip 单独展示。
+     * D3 协议 0x3718 包尾 28×int rewardCounts 按 d=1..28 调用本方法写入。
+     */
+    public static int count(int day) {
+        Reward r = current(day);
+        if (r == null || r.grants() == null || r.grants().length == 0) return 0;
+        return r.grants()[0].qty();
     }
 
     /** Grant the reward best-effort. Returns false only if the day is out of range. */
     public static boolean grantDay(Client c, int day) {
-        if (day < 1 || day > DAYS.length) return false;
-        Reward r = DAYS[day - 1];
+        Reward r = current(day);
+        if (r == null) return false;
         if (r.mesos() > 0) c.getPlayer().gainMeso(r.mesos(), true);
         for (Grant g : r.grants())
             InventoryManipulator.addById(c, g.itemId(), (short) g.qty(), -1L);
@@ -73,8 +99,8 @@ public final class DailyCheckinRewards {
 
     /** Multi-line hover tooltip for {@code day}. */
     public static String tooltip(int day) {
-        if (day < 1 || day > DAYS.length) return "";
-        Reward r = DAYS[day - 1];
+        Reward r = current(day);
+        if (r == null) return "";
         StringBuilder sb = new StringBuilder("Day ").append(day).append('\n');
         for (Grant g : r.grants()) {
             String name = ItemInformationProvider.getInstance().getName(g.itemId());

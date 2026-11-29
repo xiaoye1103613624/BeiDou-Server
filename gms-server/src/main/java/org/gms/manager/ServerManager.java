@@ -62,6 +62,11 @@ public class ServerManager implements ApplicationContextAware, ApplicationRunner
                     .warn("[WitchConfig] rotation timer register failed", e);
         }
 
+        // 2026-11-24 每日签到 / 每日礼物奖励配置：以 xy_daily_*_reward 两表为权威，
+        // 启动全量加载缓存。表空/异常时 Manager 自动回退 Java 常量表，未建表也能开服。
+        org.gms.server.daily.DailyCheckinConfigManager.reload();
+        org.gms.server.daily.DailyGiftConfigManager.reload();
+
         SpringDocConfigProperties springDocConfigProperties = applicationContext.getBean(SpringDocConfigProperties.class);
         SwaggerUiConfigProperties swaggerUiConfigProperties = applicationContext.getBean(SwaggerUiConfigProperties.class);
         Environment environment = applicationContext.getBean(Environment.class);

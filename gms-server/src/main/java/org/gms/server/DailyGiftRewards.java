@@ -20,6 +20,8 @@ import org.gms.client.Character;
 import org.gms.client.QuestStatus;
 import org.gms.client.inventory.manipulator.InventoryManipulator;
 
+import java.time.LocalDate;
+
 public final class DailyGiftRewards {
     public static final int CYCLE_DAYS = 28;
     public static final int MIN_LEVEL = 33;      // 192 DAILYGIFTDATA.nLevelMin（题述固定 33）
@@ -28,6 +30,21 @@ public final class DailyGiftRewards {
     public static final int KILL_REQUIRED = 300;  // quest 4512 的 count=300，快照/文档展示用
 
     public record Reward(int itemId, int count, int mesos) {}
+
+    /**
+     * 0x3722 快照包尾的活动日期区间（月/日，4 字节 writeByte）。
+     * 与 DailyGiftStore 的 monthKey(YYYYMM) 语义一致：奖励窗口按自然月滚动，
+     * start=当月1日，end=当月最后一日；由服务端在发包时按当前日期计算，
+     * 不再让客户端写死假数据。年份不进协议（月+日 4 字节足够展示区间）。
+     */
+    public record Period(int startMonth, int startDay, int endMonth, int endDay) {}
+
+    /** 当前自然月日期区间（Asia/Shanghai 由部署环境保证）。 */
+    public static Period currentPeriod() {
+        LocalDate now = LocalDate.now();
+        return new Period(now.getMonthValue(), 1,
+                now.getMonthValue(), now.lengthOfMonth());
+    }
 
     private static final Reward[] DAYS;
     static {
@@ -67,19 +84,35 @@ public final class DailyGiftRewards {
 
     private DailyGiftRewards() {}
 
+    /**
+     * 直读 Java 常量表（不经过缓存），仅供 DailyGiftConfigManager.reload() 作回退/打底。
+     * 不得反向调用 Manager，避免加载时递归。
+     */
+    public static Reward defaultReward(int day) {
+        return (day >= 1 && day <= DAYS.length) ? DAYS[day - 1] : null;
+    }
+
+    /** 当前生效配置（DB 权威，表空回退常量）。 */
+    private static Reward current(int day) {
+        return org.gms.server.daily.DailyGiftConfigManager.reward(day);
+    }
+
     /** 第 day 天的展示/发奖道具 ID（1..28；越界返回 0）。 */
     public static int itemId(int day) {
-        return (day >= 1 && day <= DAYS.length) ? DAYS[day - 1].itemId() : 0;
+        Reward r = current(day);
+        return r != null ? r.itemId() : 0;
     }
 
     /** 第 day 天的道具数量（1..28；越界返回 0）。 */
     public static int count(int day) {
-        return (day >= 1 && day <= DAYS.length) ? DAYS[day - 1].count() : 0;
+        Reward r = current(day);
+        return r != null ? r.count() : 0;
     }
 
     /** 第 day 天额外附赠的 mesos（1..28；越界返回 0）。 */
     public static int mesos(int day) {
-        return (day >= 1 && day <= DAYS.length) ? DAYS[day - 1].mesos() : 0;
+        Reward r = current(day);
+        return r != null ? r.mesos() : 0;
     }
 
     /**
@@ -113,8 +146,8 @@ public final class DailyGiftRewards {
      * 仅当 day 在 1..28 内返回 true；调用方（DailyGiftHandler）负责所有前置门控。
      */
     public static boolean grantDay(Client c, int day) {
-        if (day < 1 || day > DAYS.length) return false;
-        Reward r = DAYS[day - 1];
+        Reward r = current(day);
+        if (r == null) return false;
         if (r.mesos() > 0) c.getPlayer().gainMeso(r.mesos(), true);
         InventoryManipulator.addById(c, r.itemId(), (short) r.count(), -1L);
         return true;
