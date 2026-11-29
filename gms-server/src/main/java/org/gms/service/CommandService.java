@@ -43,7 +43,12 @@ public class CommandService {
             log.warn(I18nUtil.getLogMessage("CommandService.loadCommands.warn1"));
             return;
         }
-        registeredCommands.clear();
+        // 2026-11-28 修复：DB 非空时不清空内置命令表。
+        // 原实现 clear() 后只从 DB 重建，但 command_info 的 seed 没有 mapwarp，
+        // 导致内置注册的 !mapwarp 被抹掉 → 大地图「自动飞行」报"指令 mapwarp 不可用"。
+        // registerCommands 用 put（同名覆盖），所以保留内置表 + DB 叠加即可：
+        // DB 有的以 DB 为准，DB 没有的（mapwarp）保留内置实现。
+        // commandsNameDesc 仍清空重建（帮助列表只显示 DB 项，避免重复）。
         commandsNameDesc.clear();
         // 根据level对指令分组
         Map<Integer, List<CommandInfoDO>> levelMap = commandInfoList.stream()
