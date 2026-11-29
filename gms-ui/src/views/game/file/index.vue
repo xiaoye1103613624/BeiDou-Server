@@ -107,13 +107,16 @@
       usingDts = localDts;
     }
 
-    monaco.languages.typescript.javascriptDefaults.addExtraLib(
+    // @guolao/vue-monaco-editor 1.5.5 的 MonacoEditor 类型把 languages.typescript
+    // 标成 deprecated 空对象，导致类型检查误报；运行时该 API 仍存在，局部断言保留行为。
+    const tsApi = (monaco as any).languages.typescript;
+    tsApi.javascriptDefaults.addExtraLib(
       usingDts,
       'beidoums-scripts-dts'
     );
-    monaco.languages.typescript.javascriptDefaults.setCompilerOptions({
+    tsApi.javascriptDefaults.setCompilerOptions({
       allowJs: true,
-      target: monaco.languages.typescript.ScriptTarget.ES6,
+      target: tsApi.ScriptTarget.ES6,
       allowNonTsExtensions: true,
       noNonAsciiIdentifier: false,
       noLib: true,
