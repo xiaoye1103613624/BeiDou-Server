@@ -8216,6 +8216,12 @@ public class PacketCreator {
         p.writeShort(pf.asrR);           // asr_r           (潜能 incAsrR)
         p.writeShort(pf.buffTimeR);      // buff_time_r     (暂无来源，默认 0)
         p.writeShort(0);                 // stance_prop     (无潜能来源，技能 STANCE 不走此字段)
+        // 2026-11-29：尾部扩展 13 字段（元素抗4/格挡1/逐病种8），顺序与客户端 CommonHandlers 强一致。
+        // 顺序：fire/ice/lightning/holy, block, poison/blind/stun/curse/bleed/ignite/slow/shock。
+        for (int i = 0; i < org.gms.combat.stat.CombatStatProfile.EXTRAS_LEN; i++) {
+            int v = (pf.extras != null && i < pf.extras.length) ? pf.extras[i] : 0;
+            p.writeShort((short) Math.max(0, Math.min(32767, v)));
+        }
         return p;
     }
 

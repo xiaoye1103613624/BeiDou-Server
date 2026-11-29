@@ -40,7 +40,21 @@ public enum CombatStatType {
     /** 金币获取率%（潜能 incMesoProp）。 */
     MESO_DROP("mesoDrop", StackRule.ADDITIVE, "金币获取率", 0),
     /** Buff 持续时间%（潜能 reduceCooltime 语义近似，当前无独立来源，默认 0）。 */
-    BUFF_TIME("buffTime", StackRule.ADDITIVE, "增益持续时间", 0);
+    BUFF_TIME("buffTime", StackRule.ADDITIVE, "增益持续时间", 0),
+    // ---- 2026-11-29 0x175 尾部扩展 13 字段（元素抗4/格挡1/逐病种8），顺序与客户端强一致 ----
+    FIRE_RESIST("fireResist", StackRule.ADDITIVE_CAP, "火焰抗性", 100),
+    ICE_RESIST("iceResist", StackRule.ADDITIVE_CAP, "冰冷抗性", 100),
+    LIGHTNING_RESIST("lightningResist", StackRule.ADDITIVE_CAP, "闪电抗性", 100),
+    HOLY_RESIST("holyResist", StackRule.ADDITIVE_CAP, "神圣抗性", 100),
+    BLOCK_RATE("blockRate", StackRule.ADDITIVE_CAP, "格挡率", 100),
+    POISON_RESIST("poisonResist", StackRule.ADDITIVE_CAP, "避免中毒", 100),
+    BLIND_RESIST("blindResist", StackRule.ADDITIVE_CAP, "避免致盲", 100),
+    STUN_RESIST("stunResist", StackRule.ADDITIVE_CAP, "避免晕眩", 100),
+    CURSE_RESIST("curseResist", StackRule.ADDITIVE_CAP, "诅咒减免", 100),
+    BLEED_RESIST("bleedResist", StackRule.ADDITIVE_CAP, "避免流血", 100),
+    IGNITE_RESIST("igniteResist", StackRule.ADDITIVE_CAP, "避免点燃", 100),
+    SLOW_RESIST("slowResist", StackRule.ADDITIVE_CAP, "避免冰缓", 100),
+    SHOCK_RESIST("shockResist", StackRule.ADDITIVE_CAP, "避免感电", 100);
 
     public enum StackRule {
         ADDITIVE,

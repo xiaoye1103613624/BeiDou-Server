@@ -72,8 +72,31 @@ public final class CombatStatResolver {
                 clamp(additive.getOrDefault(CombatStatType.DAMAGE_REDUCE, 0), CombatStatType.DAMAGE_REDUCE),
                 additive.getOrDefault(CombatStatType.ITEM_DROP, 0),
                 additive.getOrDefault(CombatStatType.MESO_DROP, 0),
-                additive.getOrDefault(CombatStatType.BUFF_TIME, 0)
+                additive.getOrDefault(CombatStatType.BUFF_TIME, 0),
+                buildExtras(additive)
         );
+    }
+
+    /** 2026-11-29：0x175 尾部扩展 13 字段，顺序与客户端 CombatPanelStats/CommonHandlers 强一致。 */
+    private static final CombatStatType[] EXTRA_TYPES = {
+            CombatStatType.FIRE_RESIST, CombatStatType.ICE_RESIST,
+            CombatStatType.LIGHTNING_RESIST, CombatStatType.HOLY_RESIST,
+            CombatStatType.BLOCK_RATE,
+            CombatStatType.POISON_RESIST, CombatStatType.BLIND_RESIST,
+            CombatStatType.STUN_RESIST, CombatStatType.CURSE_RESIST,
+            CombatStatType.BLEED_RESIST, CombatStatType.IGNITE_RESIST,
+            CombatStatType.SLOW_RESIST, CombatStatType.SHOCK_RESIST
+    };
+
+    private static int[] buildExtras(Map<CombatStatType, Integer> additive) {
+        int[] extras = new int[CombatStatProfile.EXTRAS_LEN];
+        for (int i = 0; i < EXTRA_TYPES.length; i++) {
+            // 内联 clamp（静态上下文）：抗性类 defaultCap=100，且 live 无 GameConfig 覆盖，取 min(0..cap)。
+            int cap = EXTRA_TYPES[i].getDefaultCap();
+            int v = additive.getOrDefault(EXTRA_TYPES[i], 0);
+            extras[i] = cap > 0 ? Math.max(0, Math.min(v, cap)) : Math.max(0, v);
+        }
+        return extras;
     }
 
     /** 无视防御官方叠加：100 - 100×Π(1 - vi/100)，vi 为各来源百分比（0..100+）。 */
