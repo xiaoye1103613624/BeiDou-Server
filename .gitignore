@@ -45,3 +45,10 @@ tools
 beidou-bounce.log
 build_check.log
 keys.dat
+# ===== local verification/probe artifacts (do not commit) =====
+_*.log
+_restart_qa*.bat
+_vcore_tmp/
+tools_tmp/
+*.bak-*
+*.bak_*
