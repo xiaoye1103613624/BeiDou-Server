@@ -270,14 +270,8 @@ public final class PlayerLoggedinHandler extends AbstractPacketHandler {
 
             c.sendPacket(PacketCreator.getCharInfo(player));    //这里发送登录成功封包
             // 破功值（单段伤害上限）同步：客户端 0x3730 handler 同时写标题与 clamp。
-            // 值 = 角色属性 characters.limitBreak（装载自 DB，默认 199999、上限 2.1e9）。
-            c.sendPacket(PacketCreator.limitBreakSync(player.getLimitBreak()));
-            // W3: V 核心数据登录预加载（DB→内存缓存），使首帧 VCORE_LIST 查询有数据。
-            try {
-                org.gms.service.VCoreService.load(player.getId());
-            } catch (Exception e) {
-                log.warn("[V核心] 登录预加载失败 cid={}: {}", player.getId(), e.getMessage());
-            }
+            // 方案 C 后值 = 角色破功值 + 主/副武器突破汇总（computeEffectiveDamageCap）。
+            c.sendPacket(PacketCreator.limitBreakSync(player.computeEffectiveDamageCap()));
             c.sendPacket(PacketCreator.damageSkin(player.getDamageSkin()));
             // 伤害皮肤 picker 数据：目录（价格）+ 玩家拥有列表。
             org.gms.client.DamageSkinCatalog.loadOrSeed();

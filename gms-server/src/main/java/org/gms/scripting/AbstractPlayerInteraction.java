@@ -717,6 +717,47 @@ public class AbstractPlayerInteraction {
         getPlayer().gainLimitBreak(amount);
     }
 
+    // ===== 197 武器级突破上限脚本接口（方案 C，2026-11-25）=====
+    // 装备所在槽位用 wire slot：主武器 -11、副手 -10；其它装备按实际负槽位传。
+    // 写入后即时下发的 0x3730 = 角色破功值 + 武器突破汇总；DB 落库由 Equip 的常规存盘路径负责。
+
+    /** 取指定装备槽的突破上限卷累计值（无装备/非 Equip 返回 0）。 */
+    public long getEquipLimitBreak(short slot) {
+        Item it = getPlayer().getInventory(InventoryType.EQUIPPED).getItem(slot);
+        return it instanceof Equip ? ((Equip) it).getLimitBreak() : 0L;
+    }
+
+    /** 取指定装备槽的极限突破石一次性加成值。 */
+    public long getEquipAddLimitPoint(short slot) {
+        Item it = getPlayer().getInventory(InventoryType.EQUIPPED).getItem(slot);
+        return it instanceof Equip ? ((Equip) it).getAddLimitPoint() : 0L;
+    }
+
+    /** 设置武器突破上限卷累计值（脚本/活动发放用）。 */
+    public void setEquipLimitBreak(short slot, long value) {
+        Item it = getPlayer().getInventory(InventoryType.EQUIPPED).getItem(slot);
+        if (it instanceof Equip) {
+            ((Equip) it).setLimitBreak(Math.max(0L, value));
+            getPlayer().syncLimitBreak();
+        }
+    }
+
+    /** 设置极限突破石一次性加成并标记已用（每角色一次，对齐 197 scrollAddLimitBreak）。 */
+    public void setEquipAddLimitPoint(short slot, long value) {
+        Item it = getPlayer().getInventory(InventoryType.EQUIPPED).getItem(slot);
+        if (it instanceof Equip) {
+            Equip eq = (Equip) it;
+            eq.setAddLimitPoint(Math.max(0L, value));
+            eq.setAddLimitNum(value > 0L ? 1 : 0);
+            getPlayer().syncLimitBreak();
+        }
+    }
+
+    /** 取角色当前生效的伤害上限（角色破功值 + 武器突破汇总，即 0x3730 下发值）。 */
+    public long getEffectiveDamageCap() {
+        return getPlayer().computeEffectiveDamageCap();
+    }
+
     public void mapMessage(int type, String message) {
         getPlayer().getMap().broadcastMessage(PacketCreator.serverNotice(type, message));
     }
