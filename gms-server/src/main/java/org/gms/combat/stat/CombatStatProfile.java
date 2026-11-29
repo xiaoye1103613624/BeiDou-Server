@@ -39,6 +39,13 @@ public final class CombatStatProfile {
     /** 1B：Buff 持续时间%（当前无独立来源，默认 0）。 */
     public final int buffTimeR;
 
+    /** 2026-11-29：0x175 尾部扩展 13 字段（元素抗4/格挡1/逐病种8）。
+     *  索引顺序见 PLAN.md「0x175 尾部扩展字段序」（两端强一致），无来源为 0。 */
+    public final int[] extras;
+
+    /** extras 固定长度 = 13。 */
+    public static final int EXTRAS_LEN = 13;
+
     public CombatStatProfile(int damR, int bossDamR, int normalDamR, List<Integer> finalDamageSources,
                              int ignorePDR, int ignoreMDR, int critRate, int critDam, double finalDamageMultiplier) {
         this(damR, bossDamR, normalDamR, finalDamageSources, ignorePDR, ignoreMDR, critRate, critDam,
@@ -73,6 +80,19 @@ public final class CombatStatProfile {
         this.itemDropProp = itemDropProp;
         this.mesoDropProp = mesoDropProp;
         this.buffTimeR = buffTimeR;
+        this.extras = new int[EXTRAS_LEN];  // 默认全 0，兼容旧构造器
+    }
+
+    /** 2026-11-29：带 0x175 尾部扩展 13 字段的构造器。 */
+    public CombatStatProfile(int damR, int bossDamR, int normalDamR, List<Integer> finalDamageSources,
+                             int ignorePDR, int ignoreMDR, int critRate, int critDam, double finalDamageMultiplier,
+                             int padR, int madR, int asrR, int damageReduce,
+                             int itemDropProp, int mesoDropProp, int buffTimeR, int[] extras) {
+        this(damR, bossDamR, normalDamR, finalDamageSources, ignorePDR, ignoreMDR, critRate, critDam,
+                finalDamageMultiplier, padR, madR, asrR, damageReduce, itemDropProp, mesoDropProp, buffTimeR);
+        if (extras != null && extras.length == EXTRAS_LEN) {
+            System.arraycopy(extras, 0, this.extras, 0, EXTRAS_LEN);
+        }
     }
 
     /** 伤害减免乘区：damage × (1 - damageReduce/100)，clamp 到 [0,1]。 */

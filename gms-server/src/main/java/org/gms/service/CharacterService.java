@@ -73,6 +73,8 @@ public class CharacterService {
     private final ExtendValueMapper extendValueMapper;
     private final CharactersMapper charactersMapper;
     private final SkillsMapper skillsMapper;
+    /** 天赋系统（2026-11-29）：角色天赋等级持久化。 */
+    private final TalentMapper talentMapper;
     private final SkillmacrosMapper skillmacrosMapper;
     private final GuildsMapper guildsMapper;
     private final BuddiesMapper buddiesMapper;
@@ -226,6 +228,24 @@ public class CharacterService {
 
     public void removeSkill(SkillsDO skillsDO) {
         skillsMapper.deleteByQuery(QueryWrapper.create(skillsDO));
+    }
+
+    /** 2026-11-29 天赋系统： upsert 角色某天赋的等级（UNIQUE(characterid,talentid)）。 */
+    public void saveTalent(int characterid, int talentid, int level) {
+        try {
+            TalentDO exist = talentMapper.selectOneByQuery(QueryWrapper.create()
+                    .where("characterid = ? AND talentid = ?", characterid, talentid));
+            if (exist == null) {
+                talentMapper.insert(TalentDO.builder()
+                        .characterid(characterid).talentid(talentid).level(level).build());
+            } else {
+                exist.setLevel(level);
+                talentMapper.updateByQuery(exist, QueryWrapper.create()
+                        .where("characterid = ? AND talentid = ?", characterid, talentid));
+            }
+        } catch (Exception e) {
+            log.warn("[Talent] save failed cid={} tid={} lv={}: {}", characterid, talentid, level, e.getMessage());
+        }
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -408,6 +428,15 @@ public class CharacterService {
                         skillsDO.getMasterlevel(), skillsDO.getExpiration()));
             }
         });
+
+        // 2026-11-29 天赋系统：登录时加载角色已学天赋等级到内存缓存。
+        try {
+            List<TalentDO> talentDOList = talentMapper.selectListByQuery(
+                    QueryWrapper.create().where("characterid = ?", cid));
+            talentDOList.forEach(t -> chr.getTalentLevels().put(t.getTalentid(), t.getLevel()));
+        } catch (Exception e) {
+            log.warn("[Talent] load talents failed cid={}: {}", cid, e.getMessage());
+        }
 
         QueryWrapper cdQueryWrapper = QueryWrapper.create().where(COOLDOWNS_D_O.CHARID.eq(cid));
         List<CooldownsDO> cooldownsDOList = cooldownsMapper.selectListByQuery(cdQueryWrapper);

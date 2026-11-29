@@ -632,6 +632,36 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
 
                         map.damageMonster(player, monster, totDamageToOneMonster);
                     }
+                    // 2026-11-29 天赋系统：裂变——攻击主目标时把一段伤害分裂到附近单位。
+                    // 复用 damageMonsterWithSkill 的 broadcast+damageMonster 范式，但不写回 attack.allDamage、
+                    // 不改 attack.numAttacked（天然规避 DAMAGE_HACK/MOB_COUNT/FIX_DAMAGE autoban）。
+                    // 参数：半径150px(平方22500)、目标数6含主(额外5)、比例每级10%封顶50%。
+                    try {
+                        int riftLv = player.getTalentLevels().getOrDefault(
+                                org.gms.combat.provider.TalentConfig.T_RIFT, 0);
+                        if (riftLv > 0 && totDamageToOneMonster > 0) {
+                            int ratio = org.gms.combat.provider.TalentConfig.riftRatio(riftLv);
+                            long splitDamage = Math.max(1L, totDamageToOneMonster * ratio / 100L);
+                            List<MapObject> nearby = map.getMapObjectsInRange(
+                                    monster.getPosition(),
+                                    org.gms.combat.provider.TalentConfig.RIFT_RADIUS
+                                            * org.gms.combat.provider.TalentConfig.RIFT_RADIUS,
+                                    Arrays.asList(MapObjectType.MONSTER));
+                            int split = 0;
+                            for (MapObject mo : nearby) {
+                                if (split >= org.gms.combat.provider.TalentConfig.RIFT_TARGETS - 1) break; // 含主目标，额外5
+                                if (!(mo instanceof Monster near) || near.getObjectId() == monster.getObjectId()
+                                        || !near.isAlive()) continue;
+                                map.broadcastMessage(PacketCreator.damageMonster(
+                                        near.getObjectId(), (int) Math.min(splitDamage, Integer.MAX_VALUE),
+                                        player.getDamageSkin()), near.getPosition());
+                                map.damageMonster(player, near, splitDamage);
+                                split++;
+                            }
+                        }
+                    } catch (Throwable ignored) {
+                        // 天赋未就绪/遍历异常时跳过分裂，不影响主目标结算
+                    }
                     if (monster.isBuffed(MonsterStatus.WEAPON_REFLECT) && !attack.magic) {
                         for (MobSkillId msId : monster.getSkills()) {
                             if (msId.type() == MobSkillType.PHYSICAL_AND_MAGIC_COUNTER) {

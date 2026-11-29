@@ -51,7 +51,7 @@ public final class TalentConfig {
             case T_ASR            -> new Entry(CombatStatType.ASR_R, 10);
             case T_WEAK_RESIST    -> new Entry(CombatStatType.ASR_R, 10);
             case T_DROP           -> new Entry(CombatStatType.ITEM_DROP, 10);
-            case T_RIFT           -> new Entry(CombatStatType.DAM_R, 10);
+            // T_RIFT(裂变)不再是自身增伤(DAM_R)，改为独立分裂通道（见 AbstractDealDamageHandler），避免双算。
             default -> null;  // 非面板类天赋不在本表，由独立通道处理
         };
     }
@@ -87,6 +87,16 @@ public final class TalentConfig {
     public static final int T_BLOCK = 20;
     /** 魔力削弱：降低技能 MP 消耗（每级 10%） */
     public static final int T_MANA_DOWN = 21;
+
+    // ---- 裂变参数（2026-11-29，原生锚点 + 设计取值，见 PLAN.md）----
+    /** 分裂半径 px：原生群攻 1001005 lv12 range=150、11001003 range=130 → 取 150 */
+    public static final double RIFT_RADIUS = 150.0;
+    /** 分裂目标数（含主目标）：原生群攻 mobCount=6 → 主目标外最多额外 5 只 */
+    public static final int RIFT_TARGETS = 6;
+    /** 分裂伤害比例：原生无"分裂一段"百分比字段，按设计每级10%、封顶50%（避免100%全分裂失衡） */
+    public static int riftRatio(int level) {
+        return Math.min(50, Math.max(0, level * 10));
+    }
 
     /** talentId → 对应免疫的 Disease；非免疫天赋返回 null。用字符串避免跨包 import Disease。 */
     public static String immuneDiseaseName(int talentId) {
