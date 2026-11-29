@@ -342,7 +342,10 @@ public class PacketCreator {
     }
 
     // 每日签到快照（S->C 0x3718）：respType=1, currentDay, claimedMask, justClaimed,
-    //   count=28, 28×iconItemId(int), 28×tooltip(string=writeShort(len)+bytes)。
+    //   count=28, 28×iconItemId(int), 28×tooltip(string=writeShort(len)+bytes),
+    //   [D3 追加] 28×rewardCount(int)，d=1..28，与 iconItemId/tooltip 顺序一一对应。
+    // 兼容：既有字段顺序/字节类型不变，新字段一律追加在包尾；旧客户端忽略尾部多读不到，
+    // 新客户端读完 tooltip 后按 28×readInt 取数量即可，无需前置长度字段。
     public static Packet dailyCheckinSnapshot(int currentDay, int claimedMask, int justClaimed) {
         final OutPacket p = OutPacket.create(SendOpcode.DAILY_CHECKIN);
         p.writeByte(1);
@@ -355,6 +358,9 @@ public class PacketCreator {
             p.writeInt(org.gms.server.DailyCheckinRewards.iconItemId(d));
         for (int d = 1; d <= n; d++)
             p.writeString(org.gms.server.DailyCheckinRewards.tooltip(d));
+        // D3: 包尾追加 28 个 int 数量（grants[0].qty，mesos 不折入），与客户端 rewardCounts 对齐。
+        for (int d = 1; d <= n; d++)
+            p.writeInt(org.gms.server.DailyCheckinRewards.count(d));
         return p;
     }
 
@@ -362,8 +368,10 @@ public class PacketCreator {
     // S→C 0x3722 respType=0 配置快照（服务端权威下发，客户端只展示）：
     //   byte currentDay(可领日或已领最后日), int claimedMask(28位),
     //   byte levelMin(=33), byte questDone(0/1), int killCount(真实quest进度 0..300),
-    //   byte premiumLeft(月内剩余次数，固定1), int rewardItemIds[28], int rewardCounts[28]。
-    // 字段顺序严格按需求包；客户端按此逐字段读取，不得插入额外字段。
+    //   byte premiumLeft(月内剩余次数，固定1), int rewardItemIds[28], int rewardCounts[28],
+    //   [D3 追加] byte startMonth, byte startDay, byte endMonth, byte endDay（当前自然月区间）。
+    // 兼容：既有字段顺序/字节类型不变，日期 4 字节追加在包尾；
+    // 客户端读完 rewardCounts[28] 后按 4×readByte 取 (起月,起日,止月,止日)，替换写死假数据。
     public static Packet dailyGiftSnapshot(int currentDay, int claimedMask, int levelMin,
                                            int questDone, int killCount, int premiumLeft) {
         final OutPacket p = OutPacket.create(SendOpcode.DAILY_GIFT_SNAPSHOT);
@@ -379,6 +387,12 @@ public class PacketCreator {
             p.writeInt(org.gms.server.DailyGiftRewards.itemId(d));
         for (int d = 1; d <= n; d++)
             p.writeInt(org.gms.server.DailyGiftRewards.count(d));
+        // D3: 包尾追加 4 字节活动日期区间（当前自然月 1 日 ~ 月末），由服务端权威下发。
+        org.gms.server.DailyGiftRewards.Period period = org.gms.server.DailyGiftRewards.currentPeriod();
+        p.writeByte(period.startMonth());
+        p.writeByte(period.startDay());
+        p.writeByte(period.endMonth());
+        p.writeByte(period.endDay());
         return p;
     }
 
@@ -8192,14 +8206,16 @@ public class PacketCreator {
         // 多个最终伤害来源：逐条写 short（客户端跳过内容仅计数）
         p.writeShort(pf.finalDamageSources.size());
         for (int fd : pf.finalDamageSources) p.writeShort(fd);
-        // 掉落/金币/减伤：当前无来源，发 0（未来 Provider 扩展后在此填）
-        p.writeShort(0); // item_drop_prop
-        p.writeShort(0); // meso_drop_prop
-        p.writeShort(0); // damage_reduce
-        // 可选尾部：异常抗性/Buff 持续/稳如泰山，客户端做 available()>=6 守卫，发了不破坏旧端
-        p.writeShort(0); // asr_r
-        p.writeShort(0); // buff_time_r
-        p.writeShort(0); // stance_prop
+        // 1B 接真（2026-11-28）：掉落/金币/减伤/异常抗性/Buff持续由 CombatStatProfile
+        // 聚合的装备潜能真实值下发，不再写死 0。数据链：ItemOptionData option id
+        // → PotentialStatProvider 映射 → CombatStatResolver 聚合 → 此处下发。
+        // stance_prop 仍发 0：全库无潜能 option id（仅技能 BuffStat.STANCE），不臆造。
+        p.writeShort(pf.itemDropProp);   // item_drop_prop  (潜能 incRewardProp)
+        p.writeShort(pf.mesoDropProp);   // meso_drop_prop  (潜能 incMesoProp)
+        p.writeShort(pf.damageReduce);   // damage_reduce   (潜能 ignoreDAMr)
+        p.writeShort(pf.asrR);           // asr_r           (潜能 incAsrR)
+        p.writeShort(pf.buffTimeR);      // buff_time_r     (暂无来源，默认 0)
+        p.writeShort(0);                 // stance_prop     (无潜能来源，技能 STANCE 不走此字段)
         return p;
     }
 
