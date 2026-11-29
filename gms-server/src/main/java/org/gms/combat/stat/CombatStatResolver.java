@@ -73,7 +73,10 @@ public final class CombatStatResolver {
                 additive.getOrDefault(CombatStatType.ITEM_DROP, 0),
                 additive.getOrDefault(CombatStatType.MESO_DROP, 0),
                 additive.getOrDefault(CombatStatType.BUFF_TIME, 0),
-                buildExtras(additive)
+                buildExtras(additive),
+                // 2026-11-29：额外伤害固定值（三来源 ADDITIVE 累加总和），
+                // 绝不进 clamp/buildExtras（cap=0 会被夹成0），直出 getOrDefault。
+                additive.getOrDefault(CombatStatType.EXTRA_DAMAGE, 0)
         );
     }
 

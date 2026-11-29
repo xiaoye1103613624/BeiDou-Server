@@ -8222,6 +8222,8 @@ public class PacketCreator {
             int v = (pf.extras != null && i < pf.extras.length) ? pf.extras[i] : 0;
             p.writeShort((short) Math.max(0, Math.min(32767, v)));
         }
+        // 2026-11-29：额外伤害固定值（第20字段，紧接extras），客户端 CommonHandlers 同步读取。
+        p.writeShort((short) Math.max(0, Math.min(32767, pf.extraDamage)));
         return p;
     }
 

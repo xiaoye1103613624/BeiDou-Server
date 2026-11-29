@@ -631,6 +631,17 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
                         }
 
                         map.damageMonster(player, monster, totDamageToOneMonster);
+                        // 2026-11-29：额外伤害——主伤害之后追加一段固定值真伤害（天赋+套装+潜能总和）。
+                        // 每目标一次（不按 hit 数放大，保持固定值语义）；isAlive 守卫避免给尸体飘字；
+                        // broadcast+damageMonster 真扣血，不写回 attack.allDamage/numAttacked（规避 autoban）。
+                        int extra = player.getCombatStatProfile().extraDamage;
+                        if (extra > 0 && monster.isAlive()) {
+                            int extraDmg = (int) Math.min((long) extra, Integer.MAX_VALUE);
+                            map.broadcastMessage(PacketCreator.damageMonster(
+                                    monster.getObjectId(), extraDmg, player.getDamageSkin()),
+                                    monster.getPosition());
+                            map.damageMonster(player, monster, extraDmg);
+                        }
                     }
                     // 2026-11-29 天赋系统：裂变——攻击主目标时把一段伤害分裂到附近单位。
                     // 复用 damageMonsterWithSkill 的 broadcast+damageMonster 范式，但不写回 attack.allDamage、

@@ -54,7 +54,10 @@ public enum CombatStatType {
     BLEED_RESIST("bleedResist", StackRule.ADDITIVE_CAP, "避免流血", 100),
     IGNITE_RESIST("igniteResist", StackRule.ADDITIVE_CAP, "避免点燃", 100),
     SLOW_RESIST("slowResist", StackRule.ADDITIVE_CAP, "避免冰缓", 100),
-    SHOCK_RESIST("shockResist", StackRule.ADDITIVE_CAP, "避免感电", 100);
+    SHOCK_RESIST("shockResist", StackRule.ADDITIVE_CAP, "避免感电", 100),
+    /** 2026-11-29：额外伤害（固定值，天赋+套装+潜能总和）。ADDITIVE累加、cap=0不限，
+     *  绝不进 clamp/buildExtras（否则被夹成0），Resolver 直出 getOrDefault。 */
+    EXTRA_DAMAGE("extraDamage", StackRule.ADDITIVE, "额外伤害", 0);
 
     public enum StackRule {
         ADDITIVE,

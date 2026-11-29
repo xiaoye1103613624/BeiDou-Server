@@ -51,6 +51,8 @@ public final class TalentConfig {
             case T_ASR            -> new Entry(CombatStatType.ASR_R, 10);
             case T_WEAK_RESIST    -> new Entry(CombatStatType.ASR_R, 10);
             case T_DROP           -> new Entry(CombatStatType.ITEM_DROP, 10);
+            // 额外伤害：固定点数（非%），每级 +50 点，满级10级=500。与套装/潜能按 ADDITIVE 求总和。
+            case T_EXTRA_DAMAGE   -> new Entry(CombatStatType.EXTRA_DAMAGE, 50);
             // 2026-11-29 抗性类天赋：进 CombatStatProfile.extras → 0x175 下发 → 面板显示真值。
             // 同时这些天赋在 giveDebuff/TakeDamageHandler 有对应概率判定，显示与生效同源。
             case T_BLOCK          -> new Entry(CombatStatType.BLOCK_RATE, 10);
@@ -93,6 +95,8 @@ public final class TalentConfig {
     public static final int T_BLOCK = 20;
     /** 魔力削弱：降低技能 MP 消耗（每级 10%） */
     public static final int T_MANA_DOWN = 21;
+    /** 额外伤害：每次攻击追加一段固定伤害（每级 +N 点，非百分比；N 见 get() 的 Entry）。 */
+    public static final int T_EXTRA_DAMAGE = 22;
 
     // ---- 裂变参数（2026-11-29，原生锚点 + 设计取值，见 PLAN.md）----
     /** 分裂半径 px：原生群攻 1001005 lv12 range=150、11001003 range=130 → 取 150 */
