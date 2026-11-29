@@ -34,6 +34,7 @@ public class WitchActivityConfigDO implements Serializable {
     private LocalTime miracleFrom;
     private LocalTime miracleTo;
     private Integer cycleMinutes;
+    private Date endAt;             // 活动截止时间；NULL=常驻
     private Integer enabled;
     private String remark;
     private Date createTime;

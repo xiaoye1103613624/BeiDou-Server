@@ -64,6 +64,9 @@
             <a-form-item :label="$t('witchForest.config.cycleMinutes')">
               <a-input-number v-model="configForm.cycleMinutes" :min="1" />
             </a-form-item>
+            <a-form-item :label="$t('witchForest.config.endAt')">
+              <a-date-picker v-model="configForm.endAt" show-time format="YYYY-MM-DD HH:mm:ss" allow-clear />
+            </a-form-item>
             <a-form-item :label="$t('witchForest.config.enabled')">
               <a-switch v-model="configForm.enabled" :checked-value="1" :unchecked-value="0" />
             </a-form-item>
@@ -154,6 +157,7 @@ const loadConfig = async () => {
     ...data,
     miracleFrom: data.miracleFrom || undefined,
     miracleTo: data.miracleTo || undefined,
+    endAt: data.endAt || undefined,
   } as WitchActivityConfigRecord;
 };
 const loadState = async () => {
@@ -192,7 +196,7 @@ const deleteRewardClick = async (id: number) => {
 
 const configForm = ref<WitchActivityConfigRecord>({
   cost50: 50, cost100: 100, tenDrawCount: 10,
-  miracleFrom: undefined, miracleTo: undefined, cycleMinutes: 5, enabled: 1,
+  miracleFrom: undefined, miracleTo: undefined, cycleMinutes: 5, endAt: undefined, enabled: 1,
 });
 const configSaving = ref(false);
 const saveConfigClick = async () => {

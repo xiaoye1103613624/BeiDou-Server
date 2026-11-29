@@ -165,14 +165,49 @@ public final class WitchConfigManager {
         return inWindow(LocalTime.now(), c.getMiracleFrom(), c.getMiracleTo()) ? 1 : 0;
     }
 
-    /** 距离下一个轮换周期的秒数（用于活动倒计时展示）。 */
-    public static int secondsToNextCycle() {
+    /** 活动剩余秒数（距 end_at）；NULL/过期返回 0。参考端倒计时显示 HH:MM:SS 的活动总剩余时长。 */
+    public static int secondsUntilEnd() {
         WitchActivityConfigDO c = activityConfig;
-        int cycleMin = (c == null || c.getCycleMinutes() == null) ? 5 : c.getCycleMinutes();
-        LocalTime now = LocalTime.now();
-        int elapsed = now.getHour() * 60 + now.getMinute();
-        int remainMin = cycleMin - (elapsed % cycleMin);
-        return remainMin * 60 - now.getSecond();
+        if (c == null || c.getEndAt() == null) return 0;
+        long remain = c.getEndAt().getTime() - System.currentTimeMillis();
+        return remain <= 0 ? 0 : (int) (remain / 1000L);
+    }
+
+    /** 活动是否已结束（严格语义：到期不可抽）。 */
+    public static boolean isExpired() {
+        WitchActivityConfigDO c = activityConfig;
+        return c != null && c.getEndAt() != null && c.getEndAt().getTime() <= System.currentTimeMillis();
+    }
+
+    /**
+     * 奖池预览：每个评级(0..4)取权重最高的一条作为代表道具，普通池+高级池各 5 条。
+     * 返回 {poolType,itemId,grade} 扁平三元组列表，供待抽奖格子显示「可获得奖励」。
+     */
+    public static Preview preview() {
+        java.util.List<Integer> ids = new ArrayList<>();
+        java.util.List<Integer> grades = new ArrayList<>();
+        for (int pool = 0; pool <= 1; pool++) {
+            final int p = pool;
+            for (int g = 0; g <= 4; g++) {
+                final int grade = g;
+                WitchRewardDO best = null;
+                for (WitchRewardDO r : activeRewards) {
+                    if (r.getPoolType() == null || r.getPoolType() != p) continue;
+                    if (r.getGrade() == null || r.getGrade() != grade) continue;
+                    if (r.getItemId() == null) continue;
+                    if (best == null || (r.getWeight() != null && best.getWeight() != null
+                            && r.getWeight() > best.getWeight())) best = r;
+                }
+                if (best != null) { ids.add(best.getItemId()); grades.add(grade); }
+            }
+        }
+        return new Preview(ids, grades);
+    }
+
+    public static final class Preview {
+        public final java.util.List<Integer> itemIds;
+        public final java.util.List<Integer> grades;
+        Preview(java.util.List<Integer> ids, java.util.List<Integer> gs) { itemIds = ids; grades = gs; }
     }
 
     /** 定时轮换周期（毫秒）；无配置给 5 分钟兜底。 */

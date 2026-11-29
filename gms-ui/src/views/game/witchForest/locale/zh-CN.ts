@@ -33,6 +33,7 @@ export default {
   'witchForest.config.tenDrawCount': '十连抽次数',
   'witchForest.config.miracleWindow': '奇迹时间窗口',
   'witchForest.config.cycleMinutes': '时段轮换周期(分钟)',
+  'witchForest.config.endAt': '活动截止时间(空=常驻)',
   'witchForest.config.enabled': '启用',
 
   'witchForest.column.operation': '操作',

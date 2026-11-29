@@ -33,6 +33,7 @@ export default {
   'witchForest.config.tenDrawCount': 'Ten-draw count',
   'witchForest.config.miracleWindow': 'Miracle time window',
   'witchForest.config.cycleMinutes': 'Rotation cycle (min)',
+  'witchForest.config.endAt': 'Activity end time (empty=always)',
   'witchForest.config.enabled': 'Enabled',
 
   'witchForest.column.operation': 'Operations',

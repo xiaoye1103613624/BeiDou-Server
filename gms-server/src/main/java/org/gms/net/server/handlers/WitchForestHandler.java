@@ -1,9 +1,7 @@
 /*
- * WitchForestHandler — 魔女森林抽奖（配置 DB 化 2026-11-21）。
+ * WitchForestHandler — 魔女森林抽奖（2026-11-24 完善：倒计时/奖池预览/全服广播）。
  * Wire: C->S 0x3719 [byte action: 0=OPEN,1=DRAW][byte drawType 0..3],
- *       S->C 0x371A snapshot.
- * 消耗/奖项/奇迹时间/周期全部来自 WitchConfigManager（DB 权威，Web 可配，时段轮换）。
- * 严格 DB 语义：无配置或无奖项时 DRAW 不扣券、回"暂无奖励"空结果包。
+ *       S->C 0x371A snapshot, S->C 0x371F 全服获奖广播。
  */
 package org.gms.net.server.handlers;
 
@@ -41,9 +39,14 @@ public final class WitchForestHandler implements PacketHandler {
             final int drawType = p.readByte();
             if (drawType < 0 || drawType > 3) return;
             final boolean highPool = drawType >= 2;
+            // 到期/无配置/无奖项 → 不扣券，回空结果。
+            if (WitchConfigManager.isExpired()) {
+                c.sendPacket(PacketCreator.witchForestResult(drawType, List.of(), List.of(), List.of(),
+                        player.getCashShop().getCash(CashShop.NX_CREDIT), false));
+                return;
+            }
             final int times = (drawType == 1 || drawType == 3) ? WitchConfigManager.tenDrawCount() : 1;
             final int costEach = WitchConfigManager.cost(highPool);
-            // 严格 DB 语义：无配置 / 无奖项 → 不扣券、回空结果。
             if (costEach < 0 || times <= 0 || WitchConfigManager.draw(highPool) == null) {
                 c.sendPacket(PacketCreator.witchForestResult(drawType, List.of(), List.of(), List.of(),
                         player.getCashShop().getCash(CashShop.NX_CREDIT), false));
@@ -64,13 +67,23 @@ public final class WitchForestHandler implements PacketHandler {
             boolean special = false;
             for (int i = 0; i < times; ++i) {
                 WitchRewardDO e = WitchConfigManager.draw(highPool);
-                if (e == null) break; // 极端：本轮抽奖途中配置被清空
+                if (e == null) break;
                 if (e.getQty() == null || e.getItemId() == null) continue;
                 if (InventoryManipulator.addById(c, e.getItemId(), e.getQty().shortValue())) {
                     ids.add(e.getItemId());
                     qtys.add(e.getQty());
-                    grades.add(e.getGrade() == null ? 0 : e.getGrade());
-                    if (e.getGrade() != null && e.getGrade() >= 4) special = true;
+                    int g = e.getGrade() == null ? 0 : e.getGrade();
+                    grades.add(g);
+                    if (g >= 4) special = true;
+                    // 全服广播获奖（高评级才广播，避免刷屏；对齐参考端 A+/S/SS 播报）。
+                    if (g >= 1) {
+                        try {
+                            player.getWorldServer().broadcastPacket(
+                                    PacketCreator.witchForestBroadcast(player.getName(), e.getItemId(), g, highPool));
+                        } catch (Exception ex) {
+                            log.warn("[WitchForest] broadcast failed", ex);
+                        }
+                    }
                 }
             }
             cs.gainCash(CashShop.NX_CREDIT, -total);
@@ -87,10 +100,15 @@ public final class WitchForestHandler implements PacketHandler {
     }
 
     private static void sendState(Client c, Character player) {
-        int secondsLeft = WitchConfigManager.secondsToNextCycle();
+        int secondsLeft = WitchConfigManager.secondsUntilEnd();
         int miracle = WitchConfigManager.miracleNow();
+        WitchConfigManager.Preview pv = WitchConfigManager.preview();
+        // preview() 按 pool0 的 5 档 + pool1 的 5 档顺序写入；按条目数对半拆为普通/高级。
+        int normal = pv.grades.size() / 2;
+        int advanced = pv.grades.size() - normal;
         c.sendPacket(PacketCreator.witchForestState(
-                player.getCashShop().getCash(CashShop.NX_CREDIT), getDraws(player), secondsLeft, miracle));
+                player.getCashShop().getCash(CashShop.NX_CREDIT), getDraws(player), secondsLeft, miracle,
+                pv.itemIds, pv.grades, normal, advanced));
     }
 
     private static int getDraws(Character player) {

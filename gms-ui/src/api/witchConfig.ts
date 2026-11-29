@@ -37,6 +37,7 @@ export interface WitchActivityConfigRecord {
   miracleFrom?: string; // 'HH:mm:ss'
   miracleTo?: string;
   cycleMinutes: number;        // 时段轮换周期（分钟）
+  endAt?: string;              // 活动截止时间 ISO（NULL=常驻，前端归一为 undefined）
   enabled: number;
   remark?: string;
 }
