@@ -634,9 +634,14 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
                         // 2026-11-29：额外伤害——主伤害之后追加一段固定值真伤害（天赋+套装+潜能总和）。
                         // 每目标一次（不按 hit 数放大，保持固定值语义）；isAlive 守卫避免给尸体飘字；
                         // broadcast+damageMonster 真扣血，不写回 attack.allDamage/numAttacked（规避 autoban）。
-                        int extra = player.getCombatStatProfile().extraDamage;
+                        long extra = player.getCombatStatProfile().extraDamage;
                         if (extra > 0 && monster.isAlive()) {
-                            int extraDmg = (int) Math.min((long) extra, Integer.MAX_VALUE);
+                            // 2026-11-29：伤害体系 long 化——实际追加段走 long + DamageLinesConfig.clampDamage。
+                            // 上限=min(21e硬上限, 角色突破伤害上限)；高于突破上限时实际伤害取突破上限（用户拍板）。
+                            long charCap = player.computeEffectiveDamageCap();  // 破功值+武器突破，clamp[0,21e]
+                            long extraDmg = org.gms.config.DamageLinesConfig.clampDamage(extra);
+                            extraDmg = Math.min(extraDmg, Math.max(0L, charCap));
+                            // long 重载 damageMonster(oid, long, skin) 内部 clampToInt 显示，真实值用 long。
                             map.broadcastMessage(PacketCreator.damageMonster(
                                     monster.getObjectId(), extraDmg, player.getDamageSkin()),
                                     monster.getPosition());
