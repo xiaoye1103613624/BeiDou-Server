@@ -635,16 +635,19 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
                         // 每目标一次（不按 hit 数放大，保持固定值语义）；isAlive 守卫避免给尸体飘字；
                         // broadcast+damageMonster 真扣血，不写回 attack.allDamage/numAttacked（规避 autoban）。
                         long extra = player.getCombatStatProfile().extraDamage;
-                        if (extra > 0 && monster.isAlive()) {
-                            // 2026-11-29：伤害体系 long 化——实际追加段走 long + DamageLinesConfig.clampDamage。
+                        // 2026-11-29 修复：去掉 isAlive() 守卫——主伤害一击杀怪后 isAlive=false 会吞掉额外段，
+                        // 导致"额外伤害有值却只有一段飘字"。额外段是独立一段伤害，怪死也照发飘字。
+                        if (extra > 0) {
+                            // 伤害体系 long 化——实际追加段走 long + DamageLinesConfig.clampDamage。
                             // 上限=min(21e硬上限, 角色突破伤害上限)；高于突破上限时实际伤害取突破上限（用户拍板）。
                             long charCap = player.computeEffectiveDamageCap();  // 破功值+武器突破，clamp[0,21e]
                             long extraDmg = org.gms.config.DamageLinesConfig.clampDamage(extra);
                             extraDmg = Math.min(extraDmg, Math.max(0L, charCap));
-                            // long 重载 damageMonster(oid, long, skin) 内部 clampToInt 显示，真实值用 long。
+                            // 广播飘字：带位置参数，客户端按 oid 找头坐标（死亡动画期间 oid 仍在，能显示）。
                             map.broadcastMessage(PacketCreator.damageMonster(
                                     monster.getObjectId(), extraDmg, player.getDamageSkin()),
                                     monster.getPosition());
+                            // 真扣血：damageMonster 内部自带 isAlive 守卫，死怪不再重复扣血，安全。
                             map.damageMonster(player, monster, extraDmg);
                         }
                     }
