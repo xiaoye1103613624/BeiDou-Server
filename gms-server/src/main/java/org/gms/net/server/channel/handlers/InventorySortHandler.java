@@ -337,7 +337,14 @@ public final class InventorySortHandler extends AbstractPacketHandler {
             inventory.unlockInventory();
         }
 
-        c.sendPacket(PacketCreator.modifyInventory(true, mods));
+        // modifyInventory 的条目数由 PacketCreator 写在**单字节**里（原生协议字段）。
+        // 上限×2 后单栏可到 192 格，整理一次产生 2×N 条 mod（remove+add）最多 384 条，
+        // 超过 255 会回绕、128..255 被客户端旧的有符号读取当负数 → 整理"无反应/只动一半"。
+        // 按 100 条一批拆分下发（留足不用满 127/255 的安全余量），保证每包 count 合法。
+        for (int from = 0; from < mods.size(); from += 100) {
+            int to = Math.min(from + 100, mods.size());
+            c.sendPacket(PacketCreator.modifyInventory(true, new ArrayList<>(mods.subList(from, to))));
+        }
         c.sendPacket(PacketCreator.finishedSort2(invType));
         c.sendPacket(PacketCreator.enableActions());
     }

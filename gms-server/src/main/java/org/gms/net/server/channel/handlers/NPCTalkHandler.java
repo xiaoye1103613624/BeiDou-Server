@@ -66,8 +66,10 @@ public final class NPCTalkHandler extends AbstractPacketHandler {
             if (npc.getId() == NpcId.DUEY) {
                 DueyProcessor.dueySendTalk(c, false);
             } else {
+                // 2026-11-28：对话已开着时收到重复 NPC_TALK（双击的第二包）——
+                // 静默忽略，不再 enableActions()。原实现发 enableActions() 会取消
+                // 第一包刚开的对话，表现为「双击半天才弹出/打不开」。
                 if (c.getCM() != null || c.getQM() != null) {
-                    c.sendPacket(PacketCreator.enableActions());
                     return;
                 }
 

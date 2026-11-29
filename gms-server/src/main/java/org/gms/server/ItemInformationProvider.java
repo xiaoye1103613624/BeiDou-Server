@@ -346,6 +346,17 @@ public class ItemInformationProvider {
         return ids;
     }
 
+    /**
+     * 装备角色美术存在性校验（!item 发放前门禁）。
+     * 装备图标来自 Character/&lt;folder&gt;/&lt;0+id&gt;.img；服务端有 String 名却没有这份
+     * 资源时，客户端会显示「有名字没图标」的装备（例如无美术的 11133xx 戒指）。
+     * 复用 getItemData 的既有查找（itemData + equipData 两条路径，含现金装备），
+     * 不新增第二套口径；GM 命令非热点路径，无需缓存。
+     */
+    public boolean hasEquipArt(int itemId) {
+        return itemId > 0 && getItemData(itemId) != null;
+    }
+
     /** Load Character/{folder}/{0#######}.img directly (O(1)). */
     public Data getEquipDataInFolder(String folder, int itemId) {
         if (folder == null || folder.isBlank() || itemId <= 0) {
@@ -1955,6 +1966,24 @@ public class ItemInformationProvider {
         return itemz;
     }
 
+    /**
+     * 槽位拒绝文案（2026-11-25，对齐 197 MapleInventoryManipulator.equip():1031/1036/1041）。
+     * 只按目标 BodyPart 给出对应中文提示；197 用 -5001..-5003 表示图腾位、
+     * -33 口袋、-36 徽章，s9 wire 为 -55..-58/-33/-54，故两套都识别，兼容存量。
+     */
+    private static String slotRejectionHint(int dst) {
+        if (dst >= -58 && dst <= -55 || dst >= -5003 && dst <= -5001) {
+            return "无法将此装备佩戴这个地方，该位置只能装备图腾道具";
+        }
+        if (dst == -33) {
+            return "无法将此装备佩戴这个地方，该位置只能装备口袋物品道具";
+        }
+        if (dst == -54 || dst == -36) {
+            return "无法将此装备佩戴这个地方，该位置只能装备徽章道具";
+        }
+        return "无法佩带此物品";
+    }
+
     public boolean canWearEquipment(Character chr, Equip equip, int dst) {
         int id = equip.getItemId();
 
@@ -1967,6 +1996,11 @@ public class ItemInformationProvider {
         if (!EquipSlot.getFromTextSlot(islot).isAllowed(dst, isCash(id))) {
             equip.wear(false);
             String itemName = ItemInformationProvider.getInstance().getName(equip.getItemId());
+            // 2026-11-25：对齐 197 MapleInventoryManipulator.equip():1031/1036/1041
+            // ——槽位放错时给玩家可读提示（s9 移植时只剩 GM 黄字 + PACKET_EDIT + log，
+            // 玩家端毫无反馈）。按目标槽分流文案；未知槽位给通用提示，不暴露 wire 数字。
+            String slotHint = slotRejectionHint(dst);
+            chr.dropMessage(1, slotHint);
             Server.getInstance().broadcastGMMessage(chr.getWorld(), PacketCreator.sendYellowTip("[Warning]: " + chr.getName() + " tried to equip " + itemName + " into slot " + dst + "."));
             AutobanFactory.PACKET_EDIT.alert(chr, chr.getName() + " tried to forcibly equip an item.");
             log.warn("Chr {} tried to equip {} into slot {}", chr.getName(), itemName, dst);
@@ -2019,6 +2053,10 @@ public class ItemInformationProvider {
 
         if (i > 0) {
             equip.wear(false);
+            // 2026-11-25：对齐 197 穿戴属性不足反馈（197 canEquip 失败后
+            // MapleInventoryManipulator.equip():1003-1008 至少给人气提示）。
+            // s9 此前静默 return，玩家双击无任何反应。给一条通用可读提示。
+            chr.dropMessage(1, "你的属性或等级不足以装备此物品。");
             return false;
         }
         equip.wear(true);

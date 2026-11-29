@@ -731,9 +731,25 @@ public class InventoryManipulator {
         if (source == null) {
             return;
         }
+        // 2026-11-26 一次性全修：客户端背包视图与服务端库存不一致时，
+        // 客户端 find_free_slot 报的 dest 在服务端可能已被占用（实测角色1：
+        // 客户端认为 101/102 空，服务端 1..104 全满）。旧守卫
+        // `target != null && src <= 0`（src 卸下恒为负）会无条件命中 →
+        // getInventoryFull + return，导致所有双击/拖拽卸下静默失败。
+        // 对齐 197 原意（防止把物品塞进已被占用的装备槽），但改为：
+        // 目标位被占时，服务端自选一个真正的空位落装；确实满背包才拒绝。
+        // 落位通过下方 ModifyInventory(2, source, src) 回传真实 position，
+        // 客户端会同步，不依赖它原先报的 dst。
         if (target != null && src <= 0) {
-            c.sendPacket(PacketCreator.getInventoryFull());
-            return;
+            short freeSlot = eqpInv.getNextFreeSlot();
+            if (freeSlot < 0) {
+                c.sendPacket(PacketCreator.getInventoryFull());
+                return;
+            }
+            dst = freeSlot;
+            target = null;
+            log.info("[UnequipFix] 客户端报的dest被占，服务端改落空位: chr={}, src={}, itemId={}, newDst={}",
+                     chr.getName(), src, source.getItemId(), dst);
         }
 
         eqpdInv.lockInventory();
