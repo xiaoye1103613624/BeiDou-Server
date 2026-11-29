@@ -65,4 +65,11 @@ public class SideMenuController {
     public ResultBody<Object> icons(@PathVariable("v") String v) {
         return ResultBody.success(sideMenuService.iconKeys());
     }
+
+    @Tag(name = "/sideMenu/" + ApiConstant.LATEST)
+    @Operation(summary = "可绑定 NPC 脚本列表（scripts/npc 数字文件名 → NpcScript.arg）")
+    @GetMapping("/{v}/npc-script/list")
+    public ResultBody<Object> npcScripts(@PathVariable("v") String v) {
+        return ResultBody.success(sideMenuService.listNpcScripts());
+    }
 }

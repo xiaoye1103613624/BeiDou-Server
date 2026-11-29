@@ -184,6 +184,26 @@ const GAME: AppRouteRecordRaw = {
         roles: ['admin'],
       },
     },
+    {
+      path: 'dailyCheckinConfig',
+      name: 'dailyCheckinConfig',
+      component: () => import('@/views/game/dailyCheckinConfig/index.vue'),
+      meta: {
+        locale: 'menu.game.dailyCheckinConfig',
+        requiresAuth: true,
+        roles: ['admin'],
+      },
+    },
+    {
+      path: 'dailyGiftConfig',
+      name: 'dailyGiftConfig',
+      component: () => import('@/views/game/dailyGiftConfig/index.vue'),
+      meta: {
+        locale: 'menu.game.dailyGiftConfig',
+        requiresAuth: true,
+        roles: ['admin'],
+      },
+    },
   ],
 };
 

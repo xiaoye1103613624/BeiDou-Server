@@ -15,6 +15,8 @@ import weather from '@/views/game/weather/locale/zh-CN';
 import weatherElement from '@/views/game/weatherElement/locale/zh-CN';
 import witchForest from '@/views/game/witchForest/locale/zh-CN';
 import breakthroughStone from '@/views/game/breakthroughStone/locale/zh-CN';
+import dailyCheckinConfig from '@/views/game/dailyCheckinConfig/locale/zh-CN';
+import dailyGiftConfig from '@/views/game/dailyGiftConfig/locale/zh-CN';
 import lowCodeScript from '@/views/game/lowCodeScript/locale/zh-CN';
 import sideMenu from '@/views/game/sideMenu/locale/zh-CN';
 import clientPath from '@/views/client/path/locale/zh-CN';
@@ -91,6 +93,8 @@ export default {
   ...weather,
   ...witchForest,
   ...breakthroughStone,
+  ...dailyCheckinConfig,
+  ...dailyGiftConfig,
   ...weatherElement,
   ...lowCodeScript,
   ...sideMenu,

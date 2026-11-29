@@ -4,9 +4,12 @@ import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.gms.dao.entity.SideMenuDO;
 import org.gms.dao.mapper.SideMenuMapper;
+import org.gms.util.RuntimePaths;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.LinkedHashMap;
@@ -54,36 +57,27 @@ public class SideMenuService {
      */
     public String defaultSeedJson() {
         StringBuilder j = new StringBuilder();
-        j.append("{\"schemaVersion\":1,\"revision\":1,\"features\":[],\"icons\":[],\"items\":[");
-        // root leaf
-        j.append(item("leaf_quest", null, "leaf", "任务", "EventList", 5, "Builtin", "questlog"));
-        // root folders
-        // 4 个目录用 4 张不同的现有本地图标，避免「成员图标都一样」。
-        // 本地可用 PNG 仅 6 张：book/bulb/star/checkin/damagerank/colorprism。
-        j.append(',').append(item("folder_daily", null, "folder", "日常", "Daily", 10, "Builtin", ""));       // bulb
-        j.append(',').append(item("folder_combat", null, "folder", "战斗", "GalaxyStar", 20, "Builtin", "")); // star
-        j.append(',').append(item("folder_event", null, "folder", "活动", "dailyGift", 30, "Builtin", ""));   // star(活动)
-        j.append(',').append(item("folder_tools", null, "folder", "工具", "Content", 40, "Builtin", ""));    // book
+        j.append("{\"schemaVersion\":1,\"revision\":3,\"features\":[],\"icons\":[],\"items\":[");
+        // 有原生快捷键的入口不挂侧栏：任务(J)/活动(V)/勋章/世界地图/怪物手册等。
+        j.append(item("folder_daily", null, "folder", "日常", "Daily", 10, "Builtin", ""));
+        j.append(',').append(item("folder_combat", null, "folder", "战斗", "GalaxyStar", 20, "Builtin", ""));
+        j.append(',').append(item("folder_event", null, "folder", "活动", "dailyGift", 30, "Builtin", ""));
+        j.append(',').append(item("folder_tools", null, "folder", "工具", "Content", 40, "Builtin", ""));
         // 日常
         j.append(',').append(item("leaf_checkin", "folder_daily", "leaf", "每日签到", "attendance", 10, "Builtin", "dailycheckin"));
         j.append(',').append(item("leaf_dailygift", "folder_daily", "leaf", "每日礼物", "dailyGift", 20, "Builtin", "dailygift"));
-        j.append(',').append(item("leaf_event", "folder_daily", "leaf", "活动", "EventList", 30, "Builtin", "event"));
-        j.append(',').append(item("leaf_medal", "folder_daily", "leaf", "勋章", "Achieve", 40, "Builtin", "medal"));
         // 战斗
         j.append(',').append(item("leaf_dpt", "folder_combat", "leaf", "伤害统计", "GalaxyStar", 10, "Builtin", "damagerank"));
         j.append(',').append(item("leaf_witch", "folder_combat", "leaf", "魔女森林", "Absolute", 20, "Builtin", "witchforest"));
         j.append(',').append(item("leaf_breakthrough", "folder_combat", "leaf", "突破石", "collection", 30, "Builtin", "breakthroughstone"));
         j.append(',').append(item("leaf_enhance", "folder_combat", "leaf", "强化", "Content", 40, "Builtin", "enhance"));
-        // 伤害皮肤选择（原生移植 2026-11-23）
         j.append(',').append(item("leaf_damageskin", "folder_combat", "leaf", "伤害皮肤", "19thEvent", 50, "Builtin", "damageskin"));
         // 活动
         j.append(',').append(item("leaf_cashwin", "folder_event", "leaf", "现金商店窗", "19thEvent", 10, "Builtin", "windowcashshop"));
         j.append(',').append(item("leaf_emoticon", "folder_event", "leaf", "聊天表情", "13thBalloon", 20, "Builtin", "chatemoticon"));
         j.append(',').append(item("leaf_mystic", "folder_event", "leaf", "神秘徽章", "mapleHelper", 30, "Builtin", "mysticbadge"));
-        // 工具（只保留侧栏专属/无原生快捷键的入口；世界地图/地图信息/怪物卡片
-        // 由 KeyAction.WORLDMAP / MONSTERBOOK 原生快捷键呼出，不重复挂侧栏）
+        // 工具（侧栏专属 / 扩展）
         j.append(',').append(item("leaf_dye", "folder_tools", "leaf", "装备染色", "mapleStyle", 10, "Builtin", "colorprism"));
-        // 三扩展原生移植（2026-11-23）
         j.append(',').append(item("leaf_beauty", "folder_tools", "leaf", "美容院", "mapleStyle", 90, "Builtin", "beautysalon"));
         j.append(',').append(item("leaf_anvil", "folder_tools", "leaf", "融合外观", "Anvil", 100, "Builtin", "fusionanvil"));
         j.append("]}");
@@ -146,19 +140,18 @@ public class SideMenuService {
         client.sendPacket(org.gms.util.PacketCreator.sideMenuSync(rev, json));
     }
 
-    /** 绑定下拉：可挂载的内置功能 id/title（与客户端 FeatureRegistry 对齐）。 */
+    /**
+     * 绑定下拉：可挂载内置功能（排除自带快捷键的原生入口，避免与 KeyConfig 重复）。
+     * 有键不挂：questlog/event/medal/worldmap/monsterbook/option/sys/game/equip 等。
+     */
     public List<Map<String, Object>> bindableFeatures() {
         String[][] ids = {
-                {"questlog", "任务日志"}, {"event", "活动"}, {"dailygift", "每日礼物"},
+                {"dailygift", "每日礼物"},
                 {"damagerank", "伤害统计"}, {"dailycheckin", "每日签到"},
                 {"colorprism", "装备染色"}, {"witchforest", "魔女森林"},
                 {"breakthroughstone", "突破石"}, {"enhance", "强化"},
-                {"alliance", "联盟"}, {"chatemoticon", "聊天表情"}, {"mysticbadge", "神秘徽章"},
-                {"medal", "勋章"}, {"family", "家族"}, {"maker", "专业技术"},
-                {"worldmap", "世界地图"}, {"mapinfo", "地图信息"},
-                {"monsterbook", "怪物卡片"}, {"windowcashshop", "现金商店窗"},
-                {"optionmenu", "选项菜单"}, {"sysopt", "系统设置"}, {"gameopt", "游戏设置"},
-                // 三扩展原生移植（2026-11-23）：均已实现
+                {"chatemoticon", "聊天表情"}, {"mysticbadge", "神秘徽章"},
+                {"windowcashshop", "现金商店窗"},
                 {"damageskin", "伤害皮肤"}, {"beautysalon", "美容院"}, {"fusionanvil", "融合外观"}
         };
         List<Map<String, Object>> out = new ArrayList<>();
@@ -166,19 +159,56 @@ public class SideMenuService {
             Map<String, Object> f = new LinkedHashMap<>();
             f.put("id", e[0]);
             f.put("title", e[1]);
-            f.put("enabled", e.length < 3 || "1".equals(e[2]));
+            f.put("enabled", true);
             out.add(f);
         }
         return out;
     }
 
-    /** 可选图标 key（与客户端 LocalFrameButton/ICON 分组对齐）。 */
+    /** 可选图标 key（与 ICON 1..21 + Anvil 对齐）。 */
     public List<String> iconKeys() {
         List<String> keys = new ArrayList<>();
-        String[] arr = {"GalaxyStar", "EventList", "Daily", "dailyGift", "Content",
-                "attendance", "Achieve", "collection", "mapleHelper", "Xmas",
-                "Absolute", "19thEvent", "13thBalloon", "mapleStyle", "mapleAlarm", "itemCollection", "Anvil"};
+        String[] arr = {
+                "GalaxyStar", "EventList", "Event", "Daily", "dailyGift", "Content",
+                "collection", "attendance", "advRemaster", "Achieve", "Absolute",
+                "19thEvent", "17thEvent", "13thBalloon", "itemCollection", "mapleHelper",
+                "mapleStyle", "mapleAlarm", "PL_2018CNY", "wz2_UEvent", "Xmas", "Anvil"
+        };
         for (String k : arr) keys.add(k);
         return keys;
+    }
+
+    /**
+     * 可绑定 NPC 脚本列表：扫描 scripts/npc 下数字文件名（如 1002000.js → id=1002000）。
+     * Web NpcScript 绑定时用；客户端 arg 填 npcId 或 npcId:shop。
+     */
+    public List<Map<String, Object>> listNpcScripts() {
+        List<Map<String, Object>> out = new ArrayList<>();
+        try {
+            Path npcDir = RuntimePaths.getScriptsHome().resolve("npc");
+            if (!Files.isDirectory(npcDir)) {
+                log.warn("[side-menu] scripts/npc missing: {}", npcDir);
+                return out;
+            }
+            try (var stream = Files.list(npcDir)) {
+                stream.filter(Files::isRegularFile)
+                        .map(p -> p.getFileName().toString())
+                        .filter(n -> n.endsWith(".js") || n.endsWith(".ts"))
+                        .sorted()
+                        .forEach(name -> {
+                            String stem = name.substring(0, name.lastIndexOf('.'));
+                            // 仅数字 npcId；命名脚本仍可手填
+                            if (!stem.matches("\\d+")) return;
+                            Map<String, Object> row = new LinkedHashMap<>();
+                            row.put("id", stem);
+                            row.put("file", name);
+                            row.put("label", stem + " (" + name + ")");
+                            out.add(row);
+                        });
+            }
+        } catch (Exception e) {
+            log.warn("[side-menu] listNpcScripts failed: {}", e.toString());
+        }
+        return out;
     }
 }

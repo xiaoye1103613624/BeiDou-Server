@@ -21,6 +21,10 @@ export interface SideMenuItem {
   order: number;
   action: 'Builtin' | 'NpcScript' | 'ChatCmd';
   arg: string;
+  /** 192 语义：有更新（NORMAL 也循环 Notify 帧 + 角标） */
+  hasUpdate?: boolean;
+  /** 有子项时显示展开箭头 */
+  showArrow?: boolean;
 }
 
 export interface SideMenuDocument {
@@ -56,4 +60,15 @@ export function listBindableFeatures() {
 
 export function listIconKeys() {
   return axios.get<string[]>('/sideMenu/v1/icon/list');
+}
+
+/** NPC 脚本绑定选项：scripts/npc/{id}.js */
+export interface NpcScriptOption {
+  id: string;
+  file: string;
+  label: string;
+}
+
+export function listNpcScripts() {
+  return axios.get<NpcScriptOption[]>('/sideMenu/v1/npc-script/list');
 }

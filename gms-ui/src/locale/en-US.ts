@@ -15,6 +15,8 @@ import weather from '@/views/game/weather/locale/en-US';
 import weatherElement from '@/views/game/weatherElement/locale/en-US';
 import witchForest from '@/views/game/witchForest/locale/en-US';
 import breakthroughStone from '@/views/game/breakthroughStone/locale/en-US';
+import dailyCheckinConfig from '@/views/game/dailyCheckinConfig/locale/en-US';
+import dailyGiftConfig from '@/views/game/dailyGiftConfig/locale/en-US';
 import lowCodeScript from '@/views/game/lowCodeScript/locale/en-US';
 import sideMenu from '@/views/game/sideMenu/locale/en-US';
 import clientPath from '@/views/client/path/locale/en-US';
@@ -88,6 +90,8 @@ export default {
   ...weather,
   ...witchForest,
   ...breakthroughStone,
+  ...dailyCheckinConfig,
+  ...dailyGiftConfig,
   ...weatherElement,
   ...lowCodeScript,
   ...sideMenu,
