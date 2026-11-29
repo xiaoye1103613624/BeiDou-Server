@@ -51,8 +51,14 @@ public final class TalentConfig {
             case T_ASR            -> new Entry(CombatStatType.ASR_R, 10);
             case T_WEAK_RESIST    -> new Entry(CombatStatType.ASR_R, 10);
             case T_DROP           -> new Entry(CombatStatType.ITEM_DROP, 10);
+            // 2026-11-29 抗性类天赋：进 CombatStatProfile.extras → 0x175 下发 → 面板显示真值。
+            // 同时这些天赋在 giveDebuff/TakeDamageHandler 有对应概率判定，显示与生效同源。
+            case T_BLOCK          -> new Entry(CombatStatType.BLOCK_RATE, 10);
+            case T_STUN_IMMUNE    -> new Entry(CombatStatType.STUN_RESIST, 10);
+            // 其余病种天赋(封印/黑暗/虚幻/魅惑)底图无对应标签位，只走 giveDebuff 概率判定，
+            // 不塞进 extras 避免"张冠李戴"显示到错误的抗性格。
             // T_RIFT(裂变)不再是自身增伤(DAM_R)，改为独立分裂通道（见 AbstractDealDamageHandler），避免双算。
-            default -> null;  // 非面板类天赋不在本表，由独立通道处理
+            default -> null;  // 其余非面板类天赋由独立通道处理
         };
     }
 
