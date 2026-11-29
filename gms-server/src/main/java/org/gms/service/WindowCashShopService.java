@@ -20,6 +20,7 @@ import org.gms.server.cashshop.CashShopCatalog;
 import org.gms.server.cashshop.CashShopClickType;
 import org.gms.server.cashshop.CashShopItemNames;
 import org.gms.server.cashshop.CashShopTaxonomy;
+import org.gms.server.cashshop.ClientDataPath;
 import org.gms.server.cashshop.CashShopWindowPackets;
 import org.gms.server.cashshop.InventorySlotCashItems;
 import org.gms.util.RequireUtil;
@@ -30,6 +31,9 @@ import org.springframework.util.StringUtils;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.DirectoryStream;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.Date;
@@ -760,20 +764,128 @@ public class WindowCashShopService {
     @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> seedMountCatalog() {
         final Map<String, Object> tree = ensureMountCategoryTree();
+        final int bodyCatId = ((Number) tree.get("body")).intValue();
+        final int eqCatId = ((Number) tree.get("eq")).intValue();
+        final int useCatId = ((Number) tree.get("use")).intValue();
+
+        final Set<Integer> mountIds = new LinkedHashSet<>();
+        final Set<Integer> saddleIds = new LinkedHashSet<>();
+        final Set<Integer> useIds = new LinkedHashSet<>();
+        for (Integer id : collectTamingMobItemIds()) {
+            final int type = CashShopTaxonomy.itemTypePrefix(id);
+            if (type == 190) mountIds.add(id);
+            else if (type == 191) saddleIds.add(id);
+        }
+        useIds.addAll(collectMountUseItemIds());
+
+        int saved = 0, linked = 0, skipped = 0, unlinkedWrong = 0;
+        unlinkedWrong += unlinkMountIdsFromForeignCategories(mountIds, bodyCatId);
+        unlinkedWrong += unlinkMountIdsFromForeignCategories(saddleIds, eqCatId);
+        unlinkedWrong += unlinkMountIdsFromForeignCategories(useIds, useCatId);
+        for (Integer itemId : mountIds) { int[] r = upsertMountItem(itemId, bodyCatId, linked); saved += r[0]; linked += r[1]; skipped += r[2]; }
+        for (Integer itemId : saddleIds) { int[] r = upsertMountItem(itemId, eqCatId, linked); saved += r[0]; linked += r[1]; skipped += r[2]; }
+        for (Integer itemId : useIds)   { int[] r = upsertMountItem(itemId, useCatId, linked); saved += r[0]; linked += r[1]; skipped += r[2]; }
+
         final boolean reloaded = loadFromDbIntoMemory();
         final Map<String, Object> out = new LinkedHashMap<>();
         out.put("mountTree", tree);
-        out.put("mountIds", 0);
-        out.put("saddleIds", 0);
-        out.put("useIds", 0);
-        out.put("saved", 0);
-        out.put("linked", 0);
-        out.put("skipped", 0);
-        out.put("unlinkedWrong", 0);
+        out.put("mountIds", mountIds.size());
+        out.put("saddleIds", saddleIds.size());
+        out.put("useIds", useIds.size());
+        out.put("saved", saved);
+        out.put("linked", linked);
+        out.put("skipped", skipped);
+        out.put("unlinkedWrong", unlinkedWrong);
         out.put("catalogReloaded", reloaded);
-        out.put("message", "S9 未开放坐骑 WZ 扫描灌货：仅创建分类树，待 WZ 扫描 API 移植后补回");
-        log.info("[windowCashShop] seedMountCatalog (S9 stub): tree={} reloaded={}", tree, reloaded);
+        log.info("[windowCashShop] seedMountCatalog mounts={} saddles={} use={} saved={} linked={} skipped={}",
+                mountIds.size(), saddleIds.size(), useIds.size(), saved, linked, skipped);
         return out;
+    }
+
+    private int[] upsertMountItem(int itemId, int categoryId, int linkSort) {
+        try {
+            saveItem(XyCashShopItemDO.builder()
+                    .itemId(itemId)
+                    .price(CashShopTaxonomy.mountDefaultPrice(itemId))
+                    .count(1).period(0).gender(2).enabled(1)
+                    .remark("mount-seed").build(), false);
+            linkItem(categoryId, itemId, linkSort, 1);
+            return new int[]{1, 1, 0};
+        } catch (Exception e) {
+            log.warn("[windowCashShop] seedMount item {} skip: {}", itemId, e.toString());
+            return new int[]{0, 0, 1};
+        }
+    }
+
+    private int unlinkMountIdsFromForeignCategories(Set<Integer> itemIds, int keepCategoryId) {
+        if (itemIds == null || itemIds.isEmpty()) return 0;
+        int removed = 0;
+        for (Integer itemId : itemIds) {
+            List<XyCashShopCategoryItemDO> links = categoryItemMapper.selectListByQuery(
+                    QueryWrapper.create().eq("item_id", itemId));
+            for (XyCashShopCategoryItemDO link : links) {
+                if (link.getCategoryId() != null && !link.getCategoryId().equals(keepCategoryId)) {
+                    categoryItemMapper.deleteByQuery(QueryWrapper.create()
+                            .eq("category_id", link.getCategoryId()).eq("item_id", itemId));
+                    removed++;
+                }
+            }
+        }
+        return removed;
+    }
+
+    /** 收集 190/191：客户端 Data/Character/TamingMob + 服务端 wz(-zh-CN)/Character.wz/TamingMob */
+    private Set<Integer> collectTamingMobItemIds() {
+        final Set<Integer> ids = new LinkedHashSet<>();
+        ClientDataPath.resolve().ifPresent(root ->
+                ids.addAll(scanTamingMobDir(root.resolve("Character").resolve("TamingMob"), "*.img")));
+        for (Path wzRoot : serverWzRoots()) {
+            ids.addAll(scanTamingMobDir(wzRoot.resolve("Character.wz").resolve("TamingMob"), "*.img.xml"));
+            ids.addAll(scanTamingMobDir(wzRoot.resolve("Character").resolve("TamingMob"), "*.img"));
+        }
+        return ids;
+    }
+
+    private Set<Integer> collectMountUseItemIds() {
+        final Set<Integer> ids = new LinkedHashSet<>();
+        try {
+            ItemInformationProvider ii = ItemInformationProvider.getInstance();
+            for (Integer id : ii.listIdsInItemPack("Consume", 226)) {
+                if (id != null && CashShopTaxonomy.itemTypePrefix(id) == 226) ids.add(id);
+            }
+        } catch (Exception e) {
+            log.warn("[windowCashShop] list Consume/226 failed: {}", e.toString());
+        }
+        if (ids.isEmpty()) ids.add(2260000);
+        return ids;
+    }
+
+    private List<Path> serverWzRoots() {
+        final List<Path> roots = new ArrayList<>();
+        final Path cwd = Path.of(System.getProperty("user.dir", ".")).toAbsolutePath().normalize();
+        for (Path base : new Path[]{cwd, cwd.resolve("gms-server")}) {
+            for (String name : new String[]{"wz-zh-CN", "wz"}) {
+                Path p = base.resolve(name);
+                if (Files.isDirectory(p) && !roots.contains(p)) roots.add(p);
+            }
+        }
+        return roots;
+    }
+
+    private Set<Integer> scanTamingMobDir(Path dir, String glob) {
+        final Set<Integer> ids = new LinkedHashSet<>();
+        if (dir == null || !Files.isDirectory(dir)) return ids;
+        try (DirectoryStream<Path> stream = Files.newDirectoryStream(dir, glob)) {
+            for (Path file : stream) {
+                Integer id = CashShopTaxonomy.parseImgItemId(
+                        file.getFileName() != null ? file.getFileName().toString() : null);
+                if (id != null && CashShopTaxonomy.isMountCatalogItem(id)
+                        && CashShopTaxonomy.itemTypePrefix(id) != 226) ids.add(id);
+            }
+        } catch (IOException e) {
+            log.warn("[windowCashShop] scan TamingMob {} failed: {}", dir, e.toString());
+        }
+        return ids;
     }
 
     private Map<String, Object> ensureCategory(String name, Integer parentId, int sort, int enabled,
