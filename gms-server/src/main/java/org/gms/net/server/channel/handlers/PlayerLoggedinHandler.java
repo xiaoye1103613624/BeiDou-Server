@@ -248,7 +248,13 @@ public final class PlayerLoggedinHandler extends AbstractPacketHandler {
             } catch (Exception ignored) {
                 // 染色同步失败不影响登录
             }
-            // 战斗面板属性 0x175：登录时下发一次（Profile 由 updateLocalStats 已刷新）
+            // 2026-11-29 修复：combatStatProfile 初始为 EMPTY，需显式 refresh 才聚合
+            // 套装/潜能/天赋等真实来源。原登录流程只发 0x175 却没 refresh → 下发全 0，
+            // 客户端看到伤害/暴击/抗性全空。先 refresh 再发，保证首登/重登属性为真值。
+            try {
+                player.refreshCombatProfile();
+            } catch (Exception ignored) {
+            }
             try {
                 player.sendCombatPanelStats();
             } catch (Exception ignored) {

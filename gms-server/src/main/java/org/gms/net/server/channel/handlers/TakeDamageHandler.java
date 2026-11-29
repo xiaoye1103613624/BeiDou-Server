@@ -260,6 +260,25 @@ public final class TakeDamageHandler extends AbstractPacketHandler {
                         attacker.aggroMonsterDamage(chr, bouncedamage);
                         chr.dptOnDamage(chr.getBuffSource(BuffStat.POWERGUARD), bouncedamage);
                     }
+                    // 2026-11-29 天赋系统：精神之甲——受伤按伤害比例反弹给攻击者（每级 10%）。
+                    // 纯反弹，不像 POWERGUARD 那样减自身伤害；封顶避免一击秒杀 boss。
+                    try {
+                        int armorLv = chr.getTalentLevels().getOrDefault(
+                                org.gms.combat.provider.TalentConfig.T_SPIRIT_ARMOR, 0);
+                        if (armorLv > 0 && damage > 0) {
+                            int bounce = Math.min(
+                                    (int) (damage * 0.10 * armorLv),
+                                    Math.max(1, attacker.getMaxHp() / 20));
+                            if (bounce > 0) {
+                                map.damageMonster(chr, attacker, bounce);
+                                map.broadcastMessage(chr,
+                                        PacketCreator.damageMonster(oid, bounce, chr.getDamageSkin()), false, true);
+                                attacker.aggroMonsterDamage(chr, bounce);
+                            }
+                        }
+                    } catch (Throwable ignored) {
+                        // 天赋未就绪时跳过
+                    }
                     StatEffect bPressure = chr.getBuffEffect(BuffStat.BODY_PRESSURE); // thanks Atoot for noticing an issue on Body Pressure neutralise
                     if (bPressure != null) {
                         Skill skill = SkillFactory.getSkill(Aran.BODY_PRESSURE);
@@ -308,6 +327,32 @@ public final class TakeDamageHandler extends AbstractPacketHandler {
                     // 启动早期 profile 未就绪时跳过，不影响原有结算路径
                 }
             }
+            // 2026-11-29 天赋系统：格挡率——概率格挡本次伤害（每级 10%，满级必格挡）。
+            // 类似 miss 但独立判定：格挡成功则本次伤害归零。
+            try {
+                int blockLv = chr.getTalentLevels().getOrDefault(
+                        org.gms.combat.provider.TalentConfig.T_BLOCK, 0);
+                int blockRate = blockLv * 10;
+                if (blockRate >= 100 || (blockRate > 0 && Randomizer.rand(0, 99) < blockRate)) {
+                    damage = 0;
+                }
+            } catch (Throwable ignored) {
+                // 天赋未就绪时跳过
+            }
+            // 2026-11-29 天赋系统：死丽而生——一定概率免疫死亡。
+            // 本次伤害足以致死时，按天赋等级×10% 概率把伤害压制到 hp-1（保底1血）。
+            try {
+                int deathImmune = chr.getTalentLevels().getOrDefault(
+                        org.gms.combat.provider.TalentConfig.T_DEATH_IMMUNE, 0);
+                if (deathImmune > 0 && damage >= chr.getHp() && chr.getHp() > 0) {
+                    int resist = deathImmune * 10;  // 每级 +10%，满级100%
+                    if (resist >= 100 || org.gms.util.Randomizer.rand(0, 99) < resist) {
+                        damage = chr.getHp() - 1;
+                    }
+                }
+            } catch (Throwable ignored) {
+                // 天赋未就绪时跳过
+            }
             Integer mesoguard = chr.getBuffedValue(BuffStat.MESOGUARD);
             if (chr.getBuffedValue(BuffStat.MAGIC_GUARD) != null && mpattack == 0) {
                 int mploss = (int) (damage * (chr.getBuffedValue(BuffStat.MAGIC_GUARD).doubleValue() / 100.0));
@@ -335,6 +380,18 @@ public final class TakeDamageHandler extends AbstractPacketHandler {
                     chr.decreaseBattleshipHp(damage);
                 }
                 chr.addMPHP(-damage, -mpattack);
+            }
+            // 2026-11-29 天赋系统：痛苦训练——将角色受到的伤害转化为经验值。
+            // 按天赋等级给经验（每级折算 10% 伤害为经验），独立于掉落/经验券倍率。
+            try {
+                int painTraining = chr.getTalentLevels().getOrDefault(
+                        org.gms.combat.provider.TalentConfig.T_PAIN_TRAINING, 0);
+                if (painTraining > 0 && damage > 0) {
+                    long expGain = Math.max(1L, (long) damage * painTraining / 10L);
+                    chr.gainExp(expGain, false, false);
+                }
+            } catch (Throwable ignored) {
+                // 天赋未就绪时跳过
             }
         }
         if (!chr.isHidden()) {

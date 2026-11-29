@@ -417,6 +417,8 @@ public class Character extends AbstractCharacterObject {
     private final Map<Integer, String> entered = new LinkedHashMap<>();
     private final Set<MapObject> visibleMapObjects = Collections.newSetFromMap(new ConcurrentHashMap<>());
     private final Map<Skill, SkillEntry> skills = new LinkedHashMap<>();
+    /** 2026-11-29 天赋系统：talentId → 当前等级（登录时由 CharacterService 加载）。 */
+    private final Map<Integer, Integer> talentLevels = new LinkedHashMap<>();
     private final Map<Integer, Integer> activeCoupons = new LinkedHashMap<>();
     private final Map<Integer, Integer> activeCouponRates = new LinkedHashMap<>();
     private final EnumMap<BuffStat, BuffStatValueHolder> effects = new EnumMap<>(BuffStat.class);
@@ -2676,6 +2678,24 @@ public class Character extends AbstractCharacterObject {
     }
 
     public void giveDebuff(final Disease disease, MobSkill skill) {
+        // 2026-11-29 阶段2-1：逐病种免疫天赋（封印/黑暗/虚幻/昏迷/魅惑无效）。
+        // 复用 talentLevels 容器，天赋等级 ×10% 抵抗概率（满级10=100%免疫），
+        // 零协议改动、服务端 giveDebuff 统一入口真实生效。
+        try {
+            String diseaseName = disease.name();
+            for (Map.Entry<Integer, Integer> t : talentLevels.entrySet()) {
+                String immune = org.gms.combat.provider.TalentConfig.immuneDiseaseName(t.getKey());
+                if (immune != null && immune.equals(diseaseName)) {
+                    int resistPercent = t.getValue() * 10;  // 每级 +10%
+                    if (resistPercent >= 100 || Randomizer.rand(0, 99) < resistPercent) {
+                        return;  // 抵抗成功，不施加该状态
+                    }
+                    break;
+                }
+            }
+        } catch (Throwable ignored) {
+            // 天赋未就绪时跳过，保持原有施加逻辑
+        }
         // 1B 真实生效（2026-11-28）：异常状态抗性（潜能 incAsrR → CombatStatProfile.asrR）
         // 按百分比抵抗疾病施加。放在 giveDebuff 统一入口，覆盖 MobSkill 与 StatEffect 全部来源。
         // asrR=100 必抵抗，asrR=0 不抵抗；HOLY_SHIELD 等原生免疫逻辑仍在下方保留。
@@ -3155,6 +3175,19 @@ public class Character extends AbstractCharacterObject {
         if (hasDisease(Disease.CURSE)) {
             gain *= 0.5;
             party *= 0.5;
+        }
+
+        // 2026-11-29 天赋系统：精神焕发——经验获取倍率（每级 +10%）。
+        // 独立乘区，不动 expRate 容器（避免污染世界/等级/活动 coupon 链），
+        // 对全部经验来源生效（打怪/任务/痛苦训练转经验）。
+        try {
+            int spirit = talentLevels.getOrDefault(
+                    org.gms.combat.provider.TalentConfig.T_SPIRIT, 0);
+            if (spirit > 0 && gain > 0) {
+                gain = (long) (gain * (1.0 + 0.10 * spirit));
+            }
+        } catch (Throwable ignored) {
+            // 天赋未就绪时跳过
         }
 
         if (gain < 0) {
@@ -6021,6 +6054,23 @@ public class Character extends AbstractCharacterObject {
         return Collections.unmodifiableMap(skills);
     }
 
+    /** 2026-11-29 天赋系统：天赋等级缓存（登录加载、学习/升级时更新）。 */
+    public Map<Integer, Integer> getTalentLevels() {
+        return talentLevels;
+    }
+
+    /**
+     * 2026-11-29 天赋系统：学习/升级天赋。
+     * 写内存缓存 + 落库 + 刷新 CombatStatProfile + 下发 0x175，
+     * 使天赋属性经 TalentStatProvider 真实生效（面板与伤害乘区）。
+     */
+    public void learnTalent(int talentId, int level) {
+        talentLevels.put(talentId, level);
+        characterService.saveTalent(getId(), talentId, level);
+        refreshCombatProfile();
+        sendCombatPanelStats();
+    }
+
     public Map<Skill, SkillEntry> getEditableSkills() {
         return skills;
     }
@@ -7613,6 +7663,18 @@ public class Character extends AbstractCharacterObject {
                 }
             } catch (Exception ignored) {
                 // 套装缓存尚未加载（启动早期）时跳过，不影响正常属性重算
+            }
+            // 2026-11-29 天赋系统：体力强化/体能锻炼(HP)、灵感之力/灵犀意志(MP) 上限加成。
+            // 每级 +2%，在套装叠加之后、HB/clamp 之前；只读 talentLevels 不碰 prtLock（避开死锁窗口 7841）。
+            // transientHp 比例回血逻辑（recalcLocalStats:7788）会在 localMax 变化时按原比例重算当前 HP，
+            // 玩家血量等比上涨而非只涨上限。
+            try {
+                int hpUp = talentLevels.getOrDefault(org.gms.combat.provider.TalentConfig.T_HP_UP, 0);
+                int mpUp = talentLevels.getOrDefault(org.gms.combat.provider.TalentConfig.T_MP_UP, 0);
+                if (hpUp > 0) localMaxHp = (int) (localMaxHp * (1.0 + 0.02 * hpUp));
+                if (mpUp > 0) localMaxMp = (int) (localMaxMp * (1.0 + 0.02 * mpUp));
+            } catch (Throwable ignored) {
+                // 天赋未就绪时跳过
             }
             // 复用本次已算出的 SetBonus，避免为聚合 Profile 再次扫描装备
             try {

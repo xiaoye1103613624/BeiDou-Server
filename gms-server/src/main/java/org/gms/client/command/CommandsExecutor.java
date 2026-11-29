@@ -267,6 +267,8 @@ public class CommandsExecutor {
         addCommand("setstat", 2, SetStatCommand.class);
         addCommand("maxstat", 2, MaxStatCommand.class);
         addCommand("maxskill", 2, MaxSkillCommand.class);
+        // 2026-11-29 天赋系统：GM 学习/升级天赋（验证属性真生效）
+        addCommand("talent", 2, TalentCommand.class);
         addCommand("resetskill", 2, ResetSkillCommand.class);
         addCommand("search", 2, SearchCommand.class);
         addCommand("jail", 2, JailCommand.class);

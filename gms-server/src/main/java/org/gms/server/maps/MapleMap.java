@@ -740,6 +740,17 @@ public class MapleMap {
         final byte droptype = (byte) (mob.getStats().isExplosiveReward() ? 3 : mob.getStats().isFfaLoot() ? 2 : chr.getParty() != null ? 1 : 0);
         final int mobpos = mob.getPosition().x;
         float chRate = !mob.isBoss() ? chr.getDropRate() : chr.getBossDropRate();
+        // 2026-11-29 天赋系统：道具掉落率乘区（天然渴望/潜能 incRewardProp →
+        // CombatStatProfile.itemDropProp，经 TalentStatProvider 聚合）。独立于 dropRate 体系，
+        // 不污染等级/世界/ coupons 的 *= 链。无来源时 itemDropProp=0 → ×1。
+        try {
+            int dropProp = chr.getCombatStatProfile().itemDropProp;
+            if (dropProp > 0) {
+                chRate *= (1.0f + dropProp / 100.0f);
+            }
+        } catch (Throwable ignored) {
+            // profile 未就绪时跳过，保持原有掉率
+        }
         Point pos = new Point(0, mob.getPosition().y);
 
         MonsterStatusEffect stati = mob.getStati(MonsterStatus.SHOWDOWN);

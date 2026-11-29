@@ -1481,6 +1481,16 @@ public class StatEffect {
                         mod = amp.getEffect(ampLevel).getX() / 100.0;
                     }
                 }
+                // 2026-11-29 天赋系统：魔力削弱——降低技能 MP 消耗（每级 10%，满级免耗）。
+                try {
+                    int manaDown = applyfrom.getTalentLevels().getOrDefault(
+                            org.gms.combat.provider.TalentConfig.T_MANA_DOWN, 0);
+                    if (manaDown > 0) {
+                        mod *= Math.max(0.0, 1.0 - 0.10 * manaDown);
+                    }
+                } catch (Throwable ignored) {
+                    // 天赋未就绪时跳过
+                }
                 mpchange -= mpCon * mod;
                 if (applyfrom.getBuffedValue(BuffStat.INFINITY) != null) {
                     mpchange = 0;
