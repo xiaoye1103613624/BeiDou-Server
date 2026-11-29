@@ -2676,6 +2676,17 @@ public class Character extends AbstractCharacterObject {
     }
 
     public void giveDebuff(final Disease disease, MobSkill skill) {
+        // 1B 真实生效（2026-11-28）：异常状态抗性（潜能 incAsrR → CombatStatProfile.asrR）
+        // 按百分比抵抗疾病施加。放在 giveDebuff 统一入口，覆盖 MobSkill 与 StatEffect 全部来源。
+        // asrR=100 必抵抗，asrR=0 不抵抗；HOLY_SHIELD 等原生免疫逻辑仍在下方保留。
+        try {
+            int asr = getCombatStatProfile().asrR;
+            if (asr > 0 && Randomizer.rand(0, 99) < asr) {
+                return;
+            }
+        } catch (Throwable ignored) {
+            // profile 未就绪时跳过 ASR，保持原有施加逻辑
+        }
         if (!hasDisease(disease) && getDiseasesSize() < 2) {
             if (!(disease == Disease.SEDUCE || disease == Disease.STUN)) {
                 if (hasActiveBuff(Bishop.HOLY_SHIELD)) {
@@ -2818,6 +2829,33 @@ public class Character extends AbstractCharacterObject {
         setLimitBreak(limitBreak + amount);
     }
 
+    /**
+     * 197 武器级突破上限汇总（方案 C 混合，2026-11-25）：对齐 197 PlayerStats.getLimitBreak()
+     * （server197 PlayerStats.java:8093-8110）。主武器(-11)/副手(-10) 取「突破卷累计 + 极限突破石加成」
+     * 较大者，叠加角色破功值 limitBreak（192 突破石成长），clamp 到 [0, MAX_LIMIT_BREAK]。
+     * 结果经 0x3730 单 long 下发；客户端 Damage.h:effective_cap 取 min(配置 cap, 本值, 2^53)。
+     * WZ info/limitBreak 基础值本部署无数据（见 PLAN.md D3），故按 0 计。
+     */
+    public long computeEffectiveDamageCap() {
+        long weaponLB = 0L;
+        try {
+            Inventory equipped = getInventory(InventoryType.EQUIPPED);
+            Item mainWeapon = equipped == null ? null : equipped.getItem((short) -11);
+            if (mainWeapon instanceof Equip) {
+                weaponLB = ((Equip) mainWeapon).getTotalLimitBreak();
+            }
+            Item subWeapon = equipped == null ? null : equipped.getItem((short) -10);
+            if (subWeapon instanceof Equip && ItemConstants.isWeapon(subWeapon.getItemId())) {
+                weaponLB = Math.max(weaponLB, ((Equip) subWeapon).getTotalLimitBreak());
+            }
+        } catch (Exception e) {
+            // 汇总失败不应阻断上线；退化为仅角色破功值。
+            log.warn("[LimitBreak] computeEffectiveDamageCap failed for {}", getName(), e);
+        }
+        long combined = limitBreak + weaponLB;
+        return Math.max(0L, Math.min(combined, MAX_LIMIT_BREAK));
+    }
+
     /** 脚本兼容别名：破功伤害上限。 */
     public long getDamage() {
         return limitBreak;
@@ -2832,10 +2870,11 @@ public class Character extends AbstractCharacterObject {
         gainLimitBreak(amount);
     }
 
-    /** 破功值下行（0x3730）：客户端同时写标题与生效 clamp。 */
+    /** 破功值下行（0x3730）：客户端同时写标题与生效 clamp。
+     *  方案 C 后下发的是「角色破功值 + 武器突破汇总」的复合上限（computeEffectiveDamageCap）。 */
     public void syncLimitBreak() {
         if (client != null) {
-            sendPacket(PacketCreator.limitBreakSync(limitBreak));
+            sendPacket(PacketCreator.limitBreakSync(computeEffectiveDamageCap()));
         }
     }
 
@@ -2867,6 +2906,9 @@ public class Character extends AbstractCharacterObject {
         }
         // 战斗面板属性随换装同步（Profile 已在 updateLocalStats 中刷新）
         sendCombatPanelStats();
+        // 197 武器突破上限：换装改变主/副武器突破值时即时重算并下发 0x3730
+        // （197 PlayerStats.getLimitBreak 是实时汇总；s9 原本只在登录/突破石下发，这里补齐）。
+        syncLimitBreak();
         if (getMessenger() != null) {
             getWorldServer().updateMessenger(getMessenger(), getName(), getWorld(), client.getChannel());
         }

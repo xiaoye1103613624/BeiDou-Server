@@ -27,7 +27,20 @@ public enum CombatStatType {
     /** 潜能/星岩 incPADr — 客户端伤害不含此项，服务端在校验上限时乘回 */
     PAD_R("padR", StackRule.ADDITIVE, "攻击力%", 0),
     /** 潜能/星岩 incMADr */
-    MAD_R("madR", StackRule.ADDITIVE, "魔法力%", 0);
+    MAD_R("madR", StackRule.ADDITIVE, "魔法力%", 0),
+    // ---- 1B：0x175 尾部属性接真（2026-11-28）。 ----
+    // 有 option id 的真实潜能来源：incAsrR / incRewardProp / incMesoProp / ignoreDAMr。
+    // 无 option id 的（buffTime/stance/元素抗）不在此列——不臆造属性。
+    /** 异常状态抗性%（潜能 incAsrR）。结算见 MobSkill.applyEffect / Character.giveDebuff。 */
+    ASR_R("asrR", StackRule.ADDITIVE_CAP, "状态异常抗性", 100),
+    /** 物理/魔法伤害减免%（潜能 ignoreDAMr）。结算见 TakeDamageHandler。 */
+    DAMAGE_REDUCE("damageReduce", StackRule.ADDITIVE_CAP, "伤害减免", 100),
+    /** 道具掉落率%（潜能 incRewardProp）。 */
+    ITEM_DROP("itemDrop", StackRule.ADDITIVE, "道具掉落率", 0),
+    /** 金币获取率%（潜能 incMesoProp）。 */
+    MESO_DROP("mesoDrop", StackRule.ADDITIVE, "金币获取率", 0),
+    /** Buff 持续时间%（潜能 reduceCooltime 语义近似，当前无独立来源，默认 0）。 */
+    BUFF_TIME("buffTime", StackRule.ADDITIVE, "增益持续时间", 0);
 
     public enum StackRule {
         ADDITIVE,

@@ -65,7 +65,14 @@ public final class CombatStatResolver {
                 additive.getOrDefault(CombatStatType.CRIT_DAM, 0),
                 finalMul,
                 additive.getOrDefault(CombatStatType.PAD_R, 0),
-                additive.getOrDefault(CombatStatType.MAD_R, 0)
+                additive.getOrDefault(CombatStatType.MAD_R, 0),
+                // 1B：0x175 尾部 5 项——潜能 incAsrR/ignoreDAMr/incRewardProp/incMesoProp 已接真，
+                // buffTime 暂无 option 来源（默认 0，不臆造）。
+                clamp(additive.getOrDefault(CombatStatType.ASR_R, 0), CombatStatType.ASR_R),
+                clamp(additive.getOrDefault(CombatStatType.DAMAGE_REDUCE, 0), CombatStatType.DAMAGE_REDUCE),
+                additive.getOrDefault(CombatStatType.ITEM_DROP, 0),
+                additive.getOrDefault(CombatStatType.MESO_DROP, 0),
+                additive.getOrDefault(CombatStatType.BUFF_TIME, 0)
         );
     }
 

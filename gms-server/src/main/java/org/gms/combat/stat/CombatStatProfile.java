@@ -11,6 +11,10 @@ import java.util.List;
 public final class CombatStatProfile {
     public static final CombatStatProfile EMPTY = new CombatStatProfile(0, 0, 0, List.of(), 0, 0, 0, 0, 1.0, 0, 0);
 
+    /** 1B：0x175 尾部属性（异常抗性/减伤/掉落/金币/Buff持续），无来源时为 0。 */
+    public static final CombatStatProfile EMPTY_V2 = new CombatStatProfile(
+            0, 0, 0, List.of(), 0, 0, 0, 0, 1.0, 0, 0, 0, 0, 0, 0, 0);
+
     public final int damR;
     public final int bossDamR;
     public final int normalDamR;
@@ -24,6 +28,16 @@ public final class CombatStatProfile {
     public final int padR;
     /** 潜能魔法%（incMADr 合计） */
     public final int madR;
+    /** 1B：异常状态抗性%（潜能 incAsrR）。 */
+    public final int asrR;
+    /** 1B：伤害减免%（潜能 ignoreDAMr）。 */
+    public final int damageReduce;
+    /** 1B：道具掉落率%（潜能 incRewardProp）。 */
+    public final int itemDropProp;
+    /** 1B：金币获取率%（潜能 incMesoProp）。 */
+    public final int mesoDropProp;
+    /** 1B：Buff 持续时间%（当前无独立来源，默认 0）。 */
+    public final int buffTimeR;
 
     public CombatStatProfile(int damR, int bossDamR, int normalDamR, List<Integer> finalDamageSources,
                              int ignorePDR, int ignoreMDR, int critRate, int critDam, double finalDamageMultiplier) {
@@ -34,6 +48,15 @@ public final class CombatStatProfile {
     public CombatStatProfile(int damR, int bossDamR, int normalDamR, List<Integer> finalDamageSources,
                              int ignorePDR, int ignoreMDR, int critRate, int critDam, double finalDamageMultiplier,
                              int padR, int madR) {
+        this(damR, bossDamR, normalDamR, finalDamageSources, ignorePDR, ignoreMDR, critRate, critDam,
+                finalDamageMultiplier, padR, madR, 0, 0, 0, 0, 0);
+    }
+
+    /** 1B 完整构造器：含 0x175 尾部 5 项真实属性。 */
+    public CombatStatProfile(int damR, int bossDamR, int normalDamR, List<Integer> finalDamageSources,
+                             int ignorePDR, int ignoreMDR, int critRate, int critDam, double finalDamageMultiplier,
+                             int padR, int madR, int asrR, int damageReduce,
+                             int itemDropProp, int mesoDropProp, int buffTimeR) {
         this.damR = damR;
         this.bossDamR = bossDamR;
         this.normalDamR = normalDamR;
@@ -45,6 +68,17 @@ public final class CombatStatProfile {
         this.finalDamageMultiplier = finalDamageMultiplier;
         this.padR = padR;
         this.madR = madR;
+        this.asrR = asrR;
+        this.damageReduce = damageReduce;
+        this.itemDropProp = itemDropProp;
+        this.mesoDropProp = mesoDropProp;
+        this.buffTimeR = buffTimeR;
+    }
+
+    /** 伤害减免乘区：damage × (1 - damageReduce/100)，clamp 到 [0,1]。 */
+    public double damageReduceMultiplier() {
+        int r = Math.max(0, Math.min(100, damageReduce));
+        return 1.0 - r / 100.0;
     }
 
     /** 打 Boss 计 bossDamR，否则计 normalDamR（damR 始终计入）。 */
@@ -94,6 +128,7 @@ public final class CombatStatProfile {
         return this == EMPTY
                 || (damR == 0 && bossDamR == 0 && normalDamR == 0 && finalDamageSources.isEmpty()
                 && ignorePDR == 0 && ignoreMDR == 0 && critRate == 0 && critDam == 0
-                && finalDamageMultiplier == 1.0 && padR == 0 && madR == 0);
+                && finalDamageMultiplier == 1.0 && padR == 0 && madR == 0
+                && asrR == 0 && damageReduce == 0 && itemDropProp == 0 && mesoDropProp == 0 && buffTimeR == 0);
     }
 }

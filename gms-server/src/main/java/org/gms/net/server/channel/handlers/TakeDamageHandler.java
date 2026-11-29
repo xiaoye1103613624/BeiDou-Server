@@ -294,6 +294,20 @@ public final class TakeDamageHandler extends AbstractPacketHandler {
                     damage *= (highDef.getEffect(hdLevel).getX() / 1000.0);
                 }
             }
+            // 1B 真实生效（2026-11-28）：装备潜能 ignoreDAMr 聚合成通用伤害减免乘区，
+            // 与技能减伤乘区叠加。CombatStatProfile.damageReduceMultiplier() 已 clamp [0,1]。
+            // 口径声明：s9 基础 damage 来自客户端发包（:75 readInt），服务端在报数上打折，
+            // 非原生全服务端结算模型——客户端伤害显示口径需另行对齐（真机点测验证）。
+            if (damage > 0) {
+                try {
+                    double reduceMul = chr.getCombatStatProfile().damageReduceMultiplier();
+                    if (reduceMul < 1.0) {
+                        damage = Math.max(1, (int) Math.round(damage * reduceMul));
+                    }
+                } catch (Throwable ignored) {
+                    // 启动早期 profile 未就绪时跳过，不影响原有结算路径
+                }
+            }
             Integer mesoguard = chr.getBuffedValue(BuffStat.MESOGUARD);
             if (chr.getBuffedValue(BuffStat.MAGIC_GUARD) != null && mpattack == 0) {
                 int mploss = (int) (damage * (chr.getBuffedValue(BuffStat.MAGIC_GUARD).doubleValue() / 100.0));

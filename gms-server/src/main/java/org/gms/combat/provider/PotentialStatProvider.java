@@ -98,6 +98,13 @@ public final class PotentialStatProvider implements CombatStatProvider {
         // 197 ItemOption.img 实测 200 处（如暴击伤害词条），语义明确，直接映射（2026-11-25 补）。
         addMapped(out, data, OptionType.incCriticaldamage, CombatStatType.CRIT_DAM, srcBase, "critDam");
         addMapped(out, data, OptionType.ignoreTargetDEF, CombatStatType.IGNORE_PDR, srcBase, "ignorePdr");
+        // 1B 接真（2026-11-28）：0x175 尾部 4 项在 ItemOptionData.OptionType 已有 option id，
+        // 但此前 PotentialStatProvider 未映射、CombatStatType 无对应键 → 一直下发 0。
+        // 现补映射，使装备潜能真正驱动这些属性（数据层有 id，消费链补齐）。
+        addMapped(out, data, OptionType.incAsrR, CombatStatType.ASR_R, srcBase, "asrR");
+        addMapped(out, data, OptionType.ignoreDAMr, CombatStatType.DAMAGE_REDUCE, srcBase, "damageReduce");
+        addMapped(out, data, OptionType.incRewardProp, CombatStatType.ITEM_DROP, srcBase, "itemDrop");
+        addMapped(out, data, OptionType.incMesoProp, CombatStatType.MESO_DROP, srcBase, "mesoDrop");
 
         // incDAMr 依同级 boss 标记分叉：boss=1 -> BOSS_DAM_R，否则 -> DAM_R。
         Integer dam = data.get(OptionType.incDAMr);
