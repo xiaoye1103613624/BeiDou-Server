@@ -1557,16 +1557,20 @@ public class Client extends ChannelInboundHandlerAdapter {
         return this.sessionId;
     }
 
+    // 2026-11-29 NPC 对话提速：Server.getCurrentTime() 是每 tick 跳 update_interval
+    // （默认 777ms）的量化时钟，用它做 500ms NPC 冷却门会把实际等待拖到 ~1.28s。
+    // 统一改读 wall clock（System.currentTimeMillis()），与 dispose() 写 npcCd 的
+    // 时钟基准一致（npcCd 也是 wall clock），消除量化 + 两套时钟混用。
     public boolean canRequestCharlist() {
-        return lastNpcClick + 877 < Server.getInstance().getCurrentTime();
+        return lastNpcClick + 877 < System.currentTimeMillis();
     }
 
     public boolean canClickNPC() {
-        return lastNpcClick + 500 < Server.getInstance().getCurrentTime();
+        return lastNpcClick + 500 < System.currentTimeMillis();
     }
 
     public void setClickedNPC() {
-        lastNpcClick = Server.getInstance().getCurrentTime();
+        lastNpcClick = System.currentTimeMillis();
     }
 
     public void removeClickedNPC() {

@@ -158,6 +158,10 @@ public class NPCScriptManager extends AbstractScriptManager {
                     }
                 }
             } else {
+                // canClickNPC() 失败（双击第二包落在 500ms 冷却内）：对话通常已由第一包
+                // 打开，静默吞掉第二包是正确行为。必须保持 return true —— 若改成 false，
+                // handler 会把「冷却拒绝」误判为「无脚本」，对有脚本 NPC 误发默认对话。
+                // 冷却导致的体感延迟已由 Client.canClickNPC 改真实时钟（500ms）解决。
                 c.sendPacket(PacketCreator.enableActions());
             }
             return true;
@@ -184,6 +188,11 @@ public class NPCScriptManager extends AbstractScriptManager {
             } finally {
                 c.releaseClient();
             }
+        } else if (getCM(c) != null) {
+            // 2026-11-29：默认对话（无脚本引擎，scripts 无条目）的客户端回复走这里。
+            // 旧代码 iv==null 时什么都不做 → CM 残留在 cms → handler:72 的
+            // c.getCM()!=null 会把后续所有 NPC 对话挡掉。点任意按钮即 dispose 收口。
+            dispose(c, true);
         }
     }
 
@@ -277,6 +286,20 @@ public class NPCScriptManager extends AbstractScriptManager {
 
     public NPCConversationManager getCM(Client c) {
         return cms.get(c);
+    }
+
+    /**
+     * 2026-11-29 无脚本 NPC 快速对话：不创建 GraalJS 引擎、不做脚本文件 IO，
+     * 直接复用 LifeFactory.getNPCDefaultTalk 的内存 WZ 字符串，把对话立即发给客户端。
+     * 注册 cms 是为了让客户端的后续 reply（NpcTalkMore）能正常 action/dispose，
+     * 否则脚本管理器找不到 CM 会把回复当无效包丢弃。
+     */
+    public void sendDefaultTalk(Client c, int npcId, int oid) {
+        NPCConversationManager cm = new NPCConversationManager(c, npcId, oid, null, false);
+        cms.put(c, cm);
+        c.setClickedNPC();
+        c.getPlayer().setNpcCooldown(System.currentTimeMillis());
+        cm.sendDefault();
     }
 
 }

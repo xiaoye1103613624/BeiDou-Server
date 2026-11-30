@@ -96,8 +96,10 @@ public final class NPCTalkHandler extends AbstractPacketHandler {
                     boolean hasNpcScript = NPCScriptManager.getInstance().start(c, npc.getId(), oid, null);
                     if (!hasNpcScript) {
                         if (!npc.hasShop()) {
-                            log.warn("NPC {} ({}) is not coded", npc.getName(), npc.getId());
-                            c.sendPacket(PacketCreator.enableActions());
+                            // 2026-11-29：无脚本 NPC 不再静默 enableActions()（表现为
+                            // 「点了半天没反应」），直接发内存默认对话，瞬间打开。
+                            log.info("NPC {} ({}) has no script; sending default talk", npc.getName(), npc.getId());
+                            NPCScriptManager.getInstance().sendDefaultTalk(c, npc.getId(), oid);
                             return;
                         } else if (c.getPlayer().getShop() != null) {
                             c.sendPacket(PacketCreator.enableActions());
