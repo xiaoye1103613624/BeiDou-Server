@@ -785,6 +785,9 @@ public class Character extends AbstractCharacterObject {
 
     public void setSessionTransitionState() {
         client.setCharacterOnSessionTransitionState(this.getId());
+        // 2026-11-29：把 GM 隐身意图随 session transition 存起来，换频道重连后
+        // PlayerLoggedinHandler 据此恢复，避免 use_auto_hide_gm 覆盖玩家主动 !unhide。
+        Server.getInstance().setGmHiddenOnTransition(this.getId(), this.hidden);
     }
 
     public void setCS(boolean cs) {

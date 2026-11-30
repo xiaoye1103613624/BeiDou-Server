@@ -74,6 +74,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
 import java.util.Map.Entry;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -115,6 +116,13 @@ public class Server {
     private final Map<Integer, Short> accountCharacterCount = new HashMap<>();
     private final Map<Integer, Integer> worldChars = new HashMap<>();
     private final Map<String, Integer> transitioningChars = new HashMap<>();
+
+    // 2026-11-29：GM 隐身意图随 session transition 跨频道/跨服传递。
+    // hidden 是 Character 纯内存字段、不存 DB，换频道重建角色后丢失，导致
+    // PlayerLoggedinHandler 的 use_auto_hide_gm 把玩家主动 !unhide 的状态重新隐身。
+    // 按 cid 缓存玩家在切频道前的 hidden 意图，登录 handler 读取并消费；
+    // 无记录 = 首次登录，仍按配置自动隐身（"首次登录生效，登录后按命令"）。
+    private final Map<Integer, Boolean> gmHiddenOnTransition = new ConcurrentHashMap<>();
     private final List<Pair<Integer, String>> worldRecommendedList = new LinkedList<>();
     private final Map<Integer, Guild> guilds = new HashMap<>(100);
     private final Map<Client, Long> inLoginState = new HashMap<>(100);
@@ -1543,6 +1551,16 @@ public class Server {
         } finally {
             lgnWLock.unlock();
         }
+    }
+
+    // 2026-11-29：记录/读取/消费 GM 隐身意图（跨频道传递，首次登录无记录）。
+    public void setGmHiddenOnTransition(int charId, boolean hidden) {
+        gmHiddenOnTransition.put(charId, hidden);
+    }
+
+    // 读取并移除（一次性消费）。返回 null = 无记录 = 首次登录。
+    public Boolean consumeGmHiddenOnTransition(int charId) {
+        return gmHiddenOnTransition.remove(charId);
     }
 
     public boolean validateCharacteridInTransition(Client client, int charId) {

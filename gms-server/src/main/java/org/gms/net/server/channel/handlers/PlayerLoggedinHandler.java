@@ -299,13 +299,27 @@ public final class PlayerLoggedinHandler extends AbstractPacketHandler {
             if (skillSchemeManager != null) {
                 skillSchemeManager.sendTo(c);
             }
-            if (player.isHidden()) {
-                if (!GameConfig.getServerBoolean("use_auto_hide_gm")) {
+            // 2026-11-29 S2：首次登录按 use_auto_hide_gm 自动隐身；登录后由 !hide/!unhide
+            // 命令决定，换频道/跨服重连要保留玩家的主动选择（!unhide 后保持可见）。
+            // hidden 是 Character 纯内存字段、换频道重建后丢失，故在切频道前由
+            // setSessionTransitionState 存入 Server.gmHiddenOnTransition（按 cid），
+            // 这里读取并一次性消费。无记录 = 首次登录 = 沿用 auto_hide 配置。
+            Boolean hiddenIntent = server.consumeGmHiddenOnTransition(player.getId());
+            if (hiddenIntent != null) {
+                // 换频道/跨服重连：恢复玩家命令决定的隐身意图，不看 auto_hide 配置。
+                if (player.isHidden() != hiddenIntent.booleanValue()) {
                     player.toggleHide(true);
                 }
             } else {
-                if (player.isGM() && GameConfig.getServerBoolean("use_auto_hide_gm")) {
-                    player.toggleHide(true);    //设置GM角色隐身
+                // 首次登录：按配置自动隐身。
+                if (player.isHidden()) {
+                    if (!GameConfig.getServerBoolean("use_auto_hide_gm")) {
+                        player.toggleHide(true);
+                    }
+                } else {
+                    if (player.isGM() && GameConfig.getServerBoolean("use_auto_hide_gm")) {
+                        player.toggleHide(true);    //设置GM角色隐身
+                    }
                 }
             }
             player.sendKeymap();
