@@ -460,6 +460,7 @@ public enum SendOpcode implements Opcode {
     // 成功后另发 PacketCreator.modifyInventory(true, mods) 让客户端重建 src/dec/卷轴物品。
     INHERIT_RESULT(0x3798), // int mode + int code：装备继承结果
     UPDATE_HPMPAALERT(0x1000), // 更新HP/MP/EXP警报
+    BAG_WINDOW(0x3725), // 2026-11-30 收纳背包 S→C 快照
     ;
     private int code = -2;
 

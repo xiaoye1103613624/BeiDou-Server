@@ -252,6 +252,7 @@ public final class PacketProcessor {
         registerHandler(RecvOpcode.PET_COMMAND, new PetCommandHandler());
         registerHandler(RecvOpcode.PET_FOOD, new PetFoodHandler());
         registerHandler(RecvOpcode.PET_LOOT, new PetLootHandler());
+        registerHandler(RecvOpcode.BAG_WINDOW, new BagWindowHandler()); // 2026-11-30 收纳背包
         registerHandler(RecvOpcode.AUTO_AGGRO, new AutoAggroHandler());
         registerHandler(RecvOpcode.MONSTER_BOMB, new MonsterBombHandler());
         registerHandler(RecvOpcode.CANCEL_DEBUFF, new CancelDebuffHandler());

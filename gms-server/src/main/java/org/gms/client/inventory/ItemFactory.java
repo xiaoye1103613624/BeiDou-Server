@@ -46,7 +46,9 @@ public enum ItemFactory {
     MERCHANT(6, false),
     CASH_OVERALL(7, true),
     MARRIAGE_GIFTS(8, false),
-    DUEY(9, false);
+    DUEY(9, false),
+    // 2026-11-30 收纳背包（5 类独立额外储物空间，per-character；account=false → keyed by characterid）。
+    BAG_EQUIP(10, false), BAG_USE(11, false), BAG_SETUP(12, false), BAG_ETC(13, false), BAG_CASH(14, false);
     /**
      * 显式列名 INSERT：避免 inventoryequipment 后续 ADD COLUMN（DEFAULT）后
      * 隐式 VALUES 列数漂移（历史：V1.11.7 潜能、spark/soul/starForce）。

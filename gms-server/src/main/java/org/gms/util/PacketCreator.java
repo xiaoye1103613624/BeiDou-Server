@@ -614,6 +614,30 @@ public class PacketCreator {
         addItemInfo(p, item, false);
     }
 
+    /**
+     * 2026-11-30 收纳背包快照（BAG_WINDOW S→C）。
+     * wire: byte respType(1) + byte bagKind + short slotLimit + short count
+     *     + count×[short slot + int itemId + short quantity + byte cash]。
+     *
+     * 刻意用简化 item 字段（而非 addItemInfo）：收纳背包 UI 只需图标/数量/名称(搜索)，
+     * tooltip 可走 itemid 本地 EquipData；避免客户端复制 s9 装备尾部解析的复杂 wire。
+     * slotLimit 与主背包 slotmax 同源，由 handler 传入，供客户端显示 N/M 与分页。
+     */
+    public static Packet bagWindowSnapshot(int bagKind, int slotLimit, java.util.List<Item> items) {
+        final OutPacket p = OutPacket.create(SendOpcode.BAG_WINDOW);
+        p.writeByte(1);           // respType = SNAPSHOT
+        p.writeByte(bagKind);
+        p.writeShort(slotLimit);
+        p.writeShort(items.size());
+        for (Item item : items) {
+            p.writeShort(item.getPosition());
+            p.writeInt(item.getItemId());
+            p.writeShort(item.getQuantity());
+            p.writeByte(ItemInformationProvider.getInstance().isCash(item.getItemId()) ? 1 : 0);
+        }
+        return p;
+    }
+
     protected static void addItemInfo(final OutPacket p, Item item, boolean zeroPosition) {
         ItemInformationProvider ii = ItemInformationProvider.getInstance();
         boolean isCash = ii.isCash(item.getItemId());

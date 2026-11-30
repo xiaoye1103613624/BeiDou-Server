@@ -263,6 +263,7 @@ public enum RecvOpcode implements Opcode {
     // dec 槽装备是「属性值来源」并在成功后消失，src 槽装备是幸存目标并加不可交易 flag。
     INHERIT_ACTION(0x3797), // int mode + 载荷：装备继承请求
     SET_HPMPALERT(0x1000), // 设置HP/MP警报
+    BAG_WINDOW(0x3724), // 2026-11-30 收纳背包 C→S 请求
     ;
 
     private int code = -2;
