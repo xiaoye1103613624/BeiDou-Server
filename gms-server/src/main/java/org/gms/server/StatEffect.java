@@ -236,6 +236,34 @@ public class StatEffect {
         }
     }
 
+    /**
+     * 2026-11-30 V技能(4xxxxxxx)专用：从 common 公式节点按 level 求值构造 StatEffect。
+     * 197 MapleStatEffectFactory.parseEval(公式,level) 同款机制；仅覆盖简化版战斗所需字段，
+     * 其余字段走默认值。字段与 loadFromData 同源，保证 damage/attackCount/mpCon 生效。
+     */
+    public static StatEffect loadVSkillEffectFromCommon(Data common, int sourceid, int level, boolean isBuff) {
+        StatEffect ret = new StatEffect();
+        // 公式字段：x 替换为 level 后交给 CaltechEval 求值；非公式字段走普通读取。
+        ret.duration = DataTool.parseEval("time", common, level, -1);
+        ret.mpCon = (short) DataTool.parseEval("mpCon", common, level, 0);
+        ret.hpCon = (short) DataTool.getInt("hpCon", common, 0);
+        int iprop = DataTool.getInt("prop", common, 100);
+        ret.prop = iprop / 100.0;
+        ret.mobCount = DataTool.getInt("mobCount", common, 1);
+        ret.cooldown = DataTool.getInt("cooltime", common, 0);
+        ret.x = DataTool.parseEval("x", common, level, 0);
+        ret.y = DataTool.getInt("y", common, 0);
+        ret.damage = DataTool.parseEval("damage", common, level, 100);
+        ret.fixdamage = DataTool.parseEval("fixdamage", common, level, -1);
+        ret.attackCount = DataTool.parseEval("attackCount", common, level, 1);
+        ret.bulletCount = (short) DataTool.parseEval("bulletCount", common, level, 1);
+        ret.sourceid = sourceid;
+        ret.skill = true;
+        ret.overTime = false;
+        ret.duration *= 1000; // 技能 time 单位为秒
+        return ret;
+    }
+
     private static StatEffect loadFromData(Data source, int sourceid, boolean skill, boolean overTime) {
         StatEffect ret = new StatEffect();
         ret.duration = DataTool.getIntConvert("time", source, -1);

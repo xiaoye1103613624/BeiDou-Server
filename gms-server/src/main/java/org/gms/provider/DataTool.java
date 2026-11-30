@@ -101,6 +101,50 @@ public class DataTool {
         }
     }
 
+    /**
+     * 2026-11-30 V技能(4xxxxxxx)公式求值：把 data 中变量 x 替换为 level 后交给 CaltechEval 求值。
+     * 对齐 197 MapleStatEffectFactory.parseEval(String,int)（:30-48）；纯新增方法，旧 getIntConvert
+     * 重载一律不动，爆炸半径限定在显式调用本方法的 V 技能路径。
+     */
+    public static int parseEval(String data, int level, int def) {
+        if (data == null || data.isEmpty()) {
+            return def;
+        }
+        String expr = data.toLowerCase().replace("x", String.valueOf(level));
+        if (expr.charAt(0) == '-') {
+            if (expr.length() > 1 && (expr.charAt(1) == 'u' || expr.charAt(1) == 'd')) {
+                expr = "n(" + expr.substring(1) + ")";
+            } else {
+                expr = "n" + expr.substring(1);
+            }
+        } else if (expr.charAt(0) == '=') {
+            expr = expr.substring(1);
+        }
+        if (expr.endsWith(")%")) {
+            expr = expr.substring(0, expr.length() - 1) + "/100";
+        }
+        try {
+            return (int) new org.gms.util.CaltechEval(expr).evaluate();
+        } catch (RuntimeException e) {
+            return def;
+        }
+    }
+
+    /** 从 data 的 path 子节点读字符串公式并求值；非 STRING 子节点走普通 getIntConvert。 */
+    public static int parseEval(String path, Data data, int level, int def) {
+        if (data == null) {
+            return def;
+        }
+        Data d = data.getChildByPath(path);
+        if (d == null) {
+            return def;
+        }
+        if (d.getType() != DataType.STRING) {
+            return getInt(d, def);
+        }
+        return parseEval(getString(d), level, def);
+    }
+
     public static int getInt(Data data, int def) {
         if (data == null || data.getData() == null) {
             return def;

@@ -116,6 +116,21 @@ function action(mode, type, selection) {
                 } else {
                     cm.sendOk("你还没有满足转职条件！");
                 }
+            } else if (jobid % 10 == 2 && selection == jobid + 1) {
+                // 2026-11-30 五转：不改 job，按职业派发 V技能(4xxxxxxx)满级。
+                // 权威来源：197 Etc.wz/VCore.img.xml CoreData(type=0,job."0"精确匹配)；
+                // maxLevel=25(Skill.wz common/maxLevel)。每职业4个专属主动技能。
+                if (cm.getChar().getLevel() < 200) {
+                    cm.sendOk("五转需要达到 200 级！");
+                } else {
+                    var granted = grantFifthJobSkills(jobid);
+                    if (granted > 0) {
+                        cm.sendOk("五转完成！已习得 " + granted + " 个 V 技能（满级）。");
+                        cm.dropMessage(5, "【五转系统】玩家 [" + cm.getPlayer() + "] 获得 " + granted + " 个 V 技能");
+                    } else {
+                        cm.sendOk("该职业的 V 技能数据暂未配置。");
+                    }
+                }
             } else {
                 cm.sendOk("所有转职已经完成！");
             }
@@ -280,4 +295,48 @@ function getAllJobSkills(jobId) {
     } catch (e) {
         // 忽略错误
     }
+}
+
+
+// ===== 2026-11-30 五转 V 技能派发表 =====
+// 数据源：197 Etc.wz/VCore.img.xml CoreData(type=0, job."0") + Skill.wz common/maxLevel=25
+// 每职业 4 个专属主动技能；不改 job id（192 真实机制：5转只送V核心，不动职业）。
+var FIFTH_JOB_SKILLS = {
+    112: [400011001, 400011027, 400011073, 400011124], // 英雄
+    122: [400011003, 400011052, 400011072, 400011131], // 圣骑士
+    132: [400011004, 400011054, 400011068, 400011047], // 黑骑士
+    212: [400021001, 400021028, 400021066, 400021101], // 火毒魔导师
+    222: [400021002, 400021030, 400021067, 400021094], // 冰雷魔导师
+    232: [400021003, 400021032, 400021070, 400021086], // 主教
+    312: [400031002, 400031020, 400031028, 400031053], // 神射手
+    322: [400031006, 400031015, 400031025, 400031055], // 箭神
+    412: [400041001, 400041020, 400041038, 400041061], // 隐士
+    422: [400041002, 400041025, 400041039, 400041069], // 侠盗
+    512: [400051002, 400051015, 400051042, 400051070], // 冲锋队长
+    522: [400051006, 400051021, 400051040, 400051073], // 船长
+    434: [400041006, 400041021, 400041042, 400041075]  // 暗影双刀
+};
+
+function grantFifthJobSkills(jobid) {
+    var list = FIFTH_JOB_SKILLS[jobid];
+    if (!list) {
+        return 0;
+    }
+    var SkillFactory = Java.type('org.gms.client.SkillFactory');
+    var player = cm.getPlayer();
+    var count = 0;
+    for (var i = 0; i < list.length; i++) {
+        try {
+            var skill = SkillFactory.getSkill(list[i]);
+            if (skill == null) {
+                continue;
+            }
+            // 满级 25（WZ common/maxLevel）；引擎已支持 common 公式逐等级生成 effects。
+            player.changeSkillLevel(skill, 25, 25, -1);
+            count++;
+        } catch (e) {
+            cm.dropMessage(5, "【五转系统】技能 " + list[i] + " 赋予失败: " + e);
+        }
+    }
+    return count;
 }

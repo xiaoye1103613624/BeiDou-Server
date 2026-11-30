@@ -385,6 +385,16 @@ public class SkillFactory {
             for (Data level : levelRoot) {
                 ret.addLevelEffect(StatEffect.loadSkillEffectFromData(level, id, isBuff));
             }
+        } else if (id / 10000 >= 40000 && id / 10000 <= 40005) {
+            // 2026-11-30 V技能(4xxxxxxx)：无 level/ 子树，按 common/maxLevel 公式逐等级生成 effects。
+            // 对齐 197 MapleStatEffectFactory.parseEval + CaltechEval，让 s9 的 getMaxLevel()/changeSkillLevel 生效。
+            Data common = data.getChildByPath("common");
+            if (common != null) {
+                int maxLevel = DataTool.getInt("maxLevel", common, 0);
+                for (int lv = 1; lv <= maxLevel; ++lv) {
+                    ret.addLevelEffect(StatEffect.loadVSkillEffectFromCommon(common, id, lv, isBuff));
+                }
+            }
         }
         ret.setAnimationTime(0);
         if (effect != null) {
