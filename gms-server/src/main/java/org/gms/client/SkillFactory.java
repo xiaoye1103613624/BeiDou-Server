@@ -72,6 +72,7 @@ import org.gms.constants.skills.ThunderBreaker;
 import org.gms.constants.skills.Warrior;
 import org.gms.constants.skills.WhiteKnight;
 import org.gms.constants.skills.WindArcher;
+import org.gms.constants.HexaMatrixConstants;
 import org.gms.provider.Data;
 import org.gms.provider.DataDirectoryEntry;
 import org.gms.provider.DataFileEntry;
@@ -86,6 +87,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 public class SkillFactory {
+    /** [VSkill] 上线级日志：VSkill/6转加载结果与缺口告警。 */
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(SkillFactory.class);
     private static volatile Map<Integer, Skill> skills = new HashMap<>();
     private static final DataProvider datasource = DataProviderFactory.getDataProvider(WZFiles.SKILL);
 
@@ -102,9 +105,24 @@ public class SkillFactory {
         final Map<Integer, Skill> loadedSkills = new HashMap<>();
         final DataDirectoryEntry root = datasource.getRoot();
         for (DataFileEntry topDir : root.getFiles()) { // Loop thru jobs
-            if (topDir.getName().length() <= 8) {
+            // 2026-11-30 V技能加载修复：5/6转技能 img 名为 40000.img..40005.img（9 字符），
+            // 原 <=8 过滤把它们全部跳过 → getSkill(400011004 等) 返回 null → 快速转职"V技能数据暂未配置"。
+            // 放宽到 <=9 恰好只多加载这 6 个 V 技能分卷；长度 >9 的 MobSkill/ItemSkill/MCSkill/BFSkill/MCGuardian
+            // 仍被排除（非职业技能，不可混入 skills map）。证据：wz/Skill.wz 顶层名长度分布实测。
+            if (topDir.getName().length() <= 9) {
                 for (Data data : datasource.getData(topDir.getName())) { // Loop thru each jobs
-                    if (data.getName().equals("skill")) {
+                    // 2026-12-01：公会技能 9100.img 结构与职业 img 不同——技能节点直接挂在 img 根下
+                    // （<imgdir name="91000008">…），没有 "skill" 中间层。特判直接遍历。
+                    if (topDir.getName().startsWith("9100")) {
+                        for (Data data2 : data) {
+                            if (data2 != null && data2.getName().startsWith("9100")) {
+                                try {
+                                    int skillId = Integer.parseInt(data2.getName());
+                                    loadedSkills.put(skillId, loadFromData(skillId, data2));
+                                } catch (NumberFormatException ignore) { /* info 等非技能节点 */ }
+                            }
+                        }
+                    } else if (data.getName().equals("skill")) {
                         for (Data data2 : data) { // Loop thru each jobs
                             if (data2 != null) {
                                 int skillId = Integer.parseInt(data2.getName());
@@ -385,15 +403,31 @@ public class SkillFactory {
             for (Data level : levelRoot) {
                 ret.addLevelEffect(StatEffect.loadSkillEffectFromData(level, id, isBuff));
             }
-        } else if (id / 10000 >= 40000 && id / 10000 <= 40005) {
-            // 2026-11-30 V技能(4xxxxxxx)：无 level/ 子树，按 common/maxLevel 公式逐等级生成 effects。
-            // 对齐 197 MapleStatEffectFactory.parseEval + CaltechEval，让 s9 的 getMaxLevel()/changeSkillLevel 生效。
+        } else if (Skill.isVSkill(id) || id / 10000 == 9100) {
+            // 2026-12-01：公会技能(9100段)同样无 level/ 子树，按 common/maxLevel 公式逐等级
+            // 生成 effects，对齐 197 MapleStatEffectFactory.parseEval + MapleGuild.purchaseSkill
+            // (server197 MapleGuild.java:1247)。9100.img.xml 已从 197 导入 wz/Skill.wz。
+            // 2026-11-30 V技能(4xxxxxxx) + 2026-12-01 6转 HEXA：无 level/ 子树，
+            // 按 common/maxLevel 公式逐等级生成 effects，对齐 197 MapleStatEffectFactory.parseEval
+            // (server197/src/server/MapleStatEffectFactory.java:33-48) + CaltechEval，让 getMaxLevel/changeSkillLevel 生效。
+            // [VSkill-6th] 统一走 Skill.isVSkill(id)（40000-40005 段 + HexaMatrixConstants 全量6转ID），
+            // 旧技能因 levelRoot!=null 走原分支，零回归。
             Data common = data.getChildByPath("common");
             if (common != null) {
                 int maxLevel = DataTool.getInt("maxLevel", common, 0);
-                for (int lv = 1; lv <= maxLevel; ++lv) {
-                    ret.addLevelEffect(StatEffect.loadVSkillEffectFromCommon(common, id, lv, isBuff));
+                if (maxLevel > 0) {
+                    for (int lv = 1; lv <= maxLevel; ++lv) {
+                        ret.addLevelEffect(StatEffect.loadVSkillEffectFromCommon(common, id, lv, isBuff));
+                    }
+                    log.info("[VSkill] 技能 {} 走 common 公式加载 effects，maxLevel={}，6转={}",
+                            id, maxLevel, HexaMatrixConstants.isSixthJobSkill(id));
+                } else {
+                    // [VSkill-6th] 空壳/无数值源 6转 img：保留 Skill 对象但 effects 为空，
+                    // changeSkillLevel 不会 NPE；缺口见 evidence/vskill_6th/6th_xml_gap_report.txt。
+                    log.warn("[VSkill-6th] 技能 {} 的 common 无有效 maxLevel（空壳/数值源缺失），effects 为空", id);
                 }
+            } else {
+                log.warn("[VSkill] 技能 {} 无 common 节点且无 level 子树，effects 为空", id);
             }
         }
         ret.setAnimationTime(0);

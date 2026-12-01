@@ -34,10 +34,20 @@ public final class WeddingTalkMoreHandler extends AbstractPacketHandler {
 
     @Override
     public final void handlePacket(InPacket p, Client c) {
+        // 2026-12-01：WEDDING_TALK / WEDDING_TALK_MORE 同为 0x8B，数组注册后者覆盖前者，
+        // 实际只有本 handler 生效。原 WeddingTalkHandler 的 action==1 宾客进度提示分支
+        // 因此永远走不到（逻辑丢失）。这里合并两者语义，客户端单通道 action=1 时行为完整。
+        final byte action = p.available() > 0 ? p.readByte() : 1;
         EventInstanceManager eim = c.getPlayer().getEventInstance();
-        if (eim != null && !(c.getPlayer().getId() == eim.getIntProperty("groomId") || c.getPlayer().getId() == eim.getIntProperty("brideId"))) {
+        final boolean isGuest = eim != null
+                && !(c.getPlayer().getId() == eim.getIntProperty("groomId")
+                     || c.getPlayer().getId() == eim.getIntProperty("brideId"));
+        if (isGuest) {
             eim.gridInsert(c.getPlayer(), 1);
             c.getPlayer().dropMessage(5, "High Priest John: Your blessings have been added to their love. What a noble act for a lovely couple!");
+            // 合并原 WeddingTalkHandler:42 的宾客进度提示（曾因 opcode 覆盖丢失）。
+            if (action == 1)
+                c.sendPacket(WeddingPackets.OnWeddingProgress(false, 0, 0, (byte) 2));
         }
 
         c.sendPacket(WeddingPackets.OnWeddingProgress(true, 0, 0, (byte) 3));

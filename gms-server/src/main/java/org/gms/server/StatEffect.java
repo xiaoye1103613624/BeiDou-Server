@@ -152,6 +152,8 @@ public class StatEffect {
     private short bulletCount, bulletConsume;
     private byte mapProtection;
     private CardItemupStats cardStats;
+    // 2026-12-01：公会技能(9100段)模板字段，对齐 197 MapleStatEffect.getPeriod/getReqGuildLevel/getLevel。
+    private int period, reqGuildLevel, level;
 
     private static class CardItemupStats {
         protected int itemCode, prob;
@@ -259,6 +261,10 @@ public class StatEffect {
         ret.fixdamage = DataTool.parseEval("fixdamage", common, level, -1);
         ret.attackCount = DataTool.parseEval("attackCount", common, level, 1);
         ret.bulletCount = (short) DataTool.parseEval("bulletCount", common, level, 1);
+        // 2026-12-01：公会技能模板字段（197 MapleStatEffectFactory.parseEval 同款）。
+        ret.period = DataTool.parseEval("period", common, level, -1);
+        ret.reqGuildLevel = DataTool.parseEval("reqGuildLevel", common, level, 0);
+        ret.level = level;
         ret.sourceid = sourceid;
         ret.skill = true;
         ret.overTime = false;
@@ -1869,6 +1875,10 @@ public class StatEffect {
     public int getSourceId() {
         return sourceid;
     }
+    // 2026-12-01：公会技能模板 getter（对齐 197 MapleStatEffect）。
+    public int getPeriod() { return period; }
+    public int getReqGuildLevel() { return reqGuildLevel; }
+    public int getLevel() { return level; }
     public void setSourceId(int id) {
         sourceid = id;
     }
@@ -1980,6 +1990,125 @@ public class StatEffect {
 
     public int getMobCount() {
         return mobCount;
+    }
+
+    /**
+     * [VSkill-6th] 带角色的攻击段数（含职业特例 + VCore 加成链）。
+     * 权威依据：197 MapleStatEffect.java:1890-1945 getAttackCount(MapleCharacter)。
+     * 零回归守卫：非 VSkill（5转 40000-40005 / 6转 HEXA）直接返回原值，
+     * 老技能行为与改动前完全一致（197 原版对所有技能加成为 s9 无数据源，避免引入回归）。
+     *
+     * @param chr 释放者；null 时退化为无角色加成的原值
+     */
+    public int getAttackCount(Character chr) {
+        int base = this.attackCount;
+        if (chr == null || !Skill.isVSkill(this.sourceid)) {
+            return base; // 非 VSkill 零回归
+        }
+        int attackCount = base;
+        // 职业特例：197 MapleStatEffect.java:1892-1942 switch（承接技能覆盖攻击段数）
+        switch (this.sourceid) {
+            case 63111012: { // 197:1893-1900：原版取 hasBuffEffect(63121044).x 覆盖段数。
+                // s9 无 63121044 buff 常量/数据（全库检索确认），禁臆造 → 降级为无覆盖，保持基础段数。
+                break;
+            }
+            case 164101002: { // 197:1901
+                StatEffect ef = getChrSkillEffect(chr, 164101001);
+                if (ef != null) {
+                    attackCount = ef.attackCount;
+                }
+                break;
+            }
+            case 164111010: { // 197:1909
+                StatEffect ef = getChrSkillEffect(chr, 164111009);
+                if (ef != null) {
+                    attackCount = ef.attackCount;
+                }
+                break;
+            }
+            case 164111005: // 197:1917
+            case 164111006: {
+                StatEffect ef = getChrSkillEffect(chr, 164111004);
+                if (ef != null) {
+                    attackCount = ef.attackCount;
+                }
+                break;
+            }
+            case 164121002: { // 197:1926
+                StatEffect ef = getChrSkillEffect(chr, 164121001);
+                if (ef != null) {
+                    attackCount = ef.attackCount;
+                }
+                break;
+            }
+            case 175111003: { // 197:1934
+                StatEffect ef = getChrSkillEffect(chr, 175111002);
+                if (ef != null) {
+                    attackCount = ef.y; // 197: getInfoValue(s2)，s9 StatEffect 无 s2，用 y 近似
+                }
+                break;
+            }
+        }
+        // 197:1943-1944 addcount = (3220015 技能>0 && attackCount>=2) ? 1 : 0
+        int addcount = (chr.getSkillLevel(3220015) > 0 && base >= 2) ? 1 : 0;
+        // VCore 加成：197 chr.getStat().getAttackCount(sourceid) 由 add_skill_attackCount map 提供；
+        // s9 VCoreSkillEntry(VCoreSkillEntry.java:24-46) 无该字段、无数据源，返回 0（禁臆造）。
+        int vcoreBonus = getVCoreAttackCountBonus(chr, this.sourceid);
+        return attackCount + vcoreBonus + addcount;
+    }
+
+    /**
+     * [VSkill-6th] 带角色的命中目标数（含职业特例 + VCore 加成链）。
+     * 权威依据：197 MapleStatEffect.java:1968-1994 getMobCount(MapleCharacter)。
+     * 零回归守卫同 getAttackCount(chr)：非 VSkill 直接返回原值。
+     */
+    public int getMobCount(Character chr) {
+        int base = this.mobCount;
+        if (chr == null || !Skill.isVSkill(this.sourceid)) {
+            return base;
+        }
+        int count = base;
+        switch (this.sourceid) { // 197:1970-1992
+            case 164101002: count = getChrSkillEffectValue(chr, 164101001, true); break;
+            case 164111010: count = getChrSkillEffectValue(chr, 164111009, true); break;
+            case 164111002: count = getChrSkillEffectValue(chr, 164111001, true); break;
+            case 164111005: // fall through
+            case 164111006: count = getChrSkillEffectValue(chr, 164111004, true); break;
+            case 164121002: count = getChrSkillEffectValue(chr, 164121001, true); break;
+        }
+        // VCore 加成：197 chr.getStat().getMobCount(sourceid) → s9 无数据源，返回 0（禁臆造）。
+        return count + getVCoreMobCountBonus(chr, this.sourceid);
+    }
+
+    /** 取角色某技能当前等级的 effect（对齐 197 MapleCharacter.getSkillEffect:3205-3218）。 */
+    private static StatEffect getChrSkillEffect(Character chr, int skillId) {
+        int level = chr.getSkillLevel(skillId);
+        if (level <= 0) {
+            return null;
+        }
+        Skill skill = SkillFactory.getSkill(skillId);
+        return skill == null ? null : skill.getEffect(level);
+    }
+
+    /** 取角色某技能 effect 的 mobCount（对齐 197 getEffectValue(id, MapleStatInfo.mobCount):3220-3226）。 */
+    private static int getChrSkillEffectValue(Character chr, int skillId, boolean mobCount) {
+        StatEffect ef = getChrSkillEffect(chr, skillId);
+        return ef == null ? 0 : (mobCount ? ef.mobCount : ef.attackCount);
+    }
+
+    /**
+     * [VSkill-6th] VCore 攻击段数加成扩展点。
+     * s9 VCoreSkillEntry 无 attackCount/targetPlus 字段（见 VCoreSkillEntry.java:24-46），
+     * 197 add_skill_attackCount(PlayerStats.java:8112-8117) 无对应数据源 → 返回 0。
+     * 未来接入 TMS282 VCore 模板数据时只需实现本方法，不改调用方。
+     */
+    private static int getVCoreAttackCountBonus(Character chr, int sourceid) {
+        return 0;
+    }
+
+    /** [VSkill-6th] VCore 目标数加成扩展点，同上，s9 无数据源返回 0。 */
+    private static int getVCoreMobCountBonus(Character chr, int sourceid) {
+        return 0;
     }
 
     public int getFixDamage() {

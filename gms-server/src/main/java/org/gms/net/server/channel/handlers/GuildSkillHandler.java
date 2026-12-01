@@ -63,6 +63,8 @@ public final class GuildSkillHandler extends AbstractPacketHandler {
     private static final int MODE_LIST = 0;
     private static final int MODE_BUY = 1;
     private static final int MODE_LEVEL_UP = 2;
+    private static final int MODE_ACTIVATE = 3; // 2026-12-01：激活技能（197 MapleGuild.activateSkill）
+    private static final int MODE_RESET = 4;    // 2026-12-01：重置技能（197 MapleGuild.resetSkill）
 
     @Override
     public void handlePacket(InPacket p, Client c) {
@@ -75,14 +77,9 @@ public final class GuildSkillHandler extends AbstractPacketHandler {
         log.debug("[公会技能] 收到请求 cid={} guildId={} mode={} avail={}",
                 chr.getId(), guildId, mode, p.available());
 
-        // 公会存在性与权限校验（简化：197 购买仅要求 guildId>0，见 GuildHandler.java:473；
-        // 本版要求玩家在公会内，购买/升级额外要求 isGuildLeader——197 无此硬门槛，属 s9 简化收紧，
-        // 真机联调如客户端允许普通成员购买，改这里放行即可）。
+        // 2026-12-01：权限对齐 197——只要求 guildId>0（GuildHandler.java:473），
+        // 删除 s9 旧版 isGuildLeader 收紧（普通成员也可购买/升级，197 无会长硬门槛）。
         if (guildId <= 0) {
-            c.sendPacket(result(mode, GuildSkillService.CODE_NO_PERMISSION, 0));
-            return;
-        }
-        if ((mode == MODE_BUY || mode == MODE_LEVEL_UP) && !chr.isGuildLeader()) {
             c.sendPacket(result(mode, GuildSkillService.CODE_NO_PERMISSION, 0));
             return;
         }
@@ -102,6 +99,7 @@ public final class GuildSkillHandler extends AbstractPacketHandler {
                     int code = GuildSkillService.purchaseSkill(guildId, skillId, chr.getName());
                     c.sendPacket(result(mode, code, skillId));
                     if (code == GuildSkillService.CODE_OK) {
+                        GuildSkillService.flushToDb(guildId);
                         c.sendPacket(listPacket(guildId));
                     }
                 }
@@ -113,6 +111,31 @@ public final class GuildSkillHandler extends AbstractPacketHandler {
                     int code = GuildSkillService.levelUpSkill(guildId, skillId);
                     c.sendPacket(result(mode, code, skillId));
                     if (code == GuildSkillService.CODE_OK) {
+                        GuildSkillService.flushToDb(guildId);
+                        c.sendPacket(listPacket(guildId));
+                    }
+                }
+                case MODE_ACTIVATE -> {
+                    // 2026-12-01：激活技能（197 MapleGuild.java:1197-1210）。
+                    if (p.available() < 4) return;
+                    int skillId = p.readInt();
+                    int code = GuildSkillService.activateSkill(guildId, skillId, chr.getName());
+                    c.sendPacket(result(mode, code, skillId));
+                    if (code == GuildSkillService.CODE_OK) {
+                        GuildSkillService.flushToDb(guildId);
+                        c.sendPacket(listPacket(guildId));
+                    }
+                }
+                case MODE_RESET -> {
+                    // 2026-12-01：重置技能（197 MapleGuild.java:1212-1228）——清空全部 + 扣 50000 GP。
+                    // GP 是公会属性（Guild.getGP/gainGP），不是角色属性。
+                    org.gms.net.server.guild.Guild guild = chr.getGuild();
+                    int gp = guild == null ? 0 : guild.getGP();
+                    int code = GuildSkillService.resetSkill(guildId, gp);
+                    c.sendPacket(result(mode, code, 0));
+                    if (code == GuildSkillService.CODE_OK) {
+                        if (guild != null) guild.gainGP(-50000);
+                        GuildSkillService.flushToDb(guildId);
                         c.sendPacket(listPacket(guildId));
                     }
                 }
