@@ -304,8 +304,13 @@ public final class PacketProcessor {
         registerHandler(RecvOpcode.AUCTION_ACTION, new org.gms.net.server.channel.handlers.AuctionHandler());
         // 2026-11-25 精灵/怪物收藏（197 TMS280 移植）：CP 0x3760，与 FamiliarService / SendOpcode.FAMILIAR_* 配对。
         registerHandler(RecvOpcode.FAMILIAR_ACTION, new org.gms.net.server.channel.handlers.FamiliarHandler());
+        // 2026-12-01 金币市场（282 jar 业务引擎移植）：CP 0x3763，与 MesoMarketService / SendOpcode.MESO_MARKET_* 配对。
+        registerHandler(RecvOpcode.MESO_MARKET_ACTION, new org.gms.net.server.channel.handlers.MesoMarketHandler());
         // 2026-11-25 V 矩阵核心（197 TMS280 移植）：CP 0x3770，与 VCoreService / SendOpcode.VCORE_* 配对。
         registerHandler(RecvOpcode.VCORE_ACTION, new org.gms.net.server.channel.handlers.VCoreHandler());
+        // 2026-11-30 HEXA 矩阵（6 转，TMS 282.3 原生号）：CP 0x0490，与 HexaMatrixService / SendOpcode.HEXA_* 配对。
+        // 上行 265 布局（type 0/1/2/3/5/7/8），下行 0x0271..0x0275 简化布局，见 HexaMatrixHandler 顶部注释。
+        registerHandler(RecvOpcode.HEXA_ACTION, new org.gms.net.server.channel.handlers.HexaMatrixHandler());
         // 2026-11-25 神秘/奥术之力（197 TMS280 移植）：CP 0x3780，与 ArcaneForceService / SendOpcode.FORCE_INFO 配对。
         registerHandler(RecvOpcode.FORCE_ACTION, new org.gms.net.server.channel.handlers.ForceHandler());
         // 2026-11-25 公会技能（197 TMS280 移植）：CP 0x3790，与 GuildSkillService / SendOpcode.GUILD_SKILL_* 配对。

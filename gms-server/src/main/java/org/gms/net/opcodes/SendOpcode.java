@@ -440,6 +440,12 @@ public enum SendOpcode implements Opcode {
     // 0x3755..0x3760 保留；FAMILIAR_LIST/RESULT 为客户端解析契约，字段布局见 FamiliarHandler 顶部注释。
     FAMILIAR_LIST(0x3761),   // int count + ×{int familiarId, string name, byte grade, byte level, int exp, int skill, int opt1, int opt2, int opt3, byte summon}
     FAMILIAR_RESULT(0x3762), // int mode + int code + int familiarId
+    // 2026-12-01 金币市场（282 jar 业务引擎移植，接包层自研；lead 与客户端 subagent 已对齐 opcode）：
+    // S→C 0x3763/0x3764/0x3765（0x3763+ 原为 FAMILIAR 保留空闲段）；
+    // 0x3763 与 RecvOpcode.MESO_MARKET_ACTION 同值但方向不同、分表不冲突。
+    MESO_MARKET_BOOK(0x3763),   // 挂单簿快照：int lastPrice + short buyCount + ×{long price,long qty,int orders} + short sellCount + ×{...}
+    MESO_MARKET_RESULT(0x3764), // 操作回执：int mode + int code + string message
+    MESO_MARKET_ORDERS(0x3765), // 我的订单：int count + ×{long id,int buy,long price,long count,long tradeCount,long pendingMeso,long pendingPoints,string state}
     // V 核心（197 TMS280 移植，S→C，私有段 0x3771 起；与 RecvOpcode.VCORE_ACTION 0x3770 配对）。
     // 字段布局见 VCoreHandler 顶部注释（VCORE_LIST / VCORE_RESULT）。
     VCORE_LIST(0x3771),   // int count + ×{int vcoreid, byte slot, byte level, int skill1/2/3, int index}
@@ -459,6 +465,15 @@ public enum SendOpcode implements Opcode {
     // 布局：int mode（回显）+ int code（0 成功 / 1 无卷轴 / 2 无源装备 / 3 无目标装备 / 4 内部错误）。
     // 成功后另发 PacketCreator.modifyInventory(true, mods) 让客户端重建 src/dec/卷轴物品。
     INHERIT_RESULT(0x3798), // int mode + int code：装备继承结果
+    // HEXA 矩阵（6 转，TMS 282.3 原生号，用户拍板；与 RecvOpcode.HEXA_ACTION 0x0490 配对）。
+    // 字段布局见 HexaMatrixHandler 顶部注释（lead 拍板简化布局，非 TMS282 完整变长表）；
+    // 数值来源 evidence/tms282/Tms282HexaMatrixTranslators.java:41-46，勿改。
+    HEXA_MESSAGE(0x0271),               // int type + int msgType + int coreId
+    HEXA_SKILL_UPDATE(0x0272),          // int skillId + int level + byte enabled + byte disabled
+    HEXA_STAT_UPDATE(0x0273),           // int preset + int coreId + int s1/s2/s3
+    HEXA_MATRIX_INFORMATION(0x0274),    // 开窗：skillCount+技能列表 + statCount+属性列表 + int fragments
+    HEXA_MATRIX_ACTIVATE_RESULT(0x0275),// byte result（0 成功 / 非0 失败）
+    HEXA_SKILL_ERDA_CONVERSION(0x0277), // 埃达转换（本版保留号段，未实现下发）
     UPDATE_HPMPAALERT(0x1000), // 更新HP/MP/EXP警报
     BAG_WINDOW(0x3725), // 2026-11-30 收纳背包 S→C 快照
     ;

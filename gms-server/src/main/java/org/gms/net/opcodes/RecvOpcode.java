@@ -242,6 +242,10 @@ public enum RecvOpcode implements Opcode {
     // 精灵/怪物收藏（197 TMS280 移植，C→S，私有段 0x3760 起）：0x3751 AUCTION 之后空闲段。
     // 约定 0x3752..0x375F 保留给拍卖后续扩展；精灵动作固定 0x3760。
     FAMILIAR_ACTION(0x3760), // int mode + 载荷：mode 0=进入(下发列表) / 1=召唤切换 / 2=升级，见 FamiliarHandler
+    // 2026-12-01 金币市场（282 jar 业务引擎移植，接包层自研；lead 与客户端 subagent 已对齐 opcode）：
+    // C→S 0x3763（0x3763..0x376F 原为 FAMILIAR 保留空闲段），与 SendOpcode.MESO_MARKET_BOOK(0x3763)
+    // 同值但方向不同、分表不冲突。包体：int mode（3 上架 / 21 撤单 / 22 领取 / 23 查订单 / 24 查 book）+ 载荷。
+    MESO_MARKET_ACTION(0x3763), // 金币市场请求（C→S），逐字段 available 守卫见 MesoMarketHandler
     // V 矩阵核心（197 TMS280 移植，C→S，私有段 0x3770 起）：0x3763..0x376F 保留。
     // 197 VCoreOpcode 模式：装备0/卸下1/移动2/强化4/分解5/批量分解6/制作7/栏位增强9/扩展栏位10/初始化11/锁定13/解锁14。
     VCORE_ACTION(0x3770), // int action + 载荷：V 核心操作请求，见 VCoreHandler
@@ -262,6 +266,11 @@ public enum RecvOpcode implements Opcode {
     // 2026-11-26；slot 语义照 197：srcSlot 可 EQUIPPED(负)/EQUIP(正)，decSlot 固定 EQUIP；
     // dec 槽装备是「属性值来源」并在成功后消失，src 槽装备是幸存目标并加不可交易 flag。
     INHERIT_ACTION(0x3797), // int mode + 载荷：装备继承请求
+    // HEXA 矩阵（6 转，TMS 282.3 原生号，用户拍板）：C→S 0x0490。
+    // 包体 265 布局：int type（0激活/1强化/2属性/3权重/5preset/7/8）+ 变长字段，
+    // 照 evidence/tms282/Tms282HexaMatrixRequest.java:10-16（TYPE 与字段顺序）。
+    // 与 SendOpcode.HEXA_* (0x0271..0x0277) 配对，见 HexaMatrixHandler 顶部注释。
+    HEXA_ACTION(0x0490), // HEXA 矩阵操作请求（C→S），见 HexaMatrixHandler
     SET_HPMPALERT(0x1000), // 设置HP/MP警报
     BAG_WINDOW(0x3724), // 2026-11-30 收纳背包 C→S 请求
     ;
