@@ -29,6 +29,37 @@
  *   未编造掉落。
  */
 
+// === EventScriptManager.init() 启动时强制调用；缺此方法报 NoSuchMethodException: init ===
+function init() {
+    // 本脚本只提供 GM 测试用 spawn 工具，无事件大厅/报名逻辑。
+}
+
+// === 事件运行时生命周期：照 PinkBeanBattle.js 签名给全空实现，避免被调到时 NoSuchMethod ===
+function getMaxLobbies() { return 1; }
+function setEventRequirements() {}
+function setEventExclusives(eim) {}
+function setEventRewards(eim) {}
+function afterSetup(eim) {}
+function playerEntry(eim, player) {}
+function playerExit(eim, player) {}
+function playerDisconnected(eim, player) {}
+function playerLeft(eim, player) {}
+function leftParty(eim, player) {}
+function disbandParty(eim) {}
+function changedMap(eim, player, mapid) {}
+function changedLeader(eim, leader) {}
+function scheduledTimeout(eim) {}
+function timeOut(eim) {}
+function playerDead(eim, player) {}
+function playerRevive(eim, player) {}
+function monsterRevive(eim, mob) {}
+function monsterValue(eim, mobId) { return 1; }
+function monsterKilled(mob, eim) {}
+function allMonstersDead(eim) {}
+function clearPQ(eim) {}
+function end(eim) {}
+function dispose(eim) {}
+
 function setup(channel, mapId, spawnX, spawnY) {
     // mapId/spawnX/spawnY 由调用方传入；未传则拒绝启动，避免 spawn 到错误地图。
     if (mapId == null || mapId <= 0) {
