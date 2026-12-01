@@ -157,7 +157,8 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
                     AutobanFactory.MPCON.addPoint(player.getAutoBanManager(), "技能: " + attack.skill + "; 玩家 MP: " + player.getMp() + "; MP 需要: " + attackEffect.getMpCon());
                 }
 
-                int mobCount = attackEffect.getMobCount();
+                // [VSkill-6th] 目标数走 chr 重载（含职业特例/VCore扩展点）；非VSkill内部零回归返回原值。
+                int mobCount = attackEffect.getMobCount(player);
                 if (attack.skill != Cleric.HEAL) {
                     if (player.isAlive()) {
                         if (attack.skill == Aran.BODY_PRESSURE || attack.skill == Marauder.ENERGY_CHARGE || attack.skill == ThunderBreaker.ENERGY_CHARGE) {  // thanks IxianMace for noticing Energy Charge skills refreshing on touch
@@ -185,7 +186,7 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
                 }
 
                 if (attack.numAttacked > mobCount) {
-                    AutobanFactory.MOB_COUNT.autoban(player, "技能: " + attack.skill + "; Count: " + attack.numAttacked + " Max: " + attackEffect.getMobCount());
+                    AutobanFactory.MOB_COUNT.autoban(player, "技能: " + attack.skill + "; Count: " + attack.numAttacked + " Max: " + attackEffect.getMobCount(player));
                     return;
                 }
             }
@@ -1160,7 +1161,8 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
                 }
 
                 if (effect != null) {
-                    int maxattack = Math.max(effect.getBulletCount(), effect.getAttackCount());
+                    // [VSkill-6th] 段数走 chr 重载（职业特例/VCore扩展点）；非VSkill零回归。
+                    int maxattack = Math.max(effect.getBulletCount(), effect.getAttackCount(chr));
                     if (shadowPartner) {
                         maxattack = maxattack * 2;
                     }

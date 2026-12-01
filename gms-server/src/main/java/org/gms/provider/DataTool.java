@@ -58,7 +58,22 @@ public class DataTool {
         if (data == null || data.getData() == null) {
             return 0;// DEF?
         }
-        return (Integer) data.getData();
+        Object raw = data.getData();
+        if (raw instanceof Integer) {
+            return (Integer) raw;
+        }
+        // 2026-11-30 V技能公式字段（如 cooltime="220-4*x"）是 STRING，
+        // 旧代码强转 Integer 会抛 ClassCastException 中止 wz 加载任务。
+        // 通用读取无法带 level 求值，返回 0；精确求值走 parseEval。
+        if (raw instanceof String) {
+            String dd = (String) raw;
+            try {
+                return Integer.parseInt(dd.endsWith("%") ? dd.substring(0, dd.length() - 1) : dd);
+            } catch (NumberFormatException ignored) {
+                return 0;
+            }
+        }
+        return 0;
     }
 
     public static int getInt(String path, Data data) {
@@ -66,8 +81,24 @@ public class DataTool {
     }
 
     public static int getIntConvert(Data data) {
+        if (data == null) {
+            return 0;
+        }
         if (data.getType() == DataType.STRING) {
-            return Integer.parseInt(getString(data));
+            String dd = getString(data);
+            if (dd == null) {
+                return 0;
+            }
+            if (dd.endsWith("%")) {
+                dd = dd.substring(0, dd.length() - 1);
+            }
+            try {
+                return Integer.parseInt(dd);
+            } catch (NumberFormatException nfe) {
+                // 2026-11-30 V技能公式（如 cooltime="220-4*x"）无 level 上下文，
+                // 通用读取无法求值，返回 0 兜底；精确求值走 parseEval(path,data,level,def)。
+                return 0;
+            }
         } else {
             return getInt(data);
         }
@@ -94,8 +125,24 @@ public class DataTool {
 
     public static int getIntConvert(String path, Data data) {
         Data d = data.getChildByPath(path);
+        if (d == null) {
+            return 0;
+        }
         if (d.getType() == DataType.STRING) {
-            return Integer.parseInt(getString(d));
+            String dd = getString(d);
+            if (dd == null) {
+                return 0;
+            }
+            if (dd.endsWith("%")) {
+                dd = dd.substring(0, dd.length() - 1);
+            }
+            try {
+                return Integer.parseInt(dd);
+            } catch (NumberFormatException nfe) {
+                // 2026-11-30 V技能公式字段（如 "220-4*x"）通用读取无法求值，返回 0 兜底；
+                // 需 level 精确求值时用 parseEval(path,data,level,def)。
+                return 0;
+            }
         } else {
             return getInt(d);
         }
@@ -149,14 +196,30 @@ public class DataTool {
         if (data == null || data.getData() == null) {
             return def;
         } else if (data.getType() == DataType.STRING) {
-            return Integer.parseInt(getString(data));
+            String dd = getString(data);
+            if (dd == null) {
+                return def;
+            }
+            if (dd.endsWith("%")) {
+                dd = dd.substring(0, dd.length() - 1);
+            }
+            try {
+                return Integer.parseInt(dd);
+            } catch (NumberFormatException nfe) {
+                // 2026-11-30 V技能公式字段（如 cooltime="220-4*x"）通用读取无法带 level 求值，
+                // 返回 def 兜底；精确求值走 parseEval(path,data,level,def)。此 NFE 曾导致 wz 加载任务中止、服务端启动失败。
+                return def;
+            }
         } else {
             Object numData = data.getData();
             if (numData instanceof Integer) {
                 return (Integer) numData;
-            } else {
+            } else if (numData instanceof Short) {
                 return (Short) numData;
+            } else if (numData instanceof Long) {
+                return ((Long) numData).intValue();
             }
+            return def;
         }
     }
 

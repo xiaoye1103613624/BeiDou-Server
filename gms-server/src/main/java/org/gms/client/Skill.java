@@ -21,6 +21,7 @@
 */
 package org.gms.client;
 
+import org.gms.constants.HexaMatrixConstants;
 import org.gms.server.StatEffect;
 import org.gms.server.life.Element;
 
@@ -84,6 +85,25 @@ public class Skill {
 
     public boolean isBeginnerSkill() {
         return id % 10000000 < 10000;
+    }
+
+    /**
+     * [VSkill] 判定是否 V 矩阵技能（5转 40000-40005 + 6转 HEXA 全量）。
+     * 权威依据：197 Skill.java:862-874 isVSkill()（id/10000 ∈ 40000..40005）；
+     * 6转扩展依据：197 HexaMatrixConstants.java:34-72 connectSkill 全量 + s9 同表
+     * HexaMatrixConstants.isSixthJobSkill()。
+     * 实例方法供释放/伤害/冷却/buff 路径按 skill 对象判定；静态方法供 id 直达判定。
+     */
+    public boolean isVSkill() {
+        return isVSkill(this.id);
+    }
+
+    public static boolean isVSkill(int skillId) {
+        int job = skillId / 10000;
+        if (job >= 40000 && job <= 40005) {
+            return true;
+        }
+        return HexaMatrixConstants.isSixthJobSkill(skillId);
     }
 
     public void setAction(boolean act) {

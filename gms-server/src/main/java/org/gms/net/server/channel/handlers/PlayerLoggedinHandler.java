@@ -252,6 +252,20 @@ public final class PlayerLoggedinHandler extends AbstractPacketHandler {
             } catch (Exception ignored) {
                 // 染色同步失败不影响登录
             }
+            // 2026-11-30 HEXA 矩阵（6 转）：登录预加载 + 主动下发开窗信息（0x0274）。
+            // best-effort：V1.11.33__hexa.sql 只落文件未执行，表不存在时 HexaDAO 降级为空，
+            // 不影响登录；玩家打开 HEXA 窗也能再靠 type=7 查询拉取。
+            try {
+                org.gms.service.HexaMatrixService.load(player.getId());
+                // 把 Service 缓存同步进 Character 容器（登录时快照，容器不再是死字段）。
+                player.getHexaSkills().clear();
+                player.getHexaSkills().addAll(org.gms.service.HexaMatrixService.getSkills(player.getId()));
+                player.getHexaStats().clear();
+                player.getHexaStats().putAll(org.gms.service.HexaMatrixService.getStats(player.getId()));
+                HexaMatrixHandler.sendInformation(c);
+            } catch (Exception ignored) {
+                // HEXA 同步失败不影响登录
+            }
             // 2026-11-29 修复：combatStatProfile 初始为 EMPTY，需显式 refresh 才聚合
             // 套装/潜能/天赋等真实来源。原登录流程只发 0x175 却没 refresh → 下发全 0，
             // 客户端看到伤害/暴击/抗性全空。先 refresh 再发，保证首登/重登属性为真值。
@@ -606,6 +620,10 @@ public final class PlayerLoggedinHandler extends AbstractPacketHandler {
             if (newcomer) {
                 player.setLoginTime(System.currentTimeMillis());
             }
+
+            // 2026-12-01 金币市场（282 Tms282FieldEntry.onFieldEntry 移植）：进场自动领取待领枫币/点券。
+            // 方法内部先判 enabled（默认 false），未配置时零开销 return，零回归。
+            org.gms.service.mesomarket.MesoMarketService.onFieldEntry(player);
         } catch (Exception e) {
             e.printStackTrace();
         } finally {

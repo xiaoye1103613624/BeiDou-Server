@@ -80,7 +80,8 @@ public final class MagicDamageHandler extends AbstractDealDamageHandler {
                 chr.addCooldown(attack.skill, currentServerTime(), SECONDS.toMillis(effect_.getCooldown()));
             }
         }
-        applyAttack(attack, chr, effect.getAttackCount());
+        // [VSkill-6th] 段数走 chr 重载（非VSkill零回归）。
+        applyAttack(attack, chr, effect.getAttackCount(chr));
         Skill eaterSkill = SkillFactory.getSkill((chr.getJob().getId() - (chr.getJob().getId() % 10)) * 10000);// MP Eater, works with right job
         int eaterLevel = chr.getSkillLevel(eaterSkill);
         if (eaterLevel > 0) {

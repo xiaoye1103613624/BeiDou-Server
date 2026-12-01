@@ -75,6 +75,10 @@ function action(mode, type, selection) {
                 }
             } else if (jobid % 100 != 0) {
                 where += "#L" + (jobid + 1) + "#我要进行#r" + (jobid % 10 + 3) + "#k转#l \r\n";
+                // 2026-11-30：已学5转V技能则显示6转(HEXA)选项（job不变，用jobid+2做标记）
+                if (jobid % 10 == 2 && hasFifthSkills(jobid)) {
+                    where += "#L" + (jobid + 2) + "#我要进行#r6#k转(HEXA)#l \r\n";
+                }
             }
             cm.sendSimple(where);
         } else if (status == 2) {
@@ -129,6 +133,19 @@ function action(mode, type, selection) {
                         cm.dropMessage(5, "【五转系统】玩家 [" + cm.getPlayer() + "] 获得 " + granted + " 个 V 技能");
                     } else {
                         cm.sendOk("该职业的 V 技能数据暂未配置。");
+                    }
+                }
+            } else if (jobid % 10 == 2 && selection == jobid + 2) {
+                // 2026-11-30 六转：不改 job，按职业派发 HEXA 6转技能(尾号1500)满级。
+                if (cm.getChar().getLevel() < 260) {
+                    cm.sendOk("六转需要达到 260 级！");
+                } else {
+                    var granted = grantSixthJobSkills(jobid);
+                    if (granted > 0) {
+                        cm.sendOk("六转完成！已习得 " + granted + " 个 HEXA 技能（满级）。");
+                        cm.dropMessage(5, "【六转系统】玩家 [" + cm.getPlayer() + "] 获得 " + granted + " 个 HEXA 技能");
+                    } else {
+                        cm.sendOk("该职业的 HEXA 技能数据暂未配置。");
                     }
                 }
             } else {
@@ -336,6 +353,51 @@ function grantFifthJobSkills(jobid) {
             count++;
         } catch (e) {
             cm.dropMessage(5, "【五转系统】技能 " + list[i] + " 赋予失败: " + e);
+        }
+    }
+    return count;
+}
+
+
+// ===== 2026-11-30 六转 HEXA 技能派发表 =====
+// 数据源：TMS282.5 Etc/HexaCore.img + hexa-connect-skills.tsv（core_id 100000xx → connectSkill）
+// 6转技能id = 职业前3位 + "1500"（如英雄112 → 1141500 圣剑降临），maxLevel=30。
+// 简化版：不改 job，直接 changeSkillLevel 满级。
+var SIXTH_JOB_SKILLS = {
+    112: [1141500], 122: [1241500], 132: [1341500],
+    212: [2141500], 222: [2241500], 232: [2341500],
+    312: [3141500], 322: [3241500], 332: [3341500],
+    412: [4141500], 422: [4241500], 434: [4361500],
+    512: [5141500], 522: [5241500]
+};
+
+function hasFifthSkills(jobid) {
+    var list = FIFTH_JOB_SKILLS[jobid];
+    if (!list) return false;
+    var SkillFactory = Java.type('org.gms.client.SkillFactory');
+    var player = cm.getPlayer();
+    for (var i = 0; i < list.length; i++) {
+        var sk = SkillFactory.getSkill(list[i]);
+        if (sk != null && player.getSkillLevel(sk) > 0) return true;
+    }
+    return false;
+}
+
+function grantSixthJobSkills(jobid) {
+    var list = SIXTH_JOB_SKILLS[jobid];
+    if (!list) return 0;
+    var SkillFactory = Java.type('org.gms.client.SkillFactory');
+    var player = cm.getPlayer();
+    var count = 0;
+    for (var i = 0; i < list.length; i++) {
+        try {
+            var skill = SkillFactory.getSkill(list[i]);
+            if (skill == null) continue;
+            // 满级 30（TMS282 HexaCore common/maxLevel=30）
+            player.changeSkillLevel(skill, 30, 30, -1);
+            count++;
+        } catch (e) {
+            cm.dropMessage(5, "【六转系统】技能 " + list[i] + " 赋予失败: " + e);
         }
     }
     return count;
