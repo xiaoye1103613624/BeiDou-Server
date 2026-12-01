@@ -27,6 +27,11 @@ var OldTitle ="\t\t\t\t\t#e欢迎来到#rBeiDou#k脚本中心#n\t\t\t\t\r\n";
 var status = -1;
 var i = 0;
 function start() {
+    // 2026-12-02 修正：脚本引擎按 Client 缓存(Client.java:130)，同一次登录内二次打开
+    // 时 status 残留上次的值，导致 action 走错分支、只显示局部菜单(GM区)/滚动条错位。
+    // 每次打开强制从 -1 起，action(1,0,0) 后 status=0 显示完整主菜单。
+    status = -1;
+    i = 0;
     action(1, 0, 0)
 }
 
