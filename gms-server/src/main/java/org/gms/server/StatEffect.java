@@ -140,7 +140,9 @@ public class StatEffect {
     private int sourceid,expbuff;
     private int moveTo;
     private int cp, nuffSkill;
-    private List<Disease> cureDebuffs;
+    // 初始化为空表：VSkill loadVSkillEffectFromCommon(:248) 等路径用 new StatEffect()
+    // 不走 loadFromData(:305) 的 cureDebuffs 赋值，未初始化会在 applyTo(:1166) NPE。
+    private List<Disease> cureDebuffs = Collections.emptyList();
     private boolean skill;
     private List<Pair<BuffStat, Integer>> statups;
     private Map<MonsterStatus, Integer> monsterStatus;
@@ -1163,7 +1165,7 @@ public class StatEffect {
                     }
                 }
             }
-        } else if (cureDebuffs.size() > 0) { // added by Drago (Dragohe4rt)
+        } else if (cureDebuffs != null && cureDebuffs.size() > 0) { // added by Drago (Dragohe4rt); null 守卫防 VSkill 路径 NPE
             for (final Disease debuff : cureDebuffs) {
                 applyfrom.dispelDebuff(debuff);
             }
