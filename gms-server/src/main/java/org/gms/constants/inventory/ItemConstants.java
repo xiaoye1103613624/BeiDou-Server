@@ -395,4 +395,57 @@ public final class ItemConstants {
     public static boolean isValidPetIndex(byte petIndex) {
         return petIndex >= 0 && petIndex < 3;
     }
+
+    // ============================================================================
+    // 2026-12-01 收纳背包用途分类（用户拍板：AUTO 按"用途"收集，不再按 InventoryType）
+    //
+    // 顶层设计：5 个 tab 文字保持 装备/消耗/设置/其他/特殊（与主背包一致，零 UI 回归），
+    // 但"AUTO 收集"按道具用途判定，映射为：
+    //   tab0 装备 → 不收（装备不进扩展背包）
+    //   tab1 消耗 → 卷轴
+    //   tab2 设置 → 椅子 + 坐骑
+    //   tab3 其他 → 矿石（Maker 材料）
+    //   tab4 特殊 → 现金道具
+    //
+    // 判据来源（全部本端现成，禁臆造 itemId 段）：
+    //   · 卷轴：ItemId.WHITE_SCROLL(2340000) + ItemConstants 既有 isTownScroll(203xxxx)/isChaosScroll 等，
+    //     统一用 203/204 段 + WHITE_SCROLL（对齐 README 原文档 isScrollBagAllowed：204 段 + 白卷）。
+    //   · 椅子：ItemId.isChair(itemId)（ItemId.java:65-68，3010000..3011000）
+    //     + 301 整类（README 要求 itemId/10000==301，本端 isChair 范围窄，故补整类）。
+    //   · 坐骑：CashShopTaxonomy.isMountCatalogItem(itemId)（190/191/226 段，本端权威坐骑判据）。
+    //   · 矿石：Maker 材料 ETC 段（402xxxx 矿石 / 4004xxx / 401xxxx / 425xxxx / 426xxxx，
+    //     对齐 README 原文档 makerItemIds 集合的段）。
+    //   · 现金：server.ItemInformationProvider.getInstance().isCash(itemId)（本端现成，type5 或 cash 标记）。
+    // ============================================================================
+
+    /** tab1 消耗 → 卷轴：204 段（含 Chaos/CleanSlate/Spikes）+ 203 城镇卷 + 白卷 2340000。 */
+    public static boolean isScrollBagAllowed(int itemId) {
+        int prefix = itemId / 10000;
+        return prefix == 204 || prefix == 203 || itemId == ItemId.WHITE_SCROLL;
+    }
+
+    /** tab3 其他 → 矿石（Maker 材料 ETC）：402 段矿石 + 4004/401/425/426 Maker 段。 */
+    public static boolean isOreBagAllowed(int itemId) {
+        int prefix = itemId / 10000;
+        int sub = itemId / 1000;
+        return prefix == 402           // 402xxxx 各类矿石（原文档 makerItemIds 主体）
+                || sub == 4004 || sub == 4005 || sub == 4007  // 原文档 4004xxx/4005xxx/4007xxx
+                || prefix == 401       // 401xxxx 原矿/结晶
+                || prefix == 425 || prefix == 426;            // 425xxxx/426xxxx 高级宝石
+    }
+
+    /** tab2 设置 → 椅子：ItemId.isChair + 301 整类（setup category 301）。 */
+    public static boolean isChairBagAllowed(int itemId) {
+        return itemId / 10000 == 301 || ItemId.isChair(itemId);
+    }
+
+    /** tab2 设置 → 坐骑：本端坐骑判据（CashShopTaxonomy 190/191/226 段，坐骑本体/鞍具/坐骑道具）。 */
+    public static boolean isMountBagAllowed(int itemId) {
+        return org.gms.server.cashshop.CashShopTaxonomy.isMountCatalogItem(itemId);
+    }
+
+    /** tab4 特殊 → 现金道具：本端 ItemInformationProvider.isCash（type5 或装备 cash 标记）。 */
+    public static boolean isCashBagAllowed(int itemId) {
+        return org.gms.server.ItemInformationProvider.getInstance().isCash(itemId);
+    }
 }
