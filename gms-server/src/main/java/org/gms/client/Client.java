@@ -26,6 +26,7 @@ import org.gms.client.inventory.InventoryType;
 import org.gms.config.GameConfig;
 import org.gms.constants.game.GameConstants;
 import org.gms.constants.id.MapId;
+import org.gms.constants.string.ExtendType;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.netty.handler.timeout.IdleStateEvent;
@@ -1063,6 +1064,13 @@ public class Client extends ChannelInboundHandlerAdapter {
 
                     player.saveCooldowns();
                     player.cancelAllDebuffs();
+                    // [TMS282] 双爆/双倍经验卡重登保持：rate 本体写入 extend_value，
+                    // 与 Character.applySavedRateOrElse(:6762) 读取口径一致（覆盖式恢复，不重复叠加）。
+                    String rateExtendId = String.valueOf(player.getId());
+                    String rateExtendType = ExtendType.CHARACTER_EXTEND.getType();
+                    ExtendUtil.saveOrUpdateExtendValue(rateExtendId, rateExtendType, "expRate", String.valueOf(player.getExpRate()));
+                    ExtendUtil.saveOrUpdateExtendValue(rateExtendId, rateExtendType, "mesoRate", String.valueOf(player.getMesoRate()));
+                    ExtendUtil.saveOrUpdateExtendValue(rateExtendId, rateExtendType, "dropRate", String.valueOf(player.getDropRate()));
                     player.saveCharToDB(true);
 
                     player.logOff();
