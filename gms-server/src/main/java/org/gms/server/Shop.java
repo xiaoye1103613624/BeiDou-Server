@@ -82,10 +82,18 @@ public class Shop {
 
     public void sendShop(Client c) {
         c.getPlayer().setShop(this);
-        c.sendPacket(PacketCreator.getNPCShop(c, getNpcId(), items));
+        // 原生回购：发包带 per-character 回购列表，买/卖后刷新均走此处（282 Tms282ShopPackets.java:96 openShop）
+        c.sendPacket(PacketCreator.getNPCShop(c, getNpcId(), items, c.getPlayer().getRepurchaseItems()));
     }
 
     public void buy(Client c, short slot, int itemId, short quantity) {
+        // 原生回购分支：position = items.size() + index（NATIVE-REPURCHASE-PLAN.md 锁定的 wire 规范），
+        // slot >= items.size() 即为回购项，与 197 MapleShop.java:121 同构。
+        // 负 slot 仍走原 findBySlot(items.get(slot)) 路径，普通 shop 买入逻辑零改动。
+        if (slot >= items.size()) {
+            buyRepurchased(c, slot, itemId);
+            return;
+        }
         ShopItem item = findBySlot(slot);
         if (item != null) {
             if (item.getItemId() != itemId) {
@@ -214,14 +222,23 @@ public class Shop {
         try {
             if (canSell(item, quantity)) {
                 quantity = getSellingQuantity(item, quantity);
-                InventoryManipulator.removeFromSlot(c, type, (byte) slot, quantity, false);
-
+                // 原生回购：卖出前先 copy 实际丢失的 Item 一份（197 MapleShop.java:270/273 new MapleShopItem(item.copy())），
+                // 之后 removeFromSlot 删掉的是背包里的实例，副本留在回购列表用于原样还给玩家（保留卷轴/旗标/宠物ID）。
+                Item soldCopy = item.copy();
+                // 结算价格与玩家实收枫币一致，回购按此价扣回（197 MapleShop.java 回购按 ShopItem.price）。
                 ItemInformationProvider ii = ItemInformationProvider.getInstance();
                 int recvMesos = ii.getPrice(item.getItemId(), quantity);
+                InventoryManipulator.removeFromSlot(c, type, (byte) slot, quantity, false);
+
+                // 存入 per-character 回购列表：上限 10，满则淘汰最早一条（197/282 原生上限）。
+                addRepurchaseItem(c, new RepurchaseItem(item.getItemId(), quantity, recvMesos, soldCopy));
                 if (recvMesos > 0) {
                     c.getPlayer().gainMeso(recvMesos, false);
                 }
                 c.sendPacket(PacketCreator.shopTransaction((byte) 0x8));
+                // 卖出后刷新商店包（带更新后的回购段），282 Tms282ShopPackets.java:113-116 listRefresh。
+                c.getPlayer().setShop(this);
+                c.sendPacket(PacketCreator.getNPCShop(c, getNpcId(), items, c.getPlayer().getRepurchaseItems()));
             } else {
                 c.sendPacket(PacketCreator.shopTransaction((byte) 0x5));
             }
@@ -262,6 +279,74 @@ public class Shop {
 
     private ShopItem findBySlot(short slot) {
         return items.get(slot);
+    }
+
+    /**
+     * 原生回购：从 per-character 回购列表买回一条（197 MapleShop.java:121-150 / 282 Tms282ShopPackets.java:134-142）。
+     *
+     * <p>position（客户端回传的 slot）= items.size() + index，故 index = slot - items.size()。
+     * 按记录 price 扣款、把当日卖出的原 Item 副本原样还给玩家、从列表移除、回 RESULT_BUY，
+     * 最后重发带更新回购段的 OPEN_NPC_SHOP 刷新列表。</p>
+     *
+     * @param slot    BUY 包回传的 position（>= items.size()）
+     * @param itemId  客户端回传的道具 ID，用于防错位校验
+     */
+    private void buyRepurchased(Client c, short slot, int itemId) {
+        Character chr = c.getPlayer();
+        List<RepurchaseItem> repurchases = chr.getRepurchaseItems();
+        if (repurchases == null) {
+            log.warn("[Repurchase] chr {} repurchaseItems is null on buy, slot {}", chr.getName(), slot);
+            return;
+        }
+        int index = slot - items.size();
+        if (index < 0 || index >= repurchases.size()) {
+            // 越界：客户端回传了非法 position，可能是包编辑或列表已变更（197 同位置直接忽略）
+            log.warn("[Repurchase] chr {} buy out-of-range position {} (items={}, repurchases={}), itemId {}",
+                    chr.getName(), slot, items.size(), repurchases.size(), itemId);
+            return;
+        }
+        RepurchaseItem entry = repurchases.get(index);
+        if (entry.getItemId() != itemId) {
+            log.warn("[Repurchase] chr {} itemId mismatch at position {}: expect {}, got {}",
+                    chr.getName(), slot, entry.getItemId(), itemId);
+            return;
+        }
+        int price = entry.getPrice();
+        if (chr.getMeso() < price) {
+            // RESULT_BUY 02 = 枫币不足（沿用 shopTransaction 既有结构，回购成功也回它）
+            c.sendPacket(PacketCreator.shopTransaction((byte) 0x2));
+            return;
+        }
+        // 给回原 Item 副本（保留卷轴/旗标/宠物ID等实例属性，197 MapleShop.java:270/273 潜在能力不丢）
+        if (!InventoryManipulator.addFromDrop(c, entry.getItem(), true)) {
+            // 背包满：03 = 请检查背包（沿用既有结构）
+            c.sendPacket(PacketCreator.shopTransaction((byte) 0x3));
+            return;
+        }
+        chr.gainMeso(-price, false);
+        repurchases.remove(index);
+        // RESULT_BUY 00 = 成功（回购成功沿用现有 RESULT_BUY 结构）
+        c.sendPacket(PacketCreator.shopTransaction((byte) 0));
+        // 买回后刷新商店包（带更新后的回购段）；卖出后亦在 sell() 中同样刷新
+        c.sendPacket(PacketCreator.getNPCShop(c, getNpcId(), items, repurchases));
+        log.info("[Repurchase] chr {} bought back itemId {} qty {} price {} at position {}, remaining {}",
+                chr.getName(), entry.getItemId(), entry.getQty(), price, slot, repurchases.size());
+    }
+
+    /**
+     * 把一个回购条目加入 per-character 列表，上限 {@link Character#MAX_REPURCHASE_ITEMS} 条，
+     * 满则淘汰最早一条（FIFO，197/282 原生上限 10）。
+     */
+    private void addRepurchaseItem(Client c, RepurchaseItem entry) {
+        List<RepurchaseItem> repurchases = c.getPlayer().getRepurchaseItems();
+        if (repurchases == null) {
+            repurchases = new ArrayList<>();
+            c.getPlayer().setRepurchaseItems(repurchases);
+        }
+        if (repurchases.size() >= Character.MAX_REPURCHASE_ITEMS) {
+            repurchases.remove(0);
+        }
+        repurchases.add(entry);
     }
 
     public static Shop createFromDB(int id, boolean isShopId) {

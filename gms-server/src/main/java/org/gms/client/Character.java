@@ -386,6 +386,17 @@ public class Character extends AbstractCharacterObject {
     @Getter
     @Setter
     private Shop shop = null;
+    /**
+     * NPC 商店原生回购列表（per-character、session-only，上限 10）。
+     * 卖出时存入实际丢失 Item 的副本；BUY 分支 slot >= items.size() 时按
+     * (slot - items.size()) 索引回购（197 MapleShop.java:53-56/121-150）。
+     * login / logoff / 关店 / 切图 时清空（282 Char.java:292 session-only 语义）。
+     */
+    @Getter
+    @Setter
+    private List<RepurchaseItem> repurchaseItems = new ArrayList<>();
+    /** 回购列表上限（197/282 原生均为 10 条），超出时淘汰最早的一条 */
+    public static final int MAX_REPURCHASE_ITEMS = 10;
     @Getter
     @Setter
     private SkinColor skinColor = SkinColor.NORMAL;
@@ -417,6 +428,11 @@ public class Character extends AbstractCharacterObject {
     private final Map<Integer, String> entered = new LinkedHashMap<>();
     private final Set<MapObject> visibleMapObjects = Collections.newSetFromMap(new ConcurrentHashMap<>());
     private final Map<Skill, SkillEntry> skills = new LinkedHashMap<>();
+    /** 2026-11-30 HEXA 矩阵（6 转）：核心技能/属性容器（仿 skills 容器 :419；状态经 HexaMatrixService 缓存 + HexaDAO 落库）。 */
+    @Getter
+    private final java.util.List<org.gms.client.inventory.HexaSkill> hexaSkills = new java.util.ArrayList<>();
+    @Getter
+    private final java.util.Map<Integer, org.gms.client.inventory.HexaStat> hexaStats = new java.util.LinkedHashMap<>();
     /** 2026-11-29 天赋系统：talentId → 当前等级（登录时由 CharacterService 加载）。 */
     private final Map<Integer, Integer> talentLevels = new LinkedHashMap<>();
     private final Map<Integer, Integer> activeCoupons = new LinkedHashMap<>();
@@ -994,6 +1010,8 @@ public class Character extends AbstractCharacterObject {
 
     public void newClient(Client c) {
         this.loggedIn = true;
+        // 原生回购 session-only：登录时清空上一会话可能残留的回购列表（282 Char.java:292）
+        clearRepurchaseItems();
         c.setAccountName(this.client.getAccountName());//No null's for accountName
         this.setClient(c);
         this.map = c.getChannelServer().getMapFactory().getMap(getMapId());
@@ -3333,6 +3351,14 @@ public class Character extends AbstractCharacterObject {
         gainMeso(gain, show, false, false);
     }
 
+    // 2026-11-30：金币飘字协议字段是 4B 有符号 int；DB 已迁 BIGINT，
+    // 余额可超 21.47 亿，直接 (int) 强转会溢出成负数，这里饱和钳制到边界。
+    private static int saturateToInt(long v) {
+        if (v > Integer.MAX_VALUE) return Integer.MAX_VALUE;
+        if (v < Integer.MIN_VALUE) return Integer.MIN_VALUE;
+        return (int) v;
+    }
+
     public void gainMeso(long gain, boolean show, boolean enableActions, boolean inChat) {
         long nextMeso;
         petLock.lock();
@@ -3349,7 +3375,9 @@ public class Character extends AbstractCharacterObject {
         if (gain != 0) {
             updateSingleStat(Stat.MESO, (long) nextMeso, enableActions);
             if (show) {
-                sendPacket(PacketCreator.getShowMesoGain((int) gain, inChat));
+                // 2026-11-30：getShowMesoGain 协议字段是 4B 有符号 int，
+                // DB 已迁 BIGINT、余额可能超 21.47 亿，直接 (int) 强转会溢出成负数。
+                sendPacket(PacketCreator.getShowMesoGain(saturateToInt(gain), inChat));
             }
         } else {
             enableActions();
@@ -3397,7 +3425,8 @@ public class Character extends AbstractCharacterObject {
 
         try {
             updateSingleStat(Stat.MESO, balanceAfter, false);
-            sendPacket(PacketCreator.getShowMesoGain((int) -cost, true));
+            // 2026-11-30：同 gainMeso，协议 4B int 防溢出钳制。
+            sendPacket(PacketCreator.getShowMesoGain(saturateToInt(-cost), true));
         } catch (RuntimeException e) {
             log.error(I18nUtil.getLogMessage("Character.spendMesoTransactionally.error2"),
                     id, cost, e);
@@ -5458,6 +5487,20 @@ public class Character extends AbstractCharacterObject {
 
     public void closeNpcShop() {
         setShop(null);
+        // 原生回购 session-only：关店/切图/登出（closePlayerInteractions 链路）时清空回购列表
+        clearRepurchaseItems();
+    }
+
+    /**
+     * 清空 NPC 商店回购列表（session-only 语义，282 Char.java:292）。
+     * 供 login / logoff / 关店统一调用；若列表为 null 则一并归一为空列表。
+     */
+    public void clearRepurchaseItems() {
+        if (this.repurchaseItems == null) {
+            this.repurchaseItems = new ArrayList<>();
+        } else {
+            this.repurchaseItems.clear();
+        }
     }
 
     public void closeTrade() {
@@ -8280,6 +8323,14 @@ public class Character extends AbstractCharacterObject {
 
         Server.getInstance().updateCharacterEntry(this);
 
+        // 2026-11-30 HEXA 矩阵：存盘时 best-effort 写回核心技能/属性（V1.11.33 只落文件未执行，
+        // 表不存在时 HexaDAO WARN 降级，不影响角色主存盘流程）。
+        try {
+            org.gms.service.HexaMatrixService.touch(getId());
+        } catch (Exception ignored) {
+            // HEXA 落库失败不影响角色主存盘
+        }
+
         try (Connection con = DatabaseConnection.getConnection()) {
             con.setAutoCommit(false);
             con.setTransactionIsolation(Connection.TRANSACTION_READ_UNCOMMITTED);
@@ -10374,6 +10425,8 @@ public class Character extends AbstractCharacterObject {
 
     public void logOff() {
         this.loggedIn = false;
+        // 原生回购 session-only：下线时清空回购列表（282 Char.java:292）
+        clearRepurchaseItems();
         // 下线清理战斗统计运行时（换频道/断线同走 Client.disconnect → logOff）。
         battleStatsOnLeave("logout");
         characterService.update(CharactersDO.builder()

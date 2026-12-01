@@ -615,15 +615,33 @@ public class PacketCreator {
     }
 
     /**
-     * 2026-11-30 收纳背包快照（BAG_WINDOW S→C）。
+     * 2026-11-30 收纳背包快照（BAG_WINDOW S→C）— 兼容入口（零回归）。
      * wire: byte respType(1) + byte bagKind + short slotLimit + short count
      *     + count×[short slot + int itemId + short quantity + byte cash]。
      *
      * 刻意用简化 item 字段（而非 addItemInfo）：收纳背包 UI 只需图标/数量/名称(搜索)，
      * tooltip 可走 itemid 本地 EquipData；避免客户端复制 s9 装备尾部解析的复杂 wire。
-     * slotLimit 与主背包 slotmax 同源，由 handler 传入，供客户端显示 N/M 与分页。
+     * 2026-12-01 起 slotLimit 为「每标签独立上限」（默认5），不再继承主背包 slotmax。
+     * 保留 3 参重载供旧调用方使用，atCapacity 默认按 items.size() >= slotLimit 推算。
      */
     public static Packet bagWindowSnapshot(int bagKind, int slotLimit, java.util.List<Item> items) {
+        return bagWindowSnapshot(bagKind, slotLimit, items, items.size() >= slotLimit);
+    }
+
+    /**
+     * 2026-12-01 收纳背包快照扩展：末尾追加「是否达上限」标志。
+     * wire（在 3 参版基础上，仅在【最末尾 / items 循环之后】新增 1 字节）：
+     *   byte respType(1) + byte bagKind + short slotLimit + short count
+     *   + count×[short slot + int itemId + short quantity + byte cash]
+     *   + byte atCapacity(0/1)
+     *
+     * 兼容性（lead 与客户端约定）：
+     *  - slotLimit 字段位置原样不动；atCapacity 绝不能插在 slotLimit 与 count 之间。
+     *  - 旧客户端在 count×item 循环后不读该字节 → 服务端未发/多发的字节均被忽略，零回归。
+     *  - 客户端 WaveAShellHandlers.cpp: `if(recv.available()>=1) snap.atCapacity=recv.read_byte()!=0;`
+     * @param atCapacity 当前标签道具数是否已达独立 slotLimit（供客户端置灰 AUTO/EXPAND）
+     */
+    public static Packet bagWindowSnapshot(int bagKind, int slotLimit, java.util.List<Item> items, boolean atCapacity) {
         final OutPacket p = OutPacket.create(SendOpcode.BAG_WINDOW);
         p.writeByte(1);           // respType = SNAPSHOT
         p.writeByte(bagKind);
@@ -635,6 +653,7 @@ public class PacketCreator {
             p.writeShort(item.getQuantity());
             p.writeByte(ItemInformationProvider.getInstance().isCash(item.getItemId()) ? 1 : 0);
         }
+        p.writeByte(atCapacity ? 1 : 0); // 末尾标志：是否达上限（客户端可选读取，零回归）
         return p;
     }
 
@@ -653,9 +672,18 @@ public class PacketCreator {
         if (!zeroPosition) {
             if (equip != null) {
                 if (pos < 0) {
-                    pos *= -1;
+                    // 2026-12-01 P0：对齐 v83 原生（Angel.i64 CharacterData::GetItem @0x4282f7
+                    // 靠负 slot 直接寻址：普通装 -BP 落普通区、cash 装 -(BP+100) 落独立镜像区）。
+                    // EQUIPPED 负镜像位必须原样下发（-112 就是 -112），禁止取反减100压成 12——
+                    // 旧实现把 -112→112→12 下发，客户端 key=12、cash 层 slot+100 恒空，
+                    // 卸载发 wire=-12 而服务端真实 key=-112 → getItem(-12) 取不到 → cash 装卸不下。
+                    p.writeShort(pos);
+                } else {
+                    // 2026-11-30 P0：EQUIP 背包的 cash 装真实 slot（如 145）必须原样下发。
+                    // 旧实现一律 pos>100?pos-100 会把 145 压成 45，与普通装备 slot45 撞车，
+                    // 客户端双击 cash 鞋(145)发 src=45 → 服务端取到 slot45 的 T恤 → "双击鞋报T恤"。
+                    p.writeShort(pos);
                 }
-                p.writeShort(pos > 100 ? pos - 100 : pos);
             } else {
                 p.writeByte(pos);
             }
@@ -2796,11 +2824,21 @@ public class PacketCreator {
         return (int) (Double.doubleToLongBits(d) >> 48);
     }
 
-    public static Packet getNPCShop(Client c, int sid, List<ShopItem> items) {
+    /**
+     * OPEN_NPC_SHOP(0x131)：商品列表 + 原生回购列表。
+     *
+     * <p>锁定的 wire 规范（NATIVE-REPURCHASE-PLAN.md「锁定的 wire 规范」37-45 行，两端一致不许改）：
+     * 在 items 循环之后独立追加 [short repurchaseCount] + ×{ int itemId, short qty, int price, int position }；
+     * <b>不改原 items count short</b>，position = items.size() + index（BUY 时作为 slot 回传）。
+     * 老客户端 NpcInteractionHandlers.cpp:463-464 尾部 while(skip_byte()) 天然跳过此段 → 零回归。</p>
+     *
+     * @param repurchaseItems per-character 回购列表，可为 null（视为空列表）
+     */
+    public static Packet getNPCShop(Client c, int sid, List<ShopItem> items, List<RepurchaseItem> repurchaseItems) {
         ItemInformationProvider ii = ItemInformationProvider.getInstance();
         final OutPacket p = OutPacket.create(SendOpcode.OPEN_NPC_SHOP);
         p.writeInt(sid);
-        p.writeShort(items.size()); // item count
+        p.writeShort(items.size()); // item count（原 items count short，保持不变）
         for (ShopItem item : items) {
             p.writeInt(item.getItemId());
             p.writeInt(item.getPrice());
@@ -2815,6 +2853,20 @@ public class PacketCreator {
                 p.writeInt(0);
                 p.writeShort(doubleToShortBits(ii.getUnitPrice(item.getItemId())));
                 p.writeShort(ii.getSlotMax(c, item.getItemId()));
+            }
+        }
+        // ===== 原生回购段（包尾追加，独立 short，不改原 items count）=====
+        if (repurchaseItems == null) {
+            p.writeShort(0);
+        } else {
+            p.writeShort(repurchaseItems.size());
+            for (int i = 0; i < repurchaseItems.size(); i++) {
+                RepurchaseItem ri = repurchaseItems.get(i);
+                p.writeInt(ri.getItemId());
+                p.writeShort(ri.getQty());
+                p.writeInt(ri.getPrice());
+                // position = items.size() + index，BUY 包回传此 slot，服务端据此走回购分支（197 MapleShop.java:121）
+                p.writeInt(items.size() + i);
             }
         }
         return p;
@@ -3900,6 +3952,16 @@ public class PacketCreator {
             p.writeInt(tRemainInitialQuiz);
         }
         return p;
+    }
+
+    /**
+     * [VSkill] 技能释放特效包（对齐 197 EffectPacket.java:52-54 showEffect_SkillUse）。
+     * 197: showBuffeffect(chr, skillid, EffectOpcode.showSkillEffect=1, playerLevel, skillLevel, -1,-1,null)；
+     * effectId=1 = showSkillEffect（197 EffectOpcode.java:13）；s9 复用 showBuffEffect 5参重载。
+     * 无 chr 对象（仅 id）时使用，避免为发包引入 Character 依赖。
+     */
+    public static Packet showEffect_SkillUse(int chrId, int skillId, int playerLevel, int skillLevel, byte direction) {
+        return showBuffEffect(chrId, skillId, skillLevel, 1, direction); // effectId=1 → showSkillEffect
     }
 
     public static Packet showBuffEffect(int chrId, int skillId, int effectId) {

@@ -40,7 +40,7 @@ public final class NPCShopHandler extends AbstractPacketHandler {
         byte bmode = p.readByte();
         switch (bmode) {
         case 0: { // mode 0 = buy :)
-            short slot = p.readShort();// slot
+            short slot = p.readShort();// slot（原生回购时 position = items.size() + index，197 MapleShop.java:121）
             int itemId = p.readInt();
             short quantity = p.readShort();
             if (quantity < 1) {
@@ -50,6 +50,7 @@ public final class NPCShopHandler extends AbstractPacketHandler {
                 c.disconnect(true, false);
                 return;
             }
+            // Shop.buy 内部按 slot >= items.size() 守卫区分：普通商品买入 / 原生回购买回，原买入逻辑零改动。
             c.getPlayer().getShop().buy(c, slot, itemId, quantity);
             break;
         }
@@ -58,6 +59,10 @@ public final class NPCShopHandler extends AbstractPacketHandler {
             int itemId = p.readInt();
             short quantity = p.readShort();
             c.getPlayer().getShop().sell(c, ItemConstants.getInventoryType(itemId), slot, quantity);
+            // 原生回购：卖出时 Shop.sell 已把实际丢失的 Item 副本入 per-character 回购列表（上限10、session-only）。
+            log.info("[Repurchase] chr {} sold itemId {} qty {} from slot {}, repurchaseSize {}",
+                    c.getPlayer().getName(), itemId, quantity, slot,
+                    c.getPlayer().getRepurchaseItems() == null ? 0 : c.getPlayer().getRepurchaseItems().size());
             break;
         }
         case 2: { // recharge ;)
