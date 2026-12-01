@@ -67,6 +67,10 @@ import org.gms.service.NoteService;
 import org.gms.util.DatabaseConnection;
 import org.gms.util.PacketCreator;
 import org.gms.util.Pair;
+import org.gms.util.ExtendUtil;
+import org.gms.constants.string.ExtendType;
+import org.gms.client.BuffStat;
+import java.util.Collections;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -268,6 +272,25 @@ public final class PlayerLoggedinHandler extends AbstractPacketHandler {
                 List<Pair<Long, PlayerBuffValueHolder>> timedBuffs = getLocalStartTimes(buffs);
                 player.silentGiveBuffs(timedBuffs);
             }
+            // [TMS282] 被动锻炼技能重登保持：从 extend_value 读回 skillid+剩余时长，
+            // 经 giveBuff 下发，客户端按 skillid 显示 UIBuffList 图标。
+            try {
+                var ev = ExtendUtil.getExtendValue(String.valueOf(cid),
+                        ExtendType.CHARACTER_EXTEND.getType(), "training_skill");
+                if (ev != null && ev.getExtendValue() != null) {
+                    String[] parts = ev.getExtendValue().split(":");
+                    int skillid = Integer.parseInt(parts[0]);
+                    long remainMs = Long.parseLong(parts[1]);
+                    // TODO: 扣除离线时长(需从 DB characters.lastLogoutTime 读取)，先恢复完整时长。
+                    if (remainMs > 0) {
+                        c.sendPacket(PacketCreator.giveBuff(skillid, (int) remainMs,
+                                Collections.singletonList(new Pair<>(BuffStat.WATK, 0))));
+                    }
+                }
+            } catch (Exception ignored) {
+                // 重登恢复失败不影响登录主流程
+            }
+
 
             Map<Disease, Pair<Long, MobSkill>> diseases = server.getPlayerBuffStorage().getDiseasesFromStorage(cid);
             if (diseases != null) {

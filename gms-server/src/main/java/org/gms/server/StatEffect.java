@@ -112,6 +112,8 @@ import org.gms.server.partyquest.CarnivalFactory;
 import org.gms.server.partyquest.CarnivalFactory.MCSkill;
 import org.gms.util.PacketCreator;
 import org.gms.util.Pair;
+import org.gms.util.ExtendUtil;
+import org.gms.constants.string.ExtendType;
 
 import java.awt.*;
 import java.util.ArrayList;
@@ -1366,6 +1368,17 @@ public class StatEffect {
             localDuration = alchemistModifyVal(applyfrom, localDuration, false);
             applyto.getMap().broadcastMessage(applyto, PacketCreator.showBuffEffect(applyto.getId(), sourceid, 1, (byte) 3), false);
         }
+        // [TMS282] 被动锻炼技能 effect 为空、无 statup，原生不走 giveBuff。
+        // 补 WATK=0 占位 statup 让 giveBuff(buffid=skillid, duration) 走通，
+        // 并把激活状态+时长写 extend_value 供重登恢复。
+        if (localstatups.isEmpty() && isTrainingSkill(sourceid) && skill) {
+            localstatups = Collections.singletonList(new Pair<>(BuffStat.WATK, 0));
+            ExtendUtil.saveOrUpdateExtendValue(
+                    String.valueOf(applyto.getId()),
+                    ExtendType.CHARACTER_EXTEND.getType(),
+                    "training_skill",
+                    sourceid + ":" + localDuration);
+        }
         if (localstatups.size() > 0) {
             Packet buff = null;
             Packet mbuff = null;
@@ -2045,4 +2058,10 @@ public class StatEffect {
             return 0;
         }
     }
+
+    /** [TMS282] 被动锻炼技能 ID：武器锻炼/高级武器锻炼/装饰品强化/上级装饰品强化。 */
+    private static boolean isTrainingSkill(int id) {
+        return id == 80002362 || id == 80002363 || id == 80002364 || id == 80002365;
+    }
+
 }
