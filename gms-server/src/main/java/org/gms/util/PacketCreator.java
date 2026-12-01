@@ -2410,6 +2410,9 @@ public class PacketCreator {
         p.writeByte(0);
         p.writeByte(0);
         p.writeByte(chr.getTeam());//only needed in specific fields
+        // 官方战力 int：包尾 team 之后追加，客户端在解析函数最末尾读取
+        // （MapObjectHandlers.cpp:409-422 原从包尾取 team，须同步改为从倒数第5字节取）
+        p.writeInt(CombatPowerCalculator.calculateCombatPower(chr));
         return p;
     }
 
