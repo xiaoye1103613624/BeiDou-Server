@@ -1071,6 +1071,27 @@ public class Client extends ChannelInboundHandlerAdapter {
                     ExtendUtil.saveOrUpdateExtendValue(rateExtendId, rateExtendType, "expRate", String.valueOf(player.getExpRate()));
                     ExtendUtil.saveOrUpdateExtendValue(rateExtendId, rateExtendType, "mesoRate", String.valueOf(player.getMesoRate()));
                     ExtendUtil.saveOrUpdateExtendValue(rateExtendId, rateExtendType, "dropRate", String.valueOf(player.getDropRate()));
+                    // [TMS282] 全职业主动技能 buff 重登保持：下线前把 character 的所有来源 buff
+                    // （含队友加的）序列化到 extend_value。getAllBuffs() 按 sourceid 去重，
+                    // getBuffSourceId() 为带符号值（技能 buff 为正、道具 buff 为负）；
+                    // 本需求仅覆盖职业主动技能，故跳过 sourceid<=0（道具/无效项）。
+                    // 格式：extendName="all_buffs", extendValue="sourceid:usedTime|sourceid:usedTime|..."
+                    try {
+                        StringBuilder allBuffsValue = new StringBuilder();
+                        for (org.gms.net.server.PlayerBuffValueHolder holder : player.getAllBuffs()) {
+                            int srcId = holder.effect.getBuffSourceId();
+                            if (srcId <= 0) {
+                                continue; // 跳过道具 buff / 无效 sourceid，仅存主动技能 buff
+                            }
+                            if (allBuffsValue.length() > 0) {
+                                allBuffsValue.append('|');
+                            }
+                            allBuffsValue.append(srcId).append(':').append(holder.usedTime);
+                        }
+                        ExtendUtil.saveOrUpdateExtendValue(rateExtendId, rateExtendType, "all_buffs", allBuffsValue.toString());
+                    } catch (Exception e) {
+                        log.warn("[TMS282] 保存全职业 buff 到 extend_value 失败", e);
+                    }
                     player.saveCharToDB(true);
 
                     player.logOff();

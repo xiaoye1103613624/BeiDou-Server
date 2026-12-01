@@ -290,7 +290,52 @@ public final class PlayerLoggedinHandler extends AbstractPacketHandler {
             } catch (Exception ignored) {
                 // 重登恢复失败不影响登录主流程
             }
-
+            // [TMS282] 全职业主动技能 buff 重登保持：从 extend_value 读回 "all_buffs"，
+            // 每项 "sourceid:usedTime" 用 SkillFactory 重建 StatEffect（level 取角色技能等级），
+            // 再经现有 silentGiveBuffs 恢复。重建不出的项（技能/等级/effect 缺失）跳过，不崩登录。
+            try {
+                var allBuffsEv = ExtendUtil.getExtendValue(String.valueOf(cid),
+                        ExtendType.CHARACTER_EXTEND.getType(), "all_buffs");
+                if (allBuffsEv != null && allBuffsEv.getExtendValue() != null
+                        && !allBuffsEv.getExtendValue().isEmpty()) {
+                    List<PlayerBuffValueHolder> rebuilt = new ArrayList<>();
+                    for (String entry : allBuffsEv.getExtendValue().split("\\|")) {
+                        if (entry.isEmpty()) {
+                            continue;
+                        }
+                        String[] kv = entry.split(":");
+                        if (kv.length != 2) {
+                            continue;
+                        }
+                        try {
+                            int rawId = Integer.parseInt(kv[0]);
+                            int usedTime = Integer.parseInt(kv[1]);
+                            // 写入端只存正 skillid；仍取绝对值兜底，兼容历史负号数据。
+                            int skillId = Math.abs(rawId);
+                            org.gms.client.Skill skill = SkillFactory.getSkill(skillId);
+                            if (skill == null) {
+                                continue; // SkillFactory 无此技能，跳过
+                            }
+                            int level = player.getSkillLevel(skillId);
+                            if (level <= 0 || level > skill.getMaxLevel()) {
+                                continue; // 技能未学/等级越界，跳过
+                            }
+                            org.gms.server.StatEffect effect = skill.getEffect(level);
+                            if (effect == null) {
+                                continue; // 无对应等级 effect，跳过
+                            }
+                            rebuilt.add(new PlayerBuffValueHolder(usedTime, effect));
+                        } catch (Exception skipEntry) {
+                            // 单项损坏（数字非法等）跳过，不影响其它 buff 与登录主流程
+                        }
+                    }
+                    if (!rebuilt.isEmpty()) {
+                        player.silentGiveBuffs(getLocalStartTimes(rebuilt));
+                    }
+                }
+            } catch (Exception ignored) {
+                // 重登恢复失败不影响登录主流程
+            }
 
             Map<Disease, Pair<Long, MobSkill>> diseases = server.getPlayerBuffStorage().getDiseasesFromStorage(cid);
             if (diseases != null) {
