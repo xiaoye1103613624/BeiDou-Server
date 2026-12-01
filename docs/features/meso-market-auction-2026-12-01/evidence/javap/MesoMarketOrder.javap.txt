@@ -1,0 +1,253 @@
+Compiled from "MesoMarketOrder.java"
+public final class net.swordie.ms.world.tms282.mesomarket.MesoMarketOrder extends java.lang.Record {
+  private final long id;
+
+  private final java.sql.Timestamp createdAt;
+
+  private final int worldId;
+
+  private final int userId;
+
+  private final int characterId;
+
+  private final boolean buy;
+
+  private final long price;
+
+  private final long count;
+
+  private final long tradeCount;
+
+  private final long receivedCount;
+
+  private final long escrowMeso;
+
+  private final long pendingMeso;
+
+  private final long pendingPoints;
+
+  private final java.lang.String state;
+
+  public static final java.lang.String OPEN = "OPEN";
+
+  public static final java.lang.String FILLED = "FILLED";
+
+  public static final java.lang.String CANCELLED = "CANCELLED";
+
+  public net.swordie.ms.world.tms282.mesomarket.MesoMarketOrder(long, java.sql.Timestamp, int, int, int, boolean, long, long, long, long, long, long, long, java.lang.String);
+    Code:
+       0: aload_0
+       1: invokespecial #1                  // Method java/lang/Record."<init>":()V
+       4: aload_0
+       5: lload_1
+       6: putfield      #7                  // Field id:J
+       9: aload_0
+      10: aload_3
+      11: putfield      #13                 // Field createdAt:Ljava/sql/Timestamp;
+      14: aload_0
+      15: iload         4
+      17: putfield      #17                 // Field worldId:I
+      20: aload_0
+      21: iload         5
+      23: putfield      #21                 // Field userId:I
+      26: aload_0
+      27: iload         6
+      29: putfield      #24                 // Field characterId:I
+      32: aload_0
+      33: iload         7
+      35: putfield      #27                 // Field buy:Z
+      38: aload_0
+      39: lload         8
+      41: putfield      #31                 // Field price:J
+      44: aload_0
+      45: lload         10
+      47: putfield      #34                 // Field count:J
+      50: aload_0
+      51: lload         12
+      53: putfield      #37                 // Field tradeCount:J
+      56: aload_0
+      57: lload         14
+      59: putfield      #40                 // Field receivedCount:J
+      62: aload_0
+      63: lload         16
+      65: putfield      #43                 // Field escrowMeso:J
+      68: aload_0
+      69: lload         18
+      71: putfield      #46                 // Field pendingMeso:J
+      74: aload_0
+      75: lload         20
+      77: putfield      #49                 // Field pendingPoints:J
+      80: aload_0
+      81: aload         22
+      83: putfield      #52                 // Field state:Ljava/lang/String;
+      86: return
+
+  public long remaining();
+    Code:
+       0: aload_0
+       1: getfield      #34                 // Field count:J
+       4: aload_0
+       5: getfield      #37                 // Field tradeCount:J
+       8: lsub
+       9: lreturn
+
+  public boolean open();
+    Code:
+       0: ldc           #56                 // String OPEN
+       2: aload_0
+       3: getfield      #52                 // Field state:Ljava/lang/String;
+       6: invokevirtual #58                 // Method java/lang/String.equals:(Ljava/lang/Object;)Z
+       9: ireturn
+
+  static net.swordie.ms.world.tms282.mesomarket.MesoMarketOrder read(java.sql.ResultSet) throws java.sql.SQLException;
+    Code:
+       0: new           #8                  // class net/swordie/ms/world/tms282/mesomarket/MesoMarketOrder
+       3: dup
+       4: aload_0
+       5: ldc           #64                 // String id
+       7: invokeinterface #65,  2           // InterfaceMethod java/sql/ResultSet.getLong:(Ljava/lang/String;)J
+      12: aload_0
+      13: ldc           #71                 // String created_at
+      15: invokeinterface #73,  2           // InterfaceMethod java/sql/ResultSet.getTimestamp:(Ljava/lang/String;)Ljava/sql/Timestamp;
+      20: aload_0
+      21: ldc           #77                 // String world_id
+      23: invokeinterface #79,  2           // InterfaceMethod java/sql/ResultSet.getInt:(Ljava/lang/String;)I
+      28: aload_0
+      29: ldc           #83                 // String user_id
+      31: invokeinterface #79,  2           // InterfaceMethod java/sql/ResultSet.getInt:(Ljava/lang/String;)I
+      36: aload_0
+      37: ldc           #85                 // String character_id
+      39: invokeinterface #79,  2           // InterfaceMethod java/sql/ResultSet.getInt:(Ljava/lang/String;)I
+      44: aload_0
+      45: ldc           #87                 // String is_buy
+      47: invokeinterface #89,  2           // InterfaceMethod java/sql/ResultSet.getBoolean:(Ljava/lang/String;)Z
+      52: aload_0
+      53: ldc           #93                 // String price
+      55: invokeinterface #65,  2           // InterfaceMethod java/sql/ResultSet.getLong:(Ljava/lang/String;)J
+      60: aload_0
+      61: ldc           #94                 // String count
+      63: invokeinterface #65,  2           // InterfaceMethod java/sql/ResultSet.getLong:(Ljava/lang/String;)J
+      68: aload_0
+      69: ldc           #95                 // String trade_count
+      71: invokeinterface #65,  2           // InterfaceMethod java/sql/ResultSet.getLong:(Ljava/lang/String;)J
+      76: aload_0
+      77: ldc           #97                 // String received_count
+      79: invokeinterface #65,  2           // InterfaceMethod java/sql/ResultSet.getLong:(Ljava/lang/String;)J
+      84: aload_0
+      85: ldc           #99                 // String escrow_meso
+      87: invokeinterface #65,  2           // InterfaceMethod java/sql/ResultSet.getLong:(Ljava/lang/String;)J
+      92: aload_0
+      93: ldc           #101                // String pending_meso
+      95: invokeinterface #65,  2           // InterfaceMethod java/sql/ResultSet.getLong:(Ljava/lang/String;)J
+     100: aload_0
+     101: ldc           #103                // String pending_points
+     103: invokeinterface #65,  2           // InterfaceMethod java/sql/ResultSet.getLong:(Ljava/lang/String;)J
+     108: aload_0
+     109: ldc           #105                // String state
+     111: invokeinterface #106,  2          // InterfaceMethod java/sql/ResultSet.getString:(Ljava/lang/String;)Ljava/lang/String;
+     116: invokespecial #110                // Method "<init>":(JLjava/sql/Timestamp;IIIZJJJJJJJLjava/lang/String;)V
+     119: areturn
+
+  public final java.lang.String toString();
+    Code:
+       0: aload_0
+       1: invokedynamic #113,  0            // InvokeDynamic #0:toString:(Lnet/swordie/ms/world/tms282/mesomarket/MesoMarketOrder;)Ljava/lang/String;
+       6: areturn
+
+  public final int hashCode();
+    Code:
+       0: aload_0
+       1: invokedynamic #117,  0            // InvokeDynamic #0:hashCode:(Lnet/swordie/ms/world/tms282/mesomarket/MesoMarketOrder;)I
+       6: ireturn
+
+  public final boolean equals(java.lang.Object);
+    Code:
+       0: aload_0
+       1: aload_1
+       2: invokedynamic #121,  0            // InvokeDynamic #0:equals:(Lnet/swordie/ms/world/tms282/mesomarket/MesoMarketOrder;Ljava/lang/Object;)Z
+       7: ireturn
+
+  public long id();
+    Code:
+       0: aload_0
+       1: getfield      #7                  // Field id:J
+       4: lreturn
+
+  public java.sql.Timestamp createdAt();
+    Code:
+       0: aload_0
+       1: getfield      #13                 // Field createdAt:Ljava/sql/Timestamp;
+       4: areturn
+
+  public int worldId();
+    Code:
+       0: aload_0
+       1: getfield      #17                 // Field worldId:I
+       4: ireturn
+
+  public int userId();
+    Code:
+       0: aload_0
+       1: getfield      #21                 // Field userId:I
+       4: ireturn
+
+  public int characterId();
+    Code:
+       0: aload_0
+       1: getfield      #24                 // Field characterId:I
+       4: ireturn
+
+  public boolean buy();
+    Code:
+       0: aload_0
+       1: getfield      #27                 // Field buy:Z
+       4: ireturn
+
+  public long price();
+    Code:
+       0: aload_0
+       1: getfield      #31                 // Field price:J
+       4: lreturn
+
+  public long count();
+    Code:
+       0: aload_0
+       1: getfield      #34                 // Field count:J
+       4: lreturn
+
+  public long tradeCount();
+    Code:
+       0: aload_0
+       1: getfield      #37                 // Field tradeCount:J
+       4: lreturn
+
+  public long receivedCount();
+    Code:
+       0: aload_0
+       1: getfield      #40                 // Field receivedCount:J
+       4: lreturn
+
+  public long escrowMeso();
+    Code:
+       0: aload_0
+       1: getfield      #43                 // Field escrowMeso:J
+       4: lreturn
+
+  public long pendingMeso();
+    Code:
+       0: aload_0
+       1: getfield      #46                 // Field pendingMeso:J
+       4: lreturn
+
+  public long pendingPoints();
+    Code:
+       0: aload_0
+       1: getfield      #49                 // Field pendingPoints:J
+       4: lreturn
+
+  public java.lang.String state();
+    Code:
+       0: aload_0
+       1: getfield      #52                 // Field state:Ljava/lang/String;
+       4: areturn
+}

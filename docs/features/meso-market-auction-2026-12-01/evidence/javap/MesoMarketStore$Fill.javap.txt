@@ -1,0 +1,115 @@
+Compiled from "MesoMarketStore.java"
+public final class net.swordie.ms.world.tms282.mesomarket.MesoMarketStore$Fill extends java.lang.Record {
+  private final long takerId;
+
+  private final long makerId;
+
+  private final int makerCharacterId;
+
+  private final boolean makerIsBuy;
+
+  private final long price;
+
+  private final long count;
+
+  private final long grossMeso;
+
+  private final long taxMeso;
+
+  public net.swordie.ms.world.tms282.mesomarket.MesoMarketStore$Fill(long, long, int, boolean, long, long, long, long);
+    Code:
+       0: aload_0
+       1: invokespecial #1                  // Method java/lang/Record."<init>":()V
+       4: aload_0
+       5: lload_1
+       6: putfield      #7                  // Field takerId:J
+       9: aload_0
+      10: lload_3
+      11: putfield      #13                 // Field makerId:J
+      14: aload_0
+      15: iload         5
+      17: putfield      #16                 // Field makerCharacterId:I
+      20: aload_0
+      21: iload         6
+      23: putfield      #20                 // Field makerIsBuy:Z
+      26: aload_0
+      27: lload         7
+      29: putfield      #24                 // Field price:J
+      32: aload_0
+      33: lload         9
+      35: putfield      #27                 // Field count:J
+      38: aload_0
+      39: lload         11
+      41: putfield      #30                 // Field grossMeso:J
+      44: aload_0
+      45: lload         13
+      47: putfield      #33                 // Field taxMeso:J
+      50: return
+
+  public final java.lang.String toString();
+    Code:
+       0: aload_0
+       1: invokedynamic #36,  0             // InvokeDynamic #0:toString:(Lnet/swordie/ms/world/tms282/mesomarket/MesoMarketStore$Fill;)Ljava/lang/String;
+       6: areturn
+
+  public final int hashCode();
+    Code:
+       0: aload_0
+       1: invokedynamic #40,  0             // InvokeDynamic #0:hashCode:(Lnet/swordie/ms/world/tms282/mesomarket/MesoMarketStore$Fill;)I
+       6: ireturn
+
+  public final boolean equals(java.lang.Object);
+    Code:
+       0: aload_0
+       1: aload_1
+       2: invokedynamic #44,  0             // InvokeDynamic #0:equals:(Lnet/swordie/ms/world/tms282/mesomarket/MesoMarketStore$Fill;Ljava/lang/Object;)Z
+       7: ireturn
+
+  public long takerId();
+    Code:
+       0: aload_0
+       1: getfield      #7                  // Field takerId:J
+       4: lreturn
+
+  public long makerId();
+    Code:
+       0: aload_0
+       1: getfield      #13                 // Field makerId:J
+       4: lreturn
+
+  public int makerCharacterId();
+    Code:
+       0: aload_0
+       1: getfield      #16                 // Field makerCharacterId:I
+       4: ireturn
+
+  public boolean makerIsBuy();
+    Code:
+       0: aload_0
+       1: getfield      #20                 // Field makerIsBuy:Z
+       4: ireturn
+
+  public long price();
+    Code:
+       0: aload_0
+       1: getfield      #24                 // Field price:J
+       4: lreturn
+
+  public long count();
+    Code:
+       0: aload_0
+       1: getfield      #27                 // Field count:J
+       4: lreturn
+
+  public long grossMeso();
+    Code:
+       0: aload_0
+       1: getfield      #30                 // Field grossMeso:J
+       4: lreturn
+
+  public long taxMeso();
+    Code:
+       0: aload_0
+       1: getfield      #33                 // Field taxMeso:J
+       4: lreturn
+}

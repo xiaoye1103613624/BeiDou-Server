@@ -1,0 +1,1509 @@
+Compiled from "MesoMarketStore.java"
+public final class net.swordie.ms.world.tms282.mesomarket.MesoMarketStore {
+  public static final java.lang.String ORDER_TABLE = "tms282_meso_market";
+
+  public static final java.lang.String TRADE_TABLE = "tms282_meso_market_trade";
+
+  static final java.lang.String CREATE_ORDERS = "CREATE TABLE IF NOT EXISTS tms282_meso_market (id BIGINT NOT NULL AUTO_INCREMENT,created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),world_id INT NOT NULL DEFAULT 0,user_id INT NOT NULL,character_id INT NOT NULL,is_buy TINYINT(1) NOT NULL DEFAULT 0,price BIGINT NOT NULL,count BIGINT NOT NULL,trade_count BIGINT NOT NULL DEFAULT 0,received_count BIGINT NOT NULL DEFAULT 0,escrow_meso BIGINT NOT NULL DEFAULT 0,pending_meso BIGINT NOT NULL DEFAULT 0,pending_points BIGINT NOT NULL DEFAULT 0,state VARCHAR(16) NOT NULL DEFAULT 'OPEN',PRIMARY KEY (id),KEY idx_book (world_id,state,is_buy,price,id),KEY idx_user_day (user_id,created_at),KEY idx_char (character_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
+
+  static final java.lang.String CREATE_TRADES = "CREATE TABLE IF NOT EXISTS tms282_meso_market_trade (id BIGINT NOT NULL AUTO_INCREMENT,created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),world_id INT NOT NULL DEFAULT 0,buy_order_id BIGINT NOT NULL,sell_order_id BIGINT NOT NULL,price BIGINT NOT NULL,count BIGINT NOT NULL,gross_meso BIGINT NOT NULL,tax_meso BIGINT NOT NULL,PRIMARY KEY (id),KEY idx_buy (buy_order_id),KEY idx_sell (sell_order_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
+
+  private static volatile boolean ready;
+
+  private net.swordie.ms.world.tms282.mesomarket.MesoMarketStore();
+    Code:
+       0: aload_0
+       1: invokespecial #3                  // Method java/lang/Object."<init>":()V
+       4: return
+
+  static synchronized void ensure() throws java.sql.SQLException;
+    Code:
+       0: getstatic     #9                  // Field ready:Z
+       3: ifeq          7
+       6: return
+       7: invokestatic  #13                 // Method net/swordie/ms/connection/hikariCP/DatabaseManager.getConnection:()Ljava/sql/Connection;
+      10: astore_0
+      11: aload_0
+      12: invokeinterface #19,  1           // InterfaceMethod java/sql/Connection.createStatement:()Ljava/sql/Statement;
+      17: astore_1
+      18: aload_1
+      19: ldc           #25                 // String CREATE TABLE IF NOT EXISTS tms282_meso_market (id BIGINT NOT NULL AUTO_INCREMENT,created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),world_id INT NOT NULL DEFAULT 0,user_id INT NOT NULL,character_id INT NOT NULL,is_buy TINYINT(1) NOT NULL DEFAULT 0,price BIGINT NOT NULL,count BIGINT NOT NULL,trade_count BIGINT NOT NULL DEFAULT 0,received_count BIGINT NOT NULL DEFAULT 0,escrow_meso BIGINT NOT NULL DEFAULT 0,pending_meso BIGINT NOT NULL DEFAULT 0,pending_points BIGINT NOT NULL DEFAULT 0,state VARCHAR(16) NOT NULL DEFAULT \'OPEN\',PRIMARY KEY (id),KEY idx_book (world_id,state,is_buy,price,id),KEY idx_user_day (user_id,created_at),KEY idx_char (character_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+      21: invokeinterface #27,  2           // InterfaceMethod java/sql/Statement.executeUpdate:(Ljava/lang/String;)I
+      26: pop
+      27: aload_1
+      28: ldc           #33                 // String CREATE TABLE IF NOT EXISTS tms282_meso_market_trade (id BIGINT NOT NULL AUTO_INCREMENT,created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),world_id INT NOT NULL DEFAULT 0,buy_order_id BIGINT NOT NULL,sell_order_id BIGINT NOT NULL,price BIGINT NOT NULL,count BIGINT NOT NULL,gross_meso BIGINT NOT NULL,tax_meso BIGINT NOT NULL,PRIMARY KEY (id),KEY idx_buy (buy_order_id),KEY idx_sell (sell_order_id)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+      30: invokeinterface #27,  2           // InterfaceMethod java/sql/Statement.executeUpdate:(Ljava/lang/String;)I
+      35: pop
+      36: aload_1
+      37: ifnull        71
+      40: aload_1
+      41: invokeinterface #35,  1           // InterfaceMethod java/sql/Statement.close:()V
+      46: goto          71
+      49: astore_2
+      50: aload_1
+      51: ifnull        69
+      54: aload_1
+      55: invokeinterface #35,  1           // InterfaceMethod java/sql/Statement.close:()V
+      60: goto          69
+      63: astore_3
+      64: aload_2
+      65: aload_3
+      66: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+      69: aload_2
+      70: athrow
+      71: aload_0
+      72: ifnull        106
+      75: aload_0
+      76: invokeinterface #44,  1           // InterfaceMethod java/sql/Connection.close:()V
+      81: goto          106
+      84: astore_1
+      85: aload_0
+      86: ifnull        104
+      89: aload_0
+      90: invokeinterface #44,  1           // InterfaceMethod java/sql/Connection.close:()V
+      95: goto          104
+      98: astore_2
+      99: aload_1
+     100: aload_2
+     101: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+     104: aload_1
+     105: athrow
+     106: iconst_1
+     107: putstatic     #9                  // Field ready:Z
+     110: return
+    Exception table:
+       from    to  target type
+          18    36    49   Class java/lang/Throwable
+          54    60    63   Class java/lang/Throwable
+          11    71    84   Class java/lang/Throwable
+          89    95    98   Class java/lang/Throwable
+
+  static int countCreatedToday(int) throws java.sql.SQLException;
+    Code:
+       0: invokestatic  #45                 // Method ensure:()V
+       3: invokestatic  #13                 // Method net/swordie/ms/connection/hikariCP/DatabaseManager.getConnection:()Ljava/sql/Connection;
+       6: astore_1
+       7: aload_1
+       8: ldc           #48                 // String SELECT COUNT(*) FROM tms282_meso_market WHERE user_id=? AND created_at>=CURDATE()
+      10: invokeinterface #50,  2           // InterfaceMethod java/sql/Connection.prepareStatement:(Ljava/lang/String;)Ljava/sql/PreparedStatement;
+      15: astore_2
+      16: aload_2
+      17: iconst_1
+      18: iload_0
+      19: invokeinterface #54,  3           // InterfaceMethod java/sql/PreparedStatement.setInt:(II)V
+      24: aload_2
+      25: invokeinterface #60,  1           // InterfaceMethod java/sql/PreparedStatement.executeQuery:()Ljava/sql/ResultSet;
+      30: astore_3
+      31: aload_3
+      32: invokeinterface #64,  1           // InterfaceMethod java/sql/ResultSet.next:()Z
+      37: ifeq          50
+      40: aload_3
+      41: iconst_1
+      42: invokeinterface #70,  2           // InterfaceMethod java/sql/ResultSet.getInt:(I)I
+      47: goto          51
+      50: iconst_0
+      51: istore        4
+      53: aload_3
+      54: ifnull        63
+      57: aload_3
+      58: invokeinterface #74,  1           // InterfaceMethod java/sql/ResultSet.close:()V
+      63: aload_2
+      64: ifnull        73
+      67: aload_2
+      68: invokeinterface #75,  1           // InterfaceMethod java/sql/PreparedStatement.close:()V
+      73: aload_1
+      74: ifnull        83
+      77: aload_1
+      78: invokeinterface #44,  1           // InterfaceMethod java/sql/Connection.close:()V
+      83: iload         4
+      85: ireturn
+      86: astore        4
+      88: aload_3
+      89: ifnull        110
+      92: aload_3
+      93: invokeinterface #74,  1           // InterfaceMethod java/sql/ResultSet.close:()V
+      98: goto          110
+     101: astore        5
+     103: aload         4
+     105: aload         5
+     107: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+     110: aload         4
+     112: athrow
+     113: astore_3
+     114: aload_2
+     115: ifnull        135
+     118: aload_2
+     119: invokeinterface #75,  1           // InterfaceMethod java/sql/PreparedStatement.close:()V
+     124: goto          135
+     127: astore        4
+     129: aload_3
+     130: aload         4
+     132: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+     135: aload_3
+     136: athrow
+     137: astore_2
+     138: aload_1
+     139: ifnull        157
+     142: aload_1
+     143: invokeinterface #44,  1           // InterfaceMethod java/sql/Connection.close:()V
+     148: goto          157
+     151: astore_3
+     152: aload_2
+     153: aload_3
+     154: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+     157: aload_2
+     158: athrow
+    Exception table:
+       from    to  target type
+          31    53    86   Class java/lang/Throwable
+          92    98   101   Class java/lang/Throwable
+          16    63   113   Class java/lang/Throwable
+          86   113   113   Class java/lang/Throwable
+         118   124   127   Class java/lang/Throwable
+           7    73   137   Class java/lang/Throwable
+          86   137   137   Class java/lang/Throwable
+         142   148   151   Class java/lang/Throwable
+
+  static int countOpen(int) throws java.sql.SQLException;
+    Code:
+       0: invokestatic  #45                 // Method ensure:()V
+       3: invokestatic  #13                 // Method net/swordie/ms/connection/hikariCP/DatabaseManager.getConnection:()Ljava/sql/Connection;
+       6: astore_1
+       7: aload_1
+       8: ldc           #76                 // String SELECT COUNT(*) FROM tms282_meso_market WHERE user_id=? AND state=\'OPEN\'
+      10: invokeinterface #50,  2           // InterfaceMethod java/sql/Connection.prepareStatement:(Ljava/lang/String;)Ljava/sql/PreparedStatement;
+      15: astore_2
+      16: aload_2
+      17: iconst_1
+      18: iload_0
+      19: invokeinterface #54,  3           // InterfaceMethod java/sql/PreparedStatement.setInt:(II)V
+      24: aload_2
+      25: invokeinterface #60,  1           // InterfaceMethod java/sql/PreparedStatement.executeQuery:()Ljava/sql/ResultSet;
+      30: astore_3
+      31: aload_3
+      32: invokeinterface #64,  1           // InterfaceMethod java/sql/ResultSet.next:()Z
+      37: ifeq          50
+      40: aload_3
+      41: iconst_1
+      42: invokeinterface #70,  2           // InterfaceMethod java/sql/ResultSet.getInt:(I)I
+      47: goto          51
+      50: iconst_0
+      51: istore        4
+      53: aload_3
+      54: ifnull        63
+      57: aload_3
+      58: invokeinterface #74,  1           // InterfaceMethod java/sql/ResultSet.close:()V
+      63: aload_2
+      64: ifnull        73
+      67: aload_2
+      68: invokeinterface #75,  1           // InterfaceMethod java/sql/PreparedStatement.close:()V
+      73: aload_1
+      74: ifnull        83
+      77: aload_1
+      78: invokeinterface #44,  1           // InterfaceMethod java/sql/Connection.close:()V
+      83: iload         4
+      85: ireturn
+      86: astore        4
+      88: aload_3
+      89: ifnull        110
+      92: aload_3
+      93: invokeinterface #74,  1           // InterfaceMethod java/sql/ResultSet.close:()V
+      98: goto          110
+     101: astore        5
+     103: aload         4
+     105: aload         5
+     107: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+     110: aload         4
+     112: athrow
+     113: astore_3
+     114: aload_2
+     115: ifnull        135
+     118: aload_2
+     119: invokeinterface #75,  1           // InterfaceMethod java/sql/PreparedStatement.close:()V
+     124: goto          135
+     127: astore        4
+     129: aload_3
+     130: aload         4
+     132: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+     135: aload_3
+     136: athrow
+     137: astore_2
+     138: aload_1
+     139: ifnull        157
+     142: aload_1
+     143: invokeinterface #44,  1           // InterfaceMethod java/sql/Connection.close:()V
+     148: goto          157
+     151: astore_3
+     152: aload_2
+     153: aload_3
+     154: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+     157: aload_2
+     158: athrow
+    Exception table:
+       from    to  target type
+          31    53    86   Class java/lang/Throwable
+          92    98   101   Class java/lang/Throwable
+          16    63   113   Class java/lang/Throwable
+          86   113   113   Class java/lang/Throwable
+         118   124   127   Class java/lang/Throwable
+           7    73   137   Class java/lang/Throwable
+          86   137   137   Class java/lang/Throwable
+         142   148   151   Class java/lang/Throwable
+
+  static net.swordie.ms.world.tms282.mesomarket.MesoMarketStore$PlaceResult placeAndMatch(net.swordie.ms.world.tms282.mesomarket.MesoMarketConfig, int, int, int, boolean, long, long) throws java.sql.SQLException;
+    Code:
+       0: invokestatic  #45                 // Method ensure:()V
+       3: invokestatic  #13                 // Method net/swordie/ms/connection/hikariCP/DatabaseManager.getConnection:()Ljava/sql/Connection;
+       6: astore        9
+       8: aload         9
+      10: iconst_0
+      11: invokeinterface #78,  2           // InterfaceMethod java/sql/Connection.setAutoCommit:(Z)V
+      16: aload         9
+      18: ldc           #82                 // String INSERT INTO tms282_meso_market (world_id,user_id,character_id,is_buy,price,count,escrow_meso,state) VALUES (?,?,?,?,?,?,?,\'OPEN\')
+      20: iconst_1
+      21: invokeinterface #84,  3           // InterfaceMethod java/sql/Connection.prepareStatement:(Ljava/lang/String;I)Ljava/sql/PreparedStatement;
+      26: astore        12
+      28: aload         12
+      30: iconst_1
+      31: iload_1
+      32: invokeinterface #54,  3           // InterfaceMethod java/sql/PreparedStatement.setInt:(II)V
+      37: aload         12
+      39: iconst_2
+      40: iload_2
+      41: invokeinterface #54,  3           // InterfaceMethod java/sql/PreparedStatement.setInt:(II)V
+      46: aload         12
+      48: iconst_3
+      49: iload_3
+      50: invokeinterface #54,  3           // InterfaceMethod java/sql/PreparedStatement.setInt:(II)V
+      55: aload         12
+      57: iconst_4
+      58: iload         4
+      60: invokeinterface #87,  3           // InterfaceMethod java/sql/PreparedStatement.setBoolean:(IZ)V
+      65: aload         12
+      67: iconst_5
+      68: lload         5
+      70: invokeinterface #91,  4           // InterfaceMethod java/sql/PreparedStatement.setLong:(IJ)V
+      75: aload         12
+      77: bipush        6
+      79: lload         7
+      81: invokeinterface #91,  4           // InterfaceMethod java/sql/PreparedStatement.setLong:(IJ)V
+      86: aload         12
+      88: bipush        7
+      90: iload         4
+      92: ifeq          105
+      95: lload         5
+      97: lload         7
+      99: invokestatic  #95                 // Method java/lang/Math.multiplyExact:(JJ)J
+     102: goto          106
+     105: lconst_0
+     106: invokeinterface #91,  4           // InterfaceMethod java/sql/PreparedStatement.setLong:(IJ)V
+     111: aload         12
+     113: invokeinterface #101,  1          // InterfaceMethod java/sql/PreparedStatement.executeUpdate:()I
+     118: pop
+     119: aload         12
+     121: invokeinterface #104,  1          // InterfaceMethod java/sql/PreparedStatement.getGeneratedKeys:()Ljava/sql/ResultSet;
+     126: astore        13
+     128: aload         13
+     130: invokeinterface #64,  1           // InterfaceMethod java/sql/ResultSet.next:()Z
+     135: ifne          148
+     138: new           #107                // class java/sql/SQLException
+     141: dup
+     142: ldc           #109                // String no generated order id
+     144: invokespecial #111                // Method java/sql/SQLException."<init>":(Ljava/lang/String;)V
+     147: athrow
+     148: aload         13
+     150: iconst_1
+     151: invokeinterface #114,  2          // InterfaceMethod java/sql/ResultSet.getLong:(I)J
+     156: lstore        10
+     158: aload         13
+     160: ifnull        202
+     163: aload         13
+     165: invokeinterface #74,  1           // InterfaceMethod java/sql/ResultSet.close:()V
+     170: goto          202
+     173: astore        14
+     175: aload         13
+     177: ifnull        199
+     180: aload         13
+     182: invokeinterface #74,  1           // InterfaceMethod java/sql/ResultSet.close:()V
+     187: goto          199
+     190: astore        15
+     192: aload         14
+     194: aload         15
+     196: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+     199: aload         14
+     201: athrow
+     202: aload         12
+     204: ifnull        246
+     207: aload         12
+     209: invokeinterface #75,  1           // InterfaceMethod java/sql/PreparedStatement.close:()V
+     214: goto          246
+     217: astore        13
+     219: aload         12
+     221: ifnull        243
+     224: aload         12
+     226: invokeinterface #75,  1           // InterfaceMethod java/sql/PreparedStatement.close:()V
+     231: goto          243
+     234: astore        14
+     236: aload         13
+     238: aload         14
+     240: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+     243: aload         13
+     245: athrow
+     246: aload         9
+     248: aload_0
+     249: lload         10
+     251: invokestatic  #118                // Method match:(Ljava/sql/Connection;Lnet/swordie/ms/world/tms282/mesomarket/MesoMarketConfig;J)Ljava/util/List;
+     254: astore        12
+     256: aload         9
+     258: invokeinterface #122,  1          // InterfaceMethod java/sql/Connection.commit:()V
+     263: new           #125                // class net/swordie/ms/world/tms282/mesomarket/MesoMarketStore$PlaceResult
+     266: dup
+     267: lload         10
+     269: aload         12
+     271: invokespecial #127                // Method net/swordie/ms/world/tms282/mesomarket/MesoMarketStore$PlaceResult."<init>":(JLjava/util/List;)V
+     274: astore        13
+     276: aload         9
+     278: ifnull        288
+     281: aload         9
+     283: invokeinterface #44,  1           // InterfaceMethod java/sql/Connection.close:()V
+     288: aload         13
+     290: areturn
+     291: astore        10
+     293: aload         9
+     295: invokeinterface #132,  1          // InterfaceMethod java/sql/Connection.rollback:()V
+     300: aload         10
+     302: athrow
+     303: astore        10
+     305: aload         9
+     307: ifnull        329
+     310: aload         9
+     312: invokeinterface #44,  1           // InterfaceMethod java/sql/Connection.close:()V
+     317: goto          329
+     320: astore        11
+     322: aload         10
+     324: aload         11
+     326: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+     329: aload         10
+     331: athrow
+    Exception table:
+       from    to  target type
+         128   158   173   Class java/lang/Throwable
+         180   187   190   Class java/lang/Throwable
+          28   202   217   Class java/lang/Throwable
+         224   231   234   Class java/lang/Throwable
+          16   276   291   Class java/sql/SQLException
+          16   276   291   Class java/lang/RuntimeException
+           8   276   303   Class java/lang/Throwable
+         291   303   303   Class java/lang/Throwable
+         310   317   320   Class java/lang/Throwable
+
+  private static net.swordie.ms.world.tms282.mesomarket.MesoMarketOrder lock(java.sql.Connection, long) throws java.sql.SQLException;
+    Code:
+       0: aload_0
+       1: ldc           #135                // String SELECT * FROM tms282_meso_market WHERE id=? FOR UPDATE
+       3: invokeinterface #50,  2           // InterfaceMethod java/sql/Connection.prepareStatement:(Ljava/lang/String;)Ljava/sql/PreparedStatement;
+       8: astore_3
+       9: aload_3
+      10: iconst_1
+      11: lload_1
+      12: invokeinterface #91,  4           // InterfaceMethod java/sql/PreparedStatement.setLong:(IJ)V
+      17: aload_3
+      18: invokeinterface #60,  1           // InterfaceMethod java/sql/PreparedStatement.executeQuery:()Ljava/sql/ResultSet;
+      23: astore        4
+      25: aload         4
+      27: invokeinterface #64,  1           // InterfaceMethod java/sql/ResultSet.next:()Z
+      32: ifeq          43
+      35: aload         4
+      37: invokestatic  #137                // Method net/swordie/ms/world/tms282/mesomarket/MesoMarketOrder.read:(Ljava/sql/ResultSet;)Lnet/swordie/ms/world/tms282/mesomarket/MesoMarketOrder;
+      40: goto          44
+      43: aconst_null
+      44: astore        5
+      46: aload         4
+      48: ifnull        58
+      51: aload         4
+      53: invokeinterface #74,  1           // InterfaceMethod java/sql/ResultSet.close:()V
+      58: aload_3
+      59: ifnull        68
+      62: aload_3
+      63: invokeinterface #75,  1           // InterfaceMethod java/sql/PreparedStatement.close:()V
+      68: aload         5
+      70: areturn
+      71: astore        5
+      73: aload         4
+      75: ifnull        97
+      78: aload         4
+      80: invokeinterface #74,  1           // InterfaceMethod java/sql/ResultSet.close:()V
+      85: goto          97
+      88: astore        6
+      90: aload         5
+      92: aload         6
+      94: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+      97: aload         5
+      99: athrow
+     100: astore        4
+     102: aload_3
+     103: ifnull        124
+     106: aload_3
+     107: invokeinterface #75,  1           // InterfaceMethod java/sql/PreparedStatement.close:()V
+     112: goto          124
+     115: astore        5
+     117: aload         4
+     119: aload         5
+     121: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+     124: aload         4
+     126: athrow
+    Exception table:
+       from    to  target type
+          25    46    71   Class java/lang/Throwable
+          78    85    88   Class java/lang/Throwable
+           9    58   100   Class java/lang/Throwable
+          71   100   100   Class java/lang/Throwable
+         106   112   115   Class java/lang/Throwable
+
+  static java.util.List<net.swordie.ms.world.tms282.mesomarket.MesoMarketStore$Fill> match(java.sql.Connection, net.swordie.ms.world.tms282.mesomarket.MesoMarketConfig, long) throws java.sql.SQLException;
+    Code:
+       0: new           #143                // class java/util/ArrayList
+       3: dup
+       4: invokespecial #145                // Method java/util/ArrayList."<init>":()V
+       7: astore        4
+       9: aload_0
+      10: lload_2
+      11: invokestatic  #146                // Method lock:(Ljava/sql/Connection;J)Lnet/swordie/ms/world/tms282/mesomarket/MesoMarketOrder;
+      14: astore        5
+      16: aload         5
+      18: ifnull        758
+      21: aload         5
+      23: invokevirtual #150                // Method net/swordie/ms/world/tms282/mesomarket/MesoMarketOrder.open:()Z
+      26: ifeq          758
+      29: aload         5
+      31: invokevirtual #153                // Method net/swordie/ms/world/tms282/mesomarket/MesoMarketOrder.remaining:()J
+      34: lconst_0
+      35: lcmp
+      36: ifle          758
+      39: aload         5
+      41: invokevirtual #157                // Method net/swordie/ms/world/tms282/mesomarket/MesoMarketOrder.buy:()Z
+      44: ifeq          52
+      47: ldc           #160                // String price<=? ORDER BY price ASC, id ASC
+      49: goto          54
+      52: ldc           #162                // String price>=? ORDER BY price DESC, id ASC
+      54: invokedynamic #164,  0            // InvokeDynamic #0:makeConcatWithConstants:(Ljava/lang/String;)Ljava/lang/String;
+      59: astore        6
+      61: aload_0
+      62: aload         6
+      64: invokeinterface #50,  2           // InterfaceMethod java/sql/Connection.prepareStatement:(Ljava/lang/String;)Ljava/sql/PreparedStatement;
+      69: astore        8
+      71: aload         8
+      73: iconst_1
+      74: aload         5
+      76: invokevirtual #168                // Method net/swordie/ms/world/tms282/mesomarket/MesoMarketOrder.worldId:()I
+      79: invokeinterface #54,  3           // InterfaceMethod java/sql/PreparedStatement.setInt:(II)V
+      84: aload         8
+      86: iconst_2
+      87: aload         5
+      89: invokevirtual #157                // Method net/swordie/ms/world/tms282/mesomarket/MesoMarketOrder.buy:()Z
+      92: ifne          99
+      95: iconst_1
+      96: goto          100
+      99: iconst_0
+     100: invokeinterface #87,  3           // InterfaceMethod java/sql/PreparedStatement.setBoolean:(IZ)V
+     105: aload         8
+     107: iconst_3
+     108: aload         5
+     110: invokevirtual #171                // Method net/swordie/ms/world/tms282/mesomarket/MesoMarketOrder.userId:()I
+     113: invokeinterface #54,  3           // InterfaceMethod java/sql/PreparedStatement.setInt:(II)V
+     118: aload         8
+     120: iconst_4
+     121: aload         5
+     123: invokevirtual #174                // Method net/swordie/ms/world/tms282/mesomarket/MesoMarketOrder.price:()J
+     126: invokeinterface #91,  4           // InterfaceMethod java/sql/PreparedStatement.setLong:(IJ)V
+     131: aload         8
+     133: invokeinterface #60,  1           // InterfaceMethod java/sql/PreparedStatement.executeQuery:()Ljava/sql/ResultSet;
+     138: astore        9
+     140: aload         9
+     142: invokeinterface #64,  1           // InterfaceMethod java/sql/ResultSet.next:()Z
+     147: ifeq          158
+     150: aload         9
+     152: invokestatic  #137                // Method net/swordie/ms/world/tms282/mesomarket/MesoMarketOrder.read:(Ljava/sql/ResultSet;)Lnet/swordie/ms/world/tms282/mesomarket/MesoMarketOrder;
+     155: goto          159
+     158: aconst_null
+     159: astore        7
+     161: aload         9
+     163: ifnull        205
+     166: aload         9
+     168: invokeinterface #74,  1           // InterfaceMethod java/sql/ResultSet.close:()V
+     173: goto          205
+     176: astore        10
+     178: aload         9
+     180: ifnull        202
+     183: aload         9
+     185: invokeinterface #74,  1           // InterfaceMethod java/sql/ResultSet.close:()V
+     190: goto          202
+     193: astore        11
+     195: aload         10
+     197: aload         11
+     199: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+     202: aload         10
+     204: athrow
+     205: aload         8
+     207: ifnull        249
+     210: aload         8
+     212: invokeinterface #75,  1           // InterfaceMethod java/sql/PreparedStatement.close:()V
+     217: goto          249
+     220: astore        9
+     222: aload         8
+     224: ifnull        246
+     227: aload         8
+     229: invokeinterface #75,  1           // InterfaceMethod java/sql/PreparedStatement.close:()V
+     234: goto          246
+     237: astore        10
+     239: aload         9
+     241: aload         10
+     243: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+     246: aload         9
+     248: athrow
+     249: aload         7
+     251: ifnonnull     257
+     254: goto          758
+     257: aload         5
+     259: invokevirtual #153                // Method net/swordie/ms/world/tms282/mesomarket/MesoMarketOrder.remaining:()J
+     262: aload         7
+     264: invokevirtual #153                // Method net/swordie/ms/world/tms282/mesomarket/MesoMarketOrder.remaining:()J
+     267: invokestatic  #177                // Method java/lang/Math.min:(JJ)J
+     270: lstore        8
+     272: aload         7
+     274: invokevirtual #174                // Method net/swordie/ms/world/tms282/mesomarket/MesoMarketOrder.price:()J
+     277: lstore        10
+     279: lload         10
+     281: lload         8
+     283: invokestatic  #95                 // Method java/lang/Math.multiplyExact:(JJ)J
+     286: lstore        12
+     288: aload_1
+     289: lload         12
+     291: invokevirtual #180                // Method net/swordie/ms/world/tms282/mesomarket/MesoMarketConfig.tax:(J)J
+     294: lstore        14
+     296: aload         5
+     298: invokevirtual #157                // Method net/swordie/ms/world/tms282/mesomarket/MesoMarketOrder.buy:()Z
+     301: ifeq          309
+     304: aload         5
+     306: goto          311
+     309: aload         7
+     311: astore        16
+     313: aload         5
+     315: invokevirtual #157                // Method net/swordie/ms/world/tms282/mesomarket/MesoMarketOrder.buy:()Z
+     318: ifeq          326
+     321: aload         7
+     323: goto          328
+     326: aload         5
+     328: astore        17
+     330: aload         16
+     332: invokevirtual #174                // Method net/swordie/ms/world/tms282/mesomarket/MesoMarketOrder.price:()J
+     335: lload         8
+     337: invokestatic  #95                 // Method java/lang/Math.multiplyExact:(JJ)J
+     340: lstore        18
+     342: lload         18
+     344: lload         12
+     346: lsub
+     347: lstore        20
+     349: aload_0
+     350: ldc           #186                // String UPDATE tms282_meso_market SET trade_count=trade_count+?, pending_points=pending_points+?, escrow_meso=escrow_meso-?, pending_meso=pending_meso+?, state=IF(trade_count>=count,\'FILLED\',state) WHERE id=?
+     352: invokeinterface #50,  2           // InterfaceMethod java/sql/Connection.prepareStatement:(Ljava/lang/String;)Ljava/sql/PreparedStatement;
+     357: astore        22
+     359: aload         22
+     361: iconst_1
+     362: lload         8
+     364: invokeinterface #91,  4           // InterfaceMethod java/sql/PreparedStatement.setLong:(IJ)V
+     369: aload         22
+     371: iconst_2
+     372: lload         8
+     374: invokeinterface #91,  4           // InterfaceMethod java/sql/PreparedStatement.setLong:(IJ)V
+     379: aload         22
+     381: iconst_3
+     382: lload         18
+     384: invokeinterface #91,  4           // InterfaceMethod java/sql/PreparedStatement.setLong:(IJ)V
+     389: aload         22
+     391: iconst_4
+     392: lload         20
+     394: invokeinterface #91,  4           // InterfaceMethod java/sql/PreparedStatement.setLong:(IJ)V
+     399: aload         22
+     401: iconst_5
+     402: aload         16
+     404: invokevirtual #188                // Method net/swordie/ms/world/tms282/mesomarket/MesoMarketOrder.id:()J
+     407: invokeinterface #91,  4           // InterfaceMethod java/sql/PreparedStatement.setLong:(IJ)V
+     412: aload         22
+     414: invokeinterface #101,  1          // InterfaceMethod java/sql/PreparedStatement.executeUpdate:()I
+     419: pop
+     420: aload         22
+     422: ifnull        464
+     425: aload         22
+     427: invokeinterface #75,  1           // InterfaceMethod java/sql/PreparedStatement.close:()V
+     432: goto          464
+     435: astore        23
+     437: aload         22
+     439: ifnull        461
+     442: aload         22
+     444: invokeinterface #75,  1           // InterfaceMethod java/sql/PreparedStatement.close:()V
+     449: goto          461
+     452: astore        24
+     454: aload         23
+     456: aload         24
+     458: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+     461: aload         23
+     463: athrow
+     464: aload_0
+     465: ldc           #191                // String UPDATE tms282_meso_market SET trade_count=trade_count+?, pending_meso=pending_meso+?, state=IF(trade_count>=count,\'FILLED\',state) WHERE id=?
+     467: invokeinterface #50,  2           // InterfaceMethod java/sql/Connection.prepareStatement:(Ljava/lang/String;)Ljava/sql/PreparedStatement;
+     472: astore        22
+     474: aload         22
+     476: iconst_1
+     477: lload         8
+     479: invokeinterface #91,  4           // InterfaceMethod java/sql/PreparedStatement.setLong:(IJ)V
+     484: aload         22
+     486: iconst_2
+     487: lload         12
+     489: lload         14
+     491: lsub
+     492: invokeinterface #91,  4           // InterfaceMethod java/sql/PreparedStatement.setLong:(IJ)V
+     497: aload         22
+     499: iconst_3
+     500: aload         17
+     502: invokevirtual #188                // Method net/swordie/ms/world/tms282/mesomarket/MesoMarketOrder.id:()J
+     505: invokeinterface #91,  4           // InterfaceMethod java/sql/PreparedStatement.setLong:(IJ)V
+     510: aload         22
+     512: invokeinterface #101,  1          // InterfaceMethod java/sql/PreparedStatement.executeUpdate:()I
+     517: pop
+     518: aload         22
+     520: ifnull        562
+     523: aload         22
+     525: invokeinterface #75,  1           // InterfaceMethod java/sql/PreparedStatement.close:()V
+     530: goto          562
+     533: astore        23
+     535: aload         22
+     537: ifnull        559
+     540: aload         22
+     542: invokeinterface #75,  1           // InterfaceMethod java/sql/PreparedStatement.close:()V
+     547: goto          559
+     550: astore        24
+     552: aload         23
+     554: aload         24
+     556: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+     559: aload         23
+     561: athrow
+     562: aload_0
+     563: ldc           #193                // String INSERT INTO tms282_meso_market_trade (world_id,buy_order_id,sell_order_id,price,count,gross_meso,tax_meso) VALUES (?,?,?,?,?,?,?)
+     565: invokeinterface #50,  2           // InterfaceMethod java/sql/Connection.prepareStatement:(Ljava/lang/String;)Ljava/sql/PreparedStatement;
+     570: astore        22
+     572: aload         22
+     574: iconst_1
+     575: aload         5
+     577: invokevirtual #168                // Method net/swordie/ms/world/tms282/mesomarket/MesoMarketOrder.worldId:()I
+     580: invokeinterface #54,  3           // InterfaceMethod java/sql/PreparedStatement.setInt:(II)V
+     585: aload         22
+     587: iconst_2
+     588: aload         16
+     590: invokevirtual #188                // Method net/swordie/ms/world/tms282/mesomarket/MesoMarketOrder.id:()J
+     593: invokeinterface #91,  4           // InterfaceMethod java/sql/PreparedStatement.setLong:(IJ)V
+     598: aload         22
+     600: iconst_3
+     601: aload         17
+     603: invokevirtual #188                // Method net/swordie/ms/world/tms282/mesomarket/MesoMarketOrder.id:()J
+     606: invokeinterface #91,  4           // InterfaceMethod java/sql/PreparedStatement.setLong:(IJ)V
+     611: aload         22
+     613: iconst_4
+     614: lload         10
+     616: invokeinterface #91,  4           // InterfaceMethod java/sql/PreparedStatement.setLong:(IJ)V
+     621: aload         22
+     623: iconst_5
+     624: lload         8
+     626: invokeinterface #91,  4           // InterfaceMethod java/sql/PreparedStatement.setLong:(IJ)V
+     631: aload         22
+     633: bipush        6
+     635: lload         12
+     637: invokeinterface #91,  4           // InterfaceMethod java/sql/PreparedStatement.setLong:(IJ)V
+     642: aload         22
+     644: bipush        7
+     646: lload         14
+     648: invokeinterface #91,  4           // InterfaceMethod java/sql/PreparedStatement.setLong:(IJ)V
+     653: aload         22
+     655: invokeinterface #101,  1          // InterfaceMethod java/sql/PreparedStatement.executeUpdate:()I
+     660: pop
+     661: aload         22
+     663: ifnull        705
+     666: aload         22
+     668: invokeinterface #75,  1           // InterfaceMethod java/sql/PreparedStatement.close:()V
+     673: goto          705
+     676: astore        23
+     678: aload         22
+     680: ifnull        702
+     683: aload         22
+     685: invokeinterface #75,  1           // InterfaceMethod java/sql/PreparedStatement.close:()V
+     690: goto          702
+     693: astore        24
+     695: aload         23
+     697: aload         24
+     699: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+     702: aload         23
+     704: athrow
+     705: aload         4
+     707: new           #195                // class net/swordie/ms/world/tms282/mesomarket/MesoMarketStore$Fill
+     710: dup
+     711: aload         5
+     713: invokevirtual #188                // Method net/swordie/ms/world/tms282/mesomarket/MesoMarketOrder.id:()J
+     716: aload         7
+     718: invokevirtual #188                // Method net/swordie/ms/world/tms282/mesomarket/MesoMarketOrder.id:()J
+     721: aload         7
+     723: invokevirtual #197                // Method net/swordie/ms/world/tms282/mesomarket/MesoMarketOrder.characterId:()I
+     726: aload         7
+     728: invokevirtual #157                // Method net/swordie/ms/world/tms282/mesomarket/MesoMarketOrder.buy:()Z
+     731: lload         10
+     733: lload         8
+     735: lload         12
+     737: lload         14
+     739: invokespecial #200                // Method net/swordie/ms/world/tms282/mesomarket/MesoMarketStore$Fill."<init>":(JJIZJJJJ)V
+     742: invokeinterface #203,  2          // InterfaceMethod java/util/List.add:(Ljava/lang/Object;)Z
+     747: pop
+     748: aload_0
+     749: lload_2
+     750: invokestatic  #146                // Method lock:(Ljava/sql/Connection;J)Lnet/swordie/ms/world/tms282/mesomarket/MesoMarketOrder;
+     753: astore        5
+     755: goto          16
+     758: aload         4
+     760: areturn
+    Exception table:
+       from    to  target type
+         140   161   176   Class java/lang/Throwable
+         183   190   193   Class java/lang/Throwable
+          71   205   220   Class java/lang/Throwable
+         227   234   237   Class java/lang/Throwable
+         359   420   435   Class java/lang/Throwable
+         442   449   452   Class java/lang/Throwable
+         474   518   533   Class java/lang/Throwable
+         540   547   550   Class java/lang/Throwable
+         572   661   676   Class java/lang/Throwable
+         683   690   693   Class java/lang/Throwable
+
+  static net.swordie.ms.world.tms282.mesomarket.MesoMarketOrder cancel(int, long) throws java.sql.SQLException;
+    Code:
+       0: invokestatic  #45                 // Method ensure:()V
+       3: invokestatic  #13                 // Method net/swordie/ms/connection/hikariCP/DatabaseManager.getConnection:()Ljava/sql/Connection;
+       6: astore_3
+       7: aload_3
+       8: iconst_0
+       9: invokeinterface #78,  2           // InterfaceMethod java/sql/Connection.setAutoCommit:(Z)V
+      14: aload_3
+      15: lload_1
+      16: invokestatic  #146                // Method lock:(Ljava/sql/Connection;J)Lnet/swordie/ms/world/tms282/mesomarket/MesoMarketOrder;
+      19: astore        4
+      21: aload         4
+      23: ifnull        43
+      26: aload         4
+      28: invokevirtual #197                // Method net/swordie/ms/world/tms282/mesomarket/MesoMarketOrder.characterId:()I
+      31: iload_0
+      32: if_icmpne     43
+      35: aload         4
+      37: invokevirtual #150                // Method net/swordie/ms/world/tms282/mesomarket/MesoMarketOrder.open:()Z
+      40: ifne          65
+      43: aload_3
+      44: invokeinterface #132,  1          // InterfaceMethod java/sql/Connection.rollback:()V
+      49: aconst_null
+      50: astore        5
+      52: aload_3
+      53: ifnull        62
+      56: aload_3
+      57: invokeinterface #44,  1           // InterfaceMethod java/sql/Connection.close:()V
+      62: aload         5
+      64: areturn
+      65: aload_3
+      66: ldc           #209                // String UPDATE tms282_meso_market SET pending_meso=pending_meso+escrow_meso, escrow_meso=0, pending_points=pending_points+IF(is_buy=0,count-trade_count,0), state=\'CANCELLED\' WHERE id=?
+      68: invokeinterface #50,  2           // InterfaceMethod java/sql/Connection.prepareStatement:(Ljava/lang/String;)Ljava/sql/PreparedStatement;
+      73: astore        5
+      75: aload         5
+      77: iconst_1
+      78: lload_1
+      79: invokeinterface #91,  4           // InterfaceMethod java/sql/PreparedStatement.setLong:(IJ)V
+      84: aload         5
+      86: invokeinterface #101,  1          // InterfaceMethod java/sql/PreparedStatement.executeUpdate:()I
+      91: pop
+      92: aload         5
+      94: ifnull        136
+      97: aload         5
+      99: invokeinterface #75,  1           // InterfaceMethod java/sql/PreparedStatement.close:()V
+     104: goto          136
+     107: astore        6
+     109: aload         5
+     111: ifnull        133
+     114: aload         5
+     116: invokeinterface #75,  1           // InterfaceMethod java/sql/PreparedStatement.close:()V
+     121: goto          133
+     124: astore        7
+     126: aload         6
+     128: aload         7
+     130: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+     133: aload         6
+     135: athrow
+     136: aload_3
+     137: lload_1
+     138: invokestatic  #146                // Method lock:(Ljava/sql/Connection;J)Lnet/swordie/ms/world/tms282/mesomarket/MesoMarketOrder;
+     141: astore        5
+     143: aload_3
+     144: invokeinterface #122,  1          // InterfaceMethod java/sql/Connection.commit:()V
+     149: aload         5
+     151: astore        6
+     153: aload_3
+     154: ifnull        163
+     157: aload_3
+     158: invokeinterface #44,  1           // InterfaceMethod java/sql/Connection.close:()V
+     163: aload         6
+     165: areturn
+     166: astore        4
+     168: aload_3
+     169: invokeinterface #132,  1          // InterfaceMethod java/sql/Connection.rollback:()V
+     174: aload         4
+     176: athrow
+     177: astore        4
+     179: aload_3
+     180: ifnull        201
+     183: aload_3
+     184: invokeinterface #44,  1           // InterfaceMethod java/sql/Connection.close:()V
+     189: goto          201
+     192: astore        5
+     194: aload         4
+     196: aload         5
+     198: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+     201: aload         4
+     203: athrow
+    Exception table:
+       from    to  target type
+          75    92   107   Class java/lang/Throwable
+         114   121   124   Class java/lang/Throwable
+          14    52   166   Class java/sql/SQLException
+          14    52   166   Class java/lang/RuntimeException
+          65   153   166   Class java/sql/SQLException
+          65   153   166   Class java/lang/RuntimeException
+           7    52   177   Class java/lang/Throwable
+          65   153   177   Class java/lang/Throwable
+         166   177   177   Class java/lang/Throwable
+         183   189   192   Class java/lang/Throwable
+
+  static net.swordie.ms.world.tms282.mesomarket.MesoMarketStore$Claim claim(int, long, long) throws java.sql.SQLException;
+    Code:
+       0: invokestatic  #45                 // Method ensure:()V
+       3: invokestatic  #13                 // Method net/swordie/ms/connection/hikariCP/DatabaseManager.getConnection:()Ljava/sql/Connection;
+       6: astore        5
+       8: aload         5
+      10: iconst_0
+      11: invokeinterface #78,  2           // InterfaceMethod java/sql/Connection.setAutoCommit:(Z)V
+      16: lconst_0
+      17: lstore        6
+      19: lconst_0
+      20: lstore        8
+      22: new           #143                // class java/util/ArrayList
+      25: dup
+      26: invokespecial #145                // Method java/util/ArrayList."<init>":()V
+      29: astore        10
+      31: aload         5
+      33: ldc           #211                // String SELECT id,pending_meso,pending_points FROM tms282_meso_market WHERE character_id=? AND (pending_meso>0 OR pending_points>0) FOR UPDATE
+      35: invokeinterface #50,  2           // InterfaceMethod java/sql/Connection.prepareStatement:(Ljava/lang/String;)Ljava/sql/PreparedStatement;
+      40: astore        11
+      42: aload         11
+      44: iconst_1
+      45: iload_0
+      46: invokeinterface #54,  3           // InterfaceMethod java/sql/PreparedStatement.setInt:(II)V
+      51: aload         11
+      53: invokeinterface #60,  1           // InterfaceMethod java/sql/PreparedStatement.executeQuery:()Ljava/sql/ResultSet;
+      58: astore        12
+      60: aload         12
+      62: invokeinterface #64,  1           // InterfaceMethod java/sql/ResultSet.next:()Z
+      67: ifeq          122
+      70: aload         10
+      72: aload         12
+      74: iconst_1
+      75: invokeinterface #114,  2          // InterfaceMethod java/sql/ResultSet.getLong:(I)J
+      80: invokestatic  #213                // Method java/lang/Long.valueOf:(J)Ljava/lang/Long;
+      83: invokeinterface #203,  2          // InterfaceMethod java/util/List.add:(Ljava/lang/Object;)Z
+      88: pop
+      89: lload         6
+      91: aload         12
+      93: iconst_2
+      94: invokeinterface #114,  2          // InterfaceMethod java/sql/ResultSet.getLong:(I)J
+      99: invokestatic  #219                // Method java/lang/Math.addExact:(JJ)J
+     102: lstore        6
+     104: lload         8
+     106: aload         12
+     108: iconst_3
+     109: invokeinterface #114,  2          // InterfaceMethod java/sql/ResultSet.getLong:(I)J
+     114: invokestatic  #219                // Method java/lang/Math.addExact:(JJ)J
+     117: lstore        8
+     119: goto          60
+     122: aload         12
+     124: ifnull        166
+     127: aload         12
+     129: invokeinterface #74,  1           // InterfaceMethod java/sql/ResultSet.close:()V
+     134: goto          166
+     137: astore        13
+     139: aload         12
+     141: ifnull        163
+     144: aload         12
+     146: invokeinterface #74,  1           // InterfaceMethod java/sql/ResultSet.close:()V
+     151: goto          163
+     154: astore        14
+     156: aload         13
+     158: aload         14
+     160: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+     163: aload         13
+     165: athrow
+     166: aload         11
+     168: ifnull        210
+     171: aload         11
+     173: invokeinterface #75,  1           // InterfaceMethod java/sql/PreparedStatement.close:()V
+     178: goto          210
+     181: astore        12
+     183: aload         11
+     185: ifnull        207
+     188: aload         11
+     190: invokeinterface #75,  1           // InterfaceMethod java/sql/PreparedStatement.close:()V
+     195: goto          207
+     198: astore        13
+     200: aload         12
+     202: aload         13
+     204: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+     207: aload         12
+     209: athrow
+     210: lload         6
+     212: lconst_0
+     213: lcmp
+     214: ifle          228
+     217: lload         6
+     219: lload_1
+     220: lcmp
+     221: ifgt          228
+     224: iconst_1
+     225: goto          229
+     228: iconst_0
+     229: istore        11
+     231: lload         8
+     233: lconst_0
+     234: lcmp
+     235: ifle          249
+     238: lload         8
+     240: lload_3
+     241: lcmp
+     242: ifgt          249
+     245: iconst_1
+     246: goto          250
+     249: iconst_0
+     250: istore        12
+     252: iload         11
+     254: ifne          321
+     257: iload         12
+     259: ifne          321
+     262: aload         5
+     264: invokeinterface #132,  1          // InterfaceMethod java/sql/Connection.rollback:()V
+     269: new           #222                // class net/swordie/ms/world/tms282/mesomarket/MesoMarketStore$Claim
+     272: dup
+     273: lconst_0
+     274: lconst_0
+     275: aload         10
+     277: lload         6
+     279: lconst_0
+     280: lcmp
+     281: ifle          288
+     284: iconst_1
+     285: goto          289
+     288: iconst_0
+     289: lload         8
+     291: lconst_0
+     292: lcmp
+     293: ifle          300
+     296: iconst_1
+     297: goto          301
+     300: iconst_0
+     301: invokespecial #224                // Method net/swordie/ms/world/tms282/mesomarket/MesoMarketStore$Claim."<init>":(JJLjava/util/List;ZZ)V
+     304: astore        13
+     306: aload         5
+     308: ifnull        318
+     311: aload         5
+     313: invokeinterface #44,  1           // InterfaceMethod java/sql/Connection.close:()V
+     318: aload         13
+     320: areturn
+     321: aload         5
+     323: iload         11
+     325: ifeq          333
+     328: ldc           #227                // String pending_meso=0,
+     330: goto          335
+     333: ldc           #229                // String
+     335: iload         12
+     337: ifeq          345
+     340: ldc           #231                // String received_count=received_count+pending_points, pending_points=0,
+     342: goto          347
+     345: ldc           #229                // String
+     347: invokedynamic #233,  0            // InvokeDynamic #1:makeConcatWithConstants:(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+     352: invokeinterface #50,  2           // InterfaceMethod java/sql/Connection.prepareStatement:(Ljava/lang/String;)Ljava/sql/PreparedStatement;
+     357: astore        13
+     359: aload         13
+     361: iconst_1
+     362: iload_0
+     363: invokeinterface #54,  3           // InterfaceMethod java/sql/PreparedStatement.setInt:(II)V
+     368: aload         13
+     370: invokeinterface #101,  1          // InterfaceMethod java/sql/PreparedStatement.executeUpdate:()I
+     375: pop
+     376: aload         13
+     378: ifnull        420
+     381: aload         13
+     383: invokeinterface #75,  1           // InterfaceMethod java/sql/PreparedStatement.close:()V
+     388: goto          420
+     391: astore        14
+     393: aload         13
+     395: ifnull        417
+     398: aload         13
+     400: invokeinterface #75,  1           // InterfaceMethod java/sql/PreparedStatement.close:()V
+     405: goto          417
+     408: astore        15
+     410: aload         14
+     412: aload         15
+     414: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+     417: aload         14
+     419: athrow
+     420: aload         5
+     422: invokeinterface #122,  1          // InterfaceMethod java/sql/Connection.commit:()V
+     427: new           #222                // class net/swordie/ms/world/tms282/mesomarket/MesoMarketStore$Claim
+     430: dup
+     431: iload         11
+     433: ifeq          441
+     436: lload         6
+     438: goto          442
+     441: lconst_0
+     442: iload         12
+     444: ifeq          452
+     447: lload         8
+     449: goto          453
+     452: lconst_0
+     453: aload         10
+     455: lload         6
+     457: lconst_0
+     458: lcmp
+     459: ifle          471
+     462: iload         11
+     464: ifne          471
+     467: iconst_1
+     468: goto          472
+     471: iconst_0
+     472: lload         8
+     474: lconst_0
+     475: lcmp
+     476: ifle          488
+     479: iload         12
+     481: ifne          488
+     484: iconst_1
+     485: goto          489
+     488: iconst_0
+     489: invokespecial #224                // Method net/swordie/ms/world/tms282/mesomarket/MesoMarketStore$Claim."<init>":(JJLjava/util/List;ZZ)V
+     492: astore        13
+     494: aload         5
+     496: ifnull        506
+     499: aload         5
+     501: invokeinterface #44,  1           // InterfaceMethod java/sql/Connection.close:()V
+     506: aload         13
+     508: areturn
+     509: astore        6
+     511: aload         5
+     513: invokeinterface #132,  1          // InterfaceMethod java/sql/Connection.rollback:()V
+     518: aload         6
+     520: athrow
+     521: astore        6
+     523: aload         5
+     525: ifnull        547
+     528: aload         5
+     530: invokeinterface #44,  1           // InterfaceMethod java/sql/Connection.close:()V
+     535: goto          547
+     538: astore        7
+     540: aload         6
+     542: aload         7
+     544: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+     547: aload         6
+     549: athrow
+    Exception table:
+       from    to  target type
+          60   122   137   Class java/lang/Throwable
+         144   151   154   Class java/lang/Throwable
+          42   166   181   Class java/lang/Throwable
+         188   195   198   Class java/lang/Throwable
+         359   376   391   Class java/lang/Throwable
+         398   405   408   Class java/lang/Throwable
+          16   306   509   Class java/sql/SQLException
+          16   306   509   Class java/lang/RuntimeException
+         321   494   509   Class java/sql/SQLException
+         321   494   509   Class java/lang/RuntimeException
+           8   306   521   Class java/lang/Throwable
+         321   494   521   Class java/lang/Throwable
+         509   521   521   Class java/lang/Throwable
+         528   535   538   Class java/lang/Throwable
+
+  static void restorePending(long, long, long) throws java.sql.SQLException;
+    Code:
+       0: invokestatic  #13                 // Method net/swordie/ms/connection/hikariCP/DatabaseManager.getConnection:()Ljava/sql/Connection;
+       3: astore        6
+       5: aload         6
+       7: ldc           #236                // String UPDATE tms282_meso_market SET pending_meso=pending_meso+?, pending_points=pending_points+?, received_count=GREATEST(0,received_count-?) WHERE id=?
+       9: invokeinterface #50,  2           // InterfaceMethod java/sql/Connection.prepareStatement:(Ljava/lang/String;)Ljava/sql/PreparedStatement;
+      14: astore        7
+      16: aload         7
+      18: iconst_1
+      19: lload_2
+      20: invokeinterface #91,  4           // InterfaceMethod java/sql/PreparedStatement.setLong:(IJ)V
+      25: aload         7
+      27: iconst_2
+      28: lload         4
+      30: invokeinterface #91,  4           // InterfaceMethod java/sql/PreparedStatement.setLong:(IJ)V
+      35: aload         7
+      37: iconst_3
+      38: lload         4
+      40: invokeinterface #91,  4           // InterfaceMethod java/sql/PreparedStatement.setLong:(IJ)V
+      45: aload         7
+      47: iconst_4
+      48: lload_0
+      49: invokeinterface #91,  4           // InterfaceMethod java/sql/PreparedStatement.setLong:(IJ)V
+      54: aload         7
+      56: invokeinterface #101,  1          // InterfaceMethod java/sql/PreparedStatement.executeUpdate:()I
+      61: iconst_1
+      62: if_icmpeq     79
+      65: new           #107                // class java/sql/SQLException
+      68: dup
+      69: lload_0
+      70: invokedynamic #238,  0            // InvokeDynamic #2:makeConcatWithConstants:(J)Ljava/lang/String;
+      75: invokespecial #111                // Method java/sql/SQLException."<init>":(Ljava/lang/String;)V
+      78: athrow
+      79: aload         7
+      81: ifnull        123
+      84: aload         7
+      86: invokeinterface #75,  1           // InterfaceMethod java/sql/PreparedStatement.close:()V
+      91: goto          123
+      94: astore        8
+      96: aload         7
+      98: ifnull        120
+     101: aload         7
+     103: invokeinterface #75,  1           // InterfaceMethod java/sql/PreparedStatement.close:()V
+     108: goto          120
+     111: astore        9
+     113: aload         8
+     115: aload         9
+     117: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+     120: aload         8
+     122: athrow
+     123: aload         6
+     125: ifnull        167
+     128: aload         6
+     130: invokeinterface #44,  1           // InterfaceMethod java/sql/Connection.close:()V
+     135: goto          167
+     138: astore        7
+     140: aload         6
+     142: ifnull        164
+     145: aload         6
+     147: invokeinterface #44,  1           // InterfaceMethod java/sql/Connection.close:()V
+     152: goto          164
+     155: astore        8
+     157: aload         7
+     159: aload         8
+     161: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+     164: aload         7
+     166: athrow
+     167: return
+    Exception table:
+       from    to  target type
+          16    79    94   Class java/lang/Throwable
+         101   108   111   Class java/lang/Throwable
+           5   123   138   Class java/lang/Throwable
+         145   152   155   Class java/lang/Throwable
+
+  static java.util.List<net.swordie.ms.world.tms282.mesomarket.MesoMarketStore$PriceLevel> book(int, boolean, int) throws java.sql.SQLException;
+    Code:
+       0: invokestatic  #45                 // Method ensure:()V
+       3: new           #143                // class java/util/ArrayList
+       6: dup
+       7: invokespecial #145                // Method java/util/ArrayList."<init>":()V
+      10: astore_3
+      11: invokestatic  #13                 // Method net/swordie/ms/connection/hikariCP/DatabaseManager.getConnection:()Ljava/sql/Connection;
+      14: astore        4
+      16: aload         4
+      18: iload_1
+      19: ifeq          27
+      22: ldc           #241                // String DESC
+      24: goto          29
+      27: ldc           #243                // String ASC
+      29: invokedynamic #245,  0            // InvokeDynamic #3:makeConcatWithConstants:(Ljava/lang/String;)Ljava/lang/String;
+      34: invokeinterface #50,  2           // InterfaceMethod java/sql/Connection.prepareStatement:(Ljava/lang/String;)Ljava/sql/PreparedStatement;
+      39: astore        5
+      41: aload         5
+      43: iconst_1
+      44: iload_0
+      45: invokeinterface #54,  3           // InterfaceMethod java/sql/PreparedStatement.setInt:(II)V
+      50: aload         5
+      52: iconst_2
+      53: iload_1
+      54: invokeinterface #87,  3           // InterfaceMethod java/sql/PreparedStatement.setBoolean:(IZ)V
+      59: aload         5
+      61: iconst_3
+      62: iconst_1
+      63: iload_2
+      64: invokestatic  #246                // Method java/lang/Math.max:(II)I
+      67: invokeinterface #54,  3           // InterfaceMethod java/sql/PreparedStatement.setInt:(II)V
+      72: aload         5
+      74: invokeinterface #60,  1           // InterfaceMethod java/sql/PreparedStatement.executeQuery:()Ljava/sql/ResultSet;
+      79: astore        6
+      81: aload         6
+      83: invokeinterface #64,  1           // InterfaceMethod java/sql/ResultSet.next:()Z
+      88: ifeq          132
+      91: aload_3
+      92: new           #250                // class net/swordie/ms/world/tms282/mesomarket/MesoMarketStore$PriceLevel
+      95: dup
+      96: aload         6
+      98: iconst_1
+      99: invokeinterface #114,  2          // InterfaceMethod java/sql/ResultSet.getLong:(I)J
+     104: aload         6
+     106: iconst_2
+     107: invokeinterface #114,  2          // InterfaceMethod java/sql/ResultSet.getLong:(I)J
+     112: aload         6
+     114: iconst_3
+     115: invokeinterface #70,  2           // InterfaceMethod java/sql/ResultSet.getInt:(I)I
+     120: invokespecial #252                // Method net/swordie/ms/world/tms282/mesomarket/MesoMarketStore$PriceLevel."<init>":(JJI)V
+     123: invokeinterface #203,  2          // InterfaceMethod java/util/List.add:(Ljava/lang/Object;)Z
+     128: pop
+     129: goto          81
+     132: aload         6
+     134: ifnull        176
+     137: aload         6
+     139: invokeinterface #74,  1           // InterfaceMethod java/sql/ResultSet.close:()V
+     144: goto          176
+     147: astore        7
+     149: aload         6
+     151: ifnull        173
+     154: aload         6
+     156: invokeinterface #74,  1           // InterfaceMethod java/sql/ResultSet.close:()V
+     161: goto          173
+     164: astore        8
+     166: aload         7
+     168: aload         8
+     170: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+     173: aload         7
+     175: athrow
+     176: aload         5
+     178: ifnull        220
+     181: aload         5
+     183: invokeinterface #75,  1           // InterfaceMethod java/sql/PreparedStatement.close:()V
+     188: goto          220
+     191: astore        6
+     193: aload         5
+     195: ifnull        217
+     198: aload         5
+     200: invokeinterface #75,  1           // InterfaceMethod java/sql/PreparedStatement.close:()V
+     205: goto          217
+     208: astore        7
+     210: aload         6
+     212: aload         7
+     214: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+     217: aload         6
+     219: athrow
+     220: aload         4
+     222: ifnull        264
+     225: aload         4
+     227: invokeinterface #44,  1           // InterfaceMethod java/sql/Connection.close:()V
+     232: goto          264
+     235: astore        5
+     237: aload         4
+     239: ifnull        261
+     242: aload         4
+     244: invokeinterface #44,  1           // InterfaceMethod java/sql/Connection.close:()V
+     249: goto          261
+     252: astore        6
+     254: aload         5
+     256: aload         6
+     258: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+     261: aload         5
+     263: athrow
+     264: aload_3
+     265: areturn
+    Exception table:
+       from    to  target type
+          81   132   147   Class java/lang/Throwable
+         154   161   164   Class java/lang/Throwable
+          41   176   191   Class java/lang/Throwable
+         198   205   208   Class java/lang/Throwable
+          16   220   235   Class java/lang/Throwable
+         242   249   252   Class java/lang/Throwable
+
+  static java.util.List<net.swordie.ms.world.tms282.mesomarket.MesoMarketOrder> ordersOf(int) throws java.sql.SQLException;
+    Code:
+       0: invokestatic  #45                 // Method ensure:()V
+       3: new           #143                // class java/util/ArrayList
+       6: dup
+       7: invokespecial #145                // Method java/util/ArrayList."<init>":()V
+      10: astore_1
+      11: invokestatic  #13                 // Method net/swordie/ms/connection/hikariCP/DatabaseManager.getConnection:()Ljava/sql/Connection;
+      14: astore_2
+      15: aload_2
+      16: ldc           #255                // String SELECT * FROM tms282_meso_market WHERE character_id=? AND (state=\'OPEN\' OR pending_meso>0 OR pending_points>0) ORDER BY id DESC LIMIT 50
+      18: invokeinterface #50,  2           // InterfaceMethod java/sql/Connection.prepareStatement:(Ljava/lang/String;)Ljava/sql/PreparedStatement;
+      23: astore_3
+      24: aload_3
+      25: iconst_1
+      26: iload_0
+      27: invokeinterface #54,  3           // InterfaceMethod java/sql/PreparedStatement.setInt:(II)V
+      32: aload_3
+      33: invokeinterface #60,  1           // InterfaceMethod java/sql/PreparedStatement.executeQuery:()Ljava/sql/ResultSet;
+      38: astore        4
+      40: aload         4
+      42: invokeinterface #64,  1           // InterfaceMethod java/sql/ResultSet.next:()Z
+      47: ifeq          65
+      50: aload_1
+      51: aload         4
+      53: invokestatic  #137                // Method net/swordie/ms/world/tms282/mesomarket/MesoMarketOrder.read:(Ljava/sql/ResultSet;)Lnet/swordie/ms/world/tms282/mesomarket/MesoMarketOrder;
+      56: invokeinterface #203,  2          // InterfaceMethod java/util/List.add:(Ljava/lang/Object;)Z
+      61: pop
+      62: goto          40
+      65: aload         4
+      67: ifnull        109
+      70: aload         4
+      72: invokeinterface #74,  1           // InterfaceMethod java/sql/ResultSet.close:()V
+      77: goto          109
+      80: astore        5
+      82: aload         4
+      84: ifnull        106
+      87: aload         4
+      89: invokeinterface #74,  1           // InterfaceMethod java/sql/ResultSet.close:()V
+      94: goto          106
+      97: astore        6
+      99: aload         5
+     101: aload         6
+     103: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+     106: aload         5
+     108: athrow
+     109: aload_3
+     110: ifnull        149
+     113: aload_3
+     114: invokeinterface #75,  1           // InterfaceMethod java/sql/PreparedStatement.close:()V
+     119: goto          149
+     122: astore        4
+     124: aload_3
+     125: ifnull        146
+     128: aload_3
+     129: invokeinterface #75,  1           // InterfaceMethod java/sql/PreparedStatement.close:()V
+     134: goto          146
+     137: astore        5
+     139: aload         4
+     141: aload         5
+     143: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+     146: aload         4
+     148: athrow
+     149: aload_2
+     150: ifnull        186
+     153: aload_2
+     154: invokeinterface #44,  1           // InterfaceMethod java/sql/Connection.close:()V
+     159: goto          186
+     162: astore_3
+     163: aload_2
+     164: ifnull        184
+     167: aload_2
+     168: invokeinterface #44,  1           // InterfaceMethod java/sql/Connection.close:()V
+     173: goto          184
+     176: astore        4
+     178: aload_3
+     179: aload         4
+     181: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+     184: aload_3
+     185: athrow
+     186: aload_1
+     187: areturn
+    Exception table:
+       from    to  target type
+          40    65    80   Class java/lang/Throwable
+          87    94    97   Class java/lang/Throwable
+          24   109   122   Class java/lang/Throwable
+         128   134   137   Class java/lang/Throwable
+          15   149   162   Class java/lang/Throwable
+         167   173   176   Class java/lang/Throwable
+
+  static long lastTradePrice(int) throws java.sql.SQLException;
+    Code:
+       0: invokestatic  #45                 // Method ensure:()V
+       3: invokestatic  #13                 // Method net/swordie/ms/connection/hikariCP/DatabaseManager.getConnection:()Ljava/sql/Connection;
+       6: astore_1
+       7: aload_1
+       8: ldc_w         #257                // String SELECT price FROM tms282_meso_market_trade WHERE world_id=? ORDER BY id DESC LIMIT 1
+      11: invokeinterface #50,  2           // InterfaceMethod java/sql/Connection.prepareStatement:(Ljava/lang/String;)Ljava/sql/PreparedStatement;
+      16: astore_2
+      17: aload_2
+      18: iconst_1
+      19: iload_0
+      20: invokeinterface #54,  3           // InterfaceMethod java/sql/PreparedStatement.setInt:(II)V
+      25: aload_2
+      26: invokeinterface #60,  1           // InterfaceMethod java/sql/PreparedStatement.executeQuery:()Ljava/sql/ResultSet;
+      31: astore_3
+      32: aload_3
+      33: invokeinterface #64,  1           // InterfaceMethod java/sql/ResultSet.next:()Z
+      38: ifeq          51
+      41: aload_3
+      42: iconst_1
+      43: invokeinterface #114,  2          // InterfaceMethod java/sql/ResultSet.getLong:(I)J
+      48: goto          52
+      51: lconst_0
+      52: lstore        4
+      54: aload_3
+      55: ifnull        64
+      58: aload_3
+      59: invokeinterface #74,  1           // InterfaceMethod java/sql/ResultSet.close:()V
+      64: aload_2
+      65: ifnull        74
+      68: aload_2
+      69: invokeinterface #75,  1           // InterfaceMethod java/sql/PreparedStatement.close:()V
+      74: aload_1
+      75: ifnull        84
+      78: aload_1
+      79: invokeinterface #44,  1           // InterfaceMethod java/sql/Connection.close:()V
+      84: lload         4
+      86: lreturn
+      87: astore        4
+      89: aload_3
+      90: ifnull        111
+      93: aload_3
+      94: invokeinterface #74,  1           // InterfaceMethod java/sql/ResultSet.close:()V
+      99: goto          111
+     102: astore        5
+     104: aload         4
+     106: aload         5
+     108: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+     111: aload         4
+     113: athrow
+     114: astore_3
+     115: aload_2
+     116: ifnull        136
+     119: aload_2
+     120: invokeinterface #75,  1           // InterfaceMethod java/sql/PreparedStatement.close:()V
+     125: goto          136
+     128: astore        4
+     130: aload_3
+     131: aload         4
+     133: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+     136: aload_3
+     137: athrow
+     138: astore_2
+     139: aload_1
+     140: ifnull        158
+     143: aload_1
+     144: invokeinterface #44,  1           // InterfaceMethod java/sql/Connection.close:()V
+     149: goto          158
+     152: astore_3
+     153: aload_2
+     154: aload_3
+     155: invokevirtual #40                 // Method java/lang/Throwable.addSuppressed:(Ljava/lang/Throwable;)V
+     158: aload_2
+     159: athrow
+    Exception table:
+       from    to  target type
+          32    54    87   Class java/lang/Throwable
+          93    99   102   Class java/lang/Throwable
+          17    64   114   Class java/lang/Throwable
+          87   114   114   Class java/lang/Throwable
+         119   125   128   Class java/lang/Throwable
+           7    74   138   Class java/lang/Throwable
+          87   138   138   Class java/lang/Throwable
+         143   149   152   Class java/lang/Throwable
+}

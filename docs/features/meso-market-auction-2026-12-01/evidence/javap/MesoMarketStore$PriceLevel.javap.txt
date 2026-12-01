@@ -1,0 +1,60 @@
+Compiled from "MesoMarketStore.java"
+public final class net.swordie.ms.world.tms282.mesomarket.MesoMarketStore$PriceLevel extends java.lang.Record {
+  private final long price;
+
+  private final long count;
+
+  private final int orders;
+
+  public net.swordie.ms.world.tms282.mesomarket.MesoMarketStore$PriceLevel(long, long, int);
+    Code:
+       0: aload_0
+       1: invokespecial #1                  // Method java/lang/Record."<init>":()V
+       4: aload_0
+       5: lload_1
+       6: putfield      #7                  // Field price:J
+       9: aload_0
+      10: lload_3
+      11: putfield      #13                 // Field count:J
+      14: aload_0
+      15: iload         5
+      17: putfield      #16                 // Field orders:I
+      20: return
+
+  public final java.lang.String toString();
+    Code:
+       0: aload_0
+       1: invokedynamic #20,  0             // InvokeDynamic #0:toString:(Lnet/swordie/ms/world/tms282/mesomarket/MesoMarketStore$PriceLevel;)Ljava/lang/String;
+       6: areturn
+
+  public final int hashCode();
+    Code:
+       0: aload_0
+       1: invokedynamic #24,  0             // InvokeDynamic #0:hashCode:(Lnet/swordie/ms/world/tms282/mesomarket/MesoMarketStore$PriceLevel;)I
+       6: ireturn
+
+  public final boolean equals(java.lang.Object);
+    Code:
+       0: aload_0
+       1: aload_1
+       2: invokedynamic #28,  0             // InvokeDynamic #0:equals:(Lnet/swordie/ms/world/tms282/mesomarket/MesoMarketStore$PriceLevel;Ljava/lang/Object;)Z
+       7: ireturn
+
+  public long price();
+    Code:
+       0: aload_0
+       1: getfield      #7                  // Field price:J
+       4: lreturn
+
+  public long count();
+    Code:
+       0: aload_0
+       1: getfield      #13                 // Field count:J
+       4: lreturn
+
+  public int orders();
+    Code:
+       0: aload_0
+       1: getfield      #16                 // Field orders:I
+       4: ireturn
+}
