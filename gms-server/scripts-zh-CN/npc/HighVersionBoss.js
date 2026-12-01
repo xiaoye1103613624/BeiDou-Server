@@ -4,7 +4,9 @@
  *  - 80个boss真实 Lv/HP 取自服务端 wz/Mob.wz/<id>.img.xml（替换原假数据 Lv.0/隐藏）
  *  - 名字用纯文本（#o<id># 依赖客户端 String/Mob.img，本端缺该表会渲染空白）
  *  - 选择后：咖凌传送门口(410007024有据)，其余在当前地图直接刷怪(cm.spawnMonster)
- *  - start() 强制 status=0，每个分支 dispose，避免二次打开空白对话框
+ *  - 2026-12-02 二次修正：去掉sendYesNo二次确认(减少交互状态错乱)；刷怪改用
+ *    MapleMap.spawnMonsterOnGroundBelow 自动落地 + x偏移150避免卡玩家/挡NPC；
+ *    sendOk后直接dispose收口，真机反馈"刷怪不稳+二次打不开"修复。
  */
 var status = 0;
 
@@ -93,33 +95,44 @@ var BOSS = [
 
 function start() {
     status = 0;
+    selectedIndex = -1;
     showList();
 }
 
 function action(mode, type, selection) {
+    // 任意取消 → 直接收口，不残留状态
     if (mode === -1 || mode === 0) { cm.dispose(); return; }
+    // sendOk 回调(mode=1)：status 已置2，直接收口，绝不重复刷怪/传送
+    if (status === 2) { cm.dispose(); return; }
     if (status === 0) {
         if (selection < 0 || selection >= BOSS.length) { cm.dispose(); return; }
-        selectedIndex = selection;
         var b = BOSS[selection];
-        status = 1;
-        if (b.map > 0) {
-            cm.sendYesNo("传送到【" + b.name + "】门口（地图 " + b.map + "）？\r\n到达后按原生流程进入。");
-        } else {
-            cm.sendYesNo("在当前地图刷出【" + b.name + "】 Lv." + b.lv + " HP:" + b.hp + " 供测试？\r\n（门口地图未取证，故直接刷在脚下）");
-        }
-    } else if (status === 1) {
-        var b2 = BOSS[selectedIndex];
-        if (mode === 1 && b2) {
-            if (b2.map > 0) {
-                cm.warp(b2.map, "sp");
+        try {
+            if (b.map > 0) {
+                // 有门口地图：传送（咖凌）
+                cm.warp(b.map, "sp");
+                status = 2;
+                cm.sendOk("已传送到【" + b.name + "】门口（地图 " + b.map + "）。");
             } else {
-                var pos = cm.getPlayer().getPosition();
-                cm.spawnMonster(b2.id, pos.x, pos.y);
+                // 门口未取证：在当前地图刷怪。用 MapleMap.spawnMonsterOnGroundBelow 自动落地，
+                // x 偏移 +150 避免刷在玩家身上卡位/挡住脚本中心 NPC（2026-12-02 真机反馈修正）。
+                var MapleMap = Java.type("org.gms.server.maps.MapleMap");
+                var map = cm.getPlayer().getMap();
+                // Number() 强转：GraalJS 里 Java int + 数字字面量可能变字符串拼接，
+                // 显式转 Number 保证是数值（现成脚本 9108000.js 传的都是字面量整数）。
+                var px = Number(cm.getPlayer().getPosition().x) + 150;
+                var py = Number(cm.getPlayer().getPosition().y);
+                map.spawnMonsterOnGroundBelow(b.id, px, py);
+                status = 2;
+                cm.sendOk("已在当前地图刷出【" + b.name + "】 Lv." + b.lv + " HP:" + b.hp + "（脚下右侧）。");
             }
+        } catch (e) {
+            status = 2;
+            cm.sendOk("操作失败：" + e + "。若 boss 已在场，请稍后再试。");
         }
-        cm.dispose();
     }
+    // sendOk 后 mode=1 会再次进 action；此时 status 已非0，直接 dispose 收口
+    cm.dispose();
 }
 
 var selectedIndex = -1;
