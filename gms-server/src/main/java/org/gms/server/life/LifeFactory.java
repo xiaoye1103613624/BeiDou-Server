@@ -39,6 +39,7 @@ import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 public class LifeFactory {
@@ -462,18 +463,33 @@ public class LifeFactory {
             while (monsterSkillInfoData.getChildByPath(Integer.toString(i)) != null) {
                 int skillId = DataTool.getInt(i + "/skill", monsterSkillInfoData, 0);
                 int skillLv = DataTool.getInt(i + "/level", monsterSkillInfoData, 0);
-                MobSkillType type = MobSkillType.from(skillId).orElseThrow();
-                skills.add(new MobSkillId(type, skillLv));
+                // [TMS282] 高版本 boss（8880 段）的 skill 定义在本端 MobSkill.img 中
+                // 常缺对应 type 或 level（如 8880008 的 POISON(125) lv22，本端仅有 lv1）。
+                // 原 orElseThrow/getMobSkillOrThrow 会让 getMonster 直接抛异常 → 刷怪失败。
+                // 改为容错跳过：无枚举/无 level 定义的技能不加入、不设动画时间，boss 照常构造。
+                Optional<MobSkillType> typeOpt = MobSkillType.from(skillId);
+                if (!typeOpt.isPresent()) {
+                    i++;
+                    continue;
+                }
+                MobSkillType type = typeOpt.get();
 
                 Data monsterSkillData = monsterData.getChildByPath("skill" + (i + 1));
+                Optional<MobSkill> skillOpt = MobSkillFactory.getMobSkill(type, skillLv);
+                if (!skillOpt.isPresent()) {
+                    // skill 定义缺失时仍登记 MobSkillId（供 buff/AI 口径），但跳过动画时间设置。
+                    skills.add(new MobSkillId(type, skillLv));
+                    i++;
+                    continue;
+                }
+
+                skills.add(new MobSkillId(type, skillLv));
                 if (monsterSkillData != null) {
                     int animationTime = 0;
                     for (Data effectEntry : monsterSkillData.getChildren()) {
                         animationTime += DataTool.getIntConvert("delay", effectEntry, 0);
                     }
-
-                    MobSkill skill = MobSkillFactory.getMobSkillOrThrow(type, skillLv);
-                    mi.setMobSkillAnimationTime(skill, animationTime);
+                    mi.setMobSkillAnimationTime(skillOpt.get(), animationTime);
                 }
 
                 i++;
