@@ -459,6 +459,244 @@ public final class AuctionService {
         return new BuyResult(true, 0, findByInventoryId(invId));
     }
 
+    /**
+     * 重新上架（197 AuctionHandler:148-152，纠错见 DEEP-AUDIT-ANSWER.md:16）：
+     * 原 TODO 注释写反「旧9新0」，197 实证为「旧条目 status 4→0 复活在售 + 新插一条 type9 历史快照」。
+     * 单连接事务（setAutoCommit(false)）：UPDATE 旧条目复活 + INSERT 历史快照（含装备附表），
+     * 任一步失败整体回滚。保证金由 handler 层扣除（不在本数据层事务内，与 buy/list 同口径）。
+     *
+     * @return true=事务提交成功；false=条目不存在/非下架态/DB 异常（已回滚）
+     */
+    public static boolean relist(long invId, int accId) {
+        // 先读快照（只读连接，与写事务分开）：校验归属与状态，并拿到完整字段做历史副本。
+        AuctionItem a = findByInventoryId(invId);
+        if (a == null || a.getAccountId() != accId || a.getStatus() != STATUS_TAKEN_DOWN) {
+            return false;
+        }
+        Connection con = null;
+        boolean prevAutoCommit = true;
+        try {
+            con = DatabaseConnection.getConnection();
+            prevAutoCommit = con.getAutoCommit();
+            con.setAutoCommit(false); // 单连接事务：复活 + 历史快照原子完成
+
+            // ① 旧条目复活：4 → 0，清掉领取时间戳，重置 startTime 为当前时刻。
+            long now = System.currentTimeMillis();
+            try (PreparedStatement ps = con.prepareStatement(
+                    "UPDATE auctionitems SET status = ?, starttime = ?, sellreceivetime = ?, "
+                  + "buyreceivetime = ? WHERE inventoryitemid = ? AND accountid = ? AND status = ?")) {
+                ps.setInt(1, STATUS_SELLING);
+                ps.setLong(2, now);
+                ps.setLong(3, 0L);
+                ps.setLong(4, 0L);
+                ps.setLong(5, invId);
+                ps.setInt(6, accId);
+                ps.setInt(7, STATUS_TAKEN_DOWN);
+                if (ps.executeUpdate() != 1) {
+                    con.rollback(); // 条件未命中：并发下状态已变，整笔回滚
+                    log.warn("[拍卖] 重新上架复活失败 invId={}（状态并发变化）", invId);
+                    return false;
+                }
+            }
+
+            // ② 新插 type9 历史快照：itemType 记 9（197 type 语义），status 记 9，
+            //    复制旧条目的物品/金额/卖家全部字段，作为重新上架的历史留痕。
+            insertRelistHistory(con, a, now);
+            con.commit();
+            log.info("[拍卖日志] 重新上架事务提交 invId={} itemId={} accId={}", invId, a.getItemId(), accId);
+            return true;
+        } catch (SQLException e) {
+            if (con != null) {
+                try { con.rollback(); } catch (SQLException ignore) { /* 回滚失败不覆盖原异常 */ }
+            }
+            log.warn("[拍卖] 重新上架事务失败 invId={}: {}", invId, e.toString());
+            return false;
+        } finally {
+            if (con != null) {
+                try { con.setAutoCommit(prevAutoCommit); } catch (SQLException ignore) { /* 恢复连接默认态 */ }
+            }
+        }
+    }
+
+    /**
+     * 数量购买（197 AuctionHandler:273-280，纠错见 DEEP-AUDIT-ANSWER.md:17）：
+     * 原 TODO 注释写反「子条目 type=-1」，197 实证为「原条目按 count 减量（减到 0 才置 -1 售罄）
+     * + 新插一条 type2 子条目给买家」。payMeso 在此处是「单价」，总额 = 单价 × count 由 handler 结算。
+     * 单连接事务（setAutoCommit(false)）：条件减量 + 插入买家子条目原子完成；
+     * 条件 UPDATE（status=0 且 quantity>=count）保证并发下不超卖，沿用 buy():452-454 的
+     * executeUpdate()!=1 判定。
+     *
+     * @return BuyResult：成功 ok=true；失败 code=102（不存在/已售罄/并发超卖）
+     */
+    public static BuyResult buyCount(long invId, int count, long payMeso, Character buyer) {
+        AuctionItem a = findByInventoryId(invId);
+        if (a == null || (a.getExpiredDate() > 0 && System.currentTimeMillis() > a.getExpiredDate())) {
+            return new BuyResult(false, 102, null);
+        }
+        if (a.getStatus() != STATUS_SELLING || a.getQuantity() < count) {
+            return new BuyResult(false, 102, a); // 非在售或库存不足
+        }
+        if (a.getAccountId() == buyer.getAccountId()) {
+            return new BuyResult(false, 109, a); // 不能购买自己账号下的角色
+        }
+        Connection con = null;
+        boolean prevAutoCommit = true;
+        long now = System.currentTimeMillis();
+        try {
+            con = DatabaseConnection.getConnection();
+            prevAutoCommit = con.getAutoCommit();
+            con.setAutoCommit(false); // 单连接事务：减量 + 子条目原子完成
+
+            // ① 条件减量：仅当仍在售且库存 >= count 才命中；减到 0 置 -1 售罄态。
+            int remain = a.getQuantity() - count;
+            int nextStatus = remain <= 0 ? STATUS_SOLD_OUT_CHILD : STATUS_SELLING;
+            try (PreparedStatement ps = con.prepareStatement(
+                    "UPDATE auctionitems SET quantity = ?, status = ? "
+                  + "WHERE inventoryitemid = ? AND status = ? AND quantity >= ?")) {
+                ps.setInt(1, remain <= 0 ? 0 : remain);
+                ps.setInt(2, nextStatus);
+                ps.setLong(3, invId);
+                ps.setInt(4, STATUS_SELLING);
+                ps.setInt(5, count);
+                if (ps.executeUpdate() != 1) {
+                    con.rollback(); // 并发下库存已被他人扣减，整笔回滚（防超卖）
+                    log.warn("[拍卖] 数量购买减量失败 invId={} count={}（并发超卖）", invId, count);
+                    return new BuyResult(false, 102, a);
+                }
+            }
+
+            // ② 新插 type2 子条目给买家：复制物品快照 + 买家信息 + bid=单价×count。
+            //    status 用 STATUS_SOLD(2)，buyer/buyeraccid/buyername 记买家，作为其「待领取物品」。
+            insertBuyCountChild(con, a, count, payMeso, buyer, now);
+            con.commit();
+            log.info("[拍卖日志] 数量购买事务提交 invId={} itemId={} x{} 买家={}",
+                    invId, a.getItemId(), count, buyer.getName());
+            return new BuyResult(true, 0, findByInventoryId(invId));
+        } catch (SQLException e) {
+            if (con != null) {
+                try { con.rollback(); } catch (SQLException ignore) { /* 回滚失败不覆盖原异常 */ }
+            }
+            log.warn("[拍卖] 数量购买事务失败 invId={}: {}", invId, e.toString());
+            return new BuyResult(false, 102, a);
+        } finally {
+            if (con != null) {
+                try { con.setAutoCommit(prevAutoCommit); } catch (SQLException ignore) { /* 恢复连接默认态 */ }
+            }
+        }
+    }
+
+    /**
+     * 在重新上架事务内插入 type9 历史快照。字段复制自源条目（itemType 记 9 而非原值，
+     * 197 用 type 字段区分历史快照）。装备附表一并复制，保证历史可追溯。
+     */
+    private static void insertRelistHistory(Connection con, AuctionItem a, long now) throws SQLException {
+        String sql = "INSERT INTO auctionitems "
+                + "(type, characterid, accountid, itemid, inventorytype, position, quantity, owner, "
+                + "gmlog, petid, flag, expiration, giftfrom, uniqueid, equiponlyid, espos, extended, "
+                + "bid, meso, expiredate, bargain, ownername, buyer, buyeraccid, buyername, "
+                + "buytime, sellreceivetime, buyreceivetime, starttime, status) "
+                + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+        try (PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            ps.setInt(1, STATUS_RELIST_HISTORY); // type=9 历史快照
+            ps.setInt(2, a.getCharacterId());
+            ps.setInt(3, a.getAccountId());
+            ps.setInt(4, a.getItemId());
+            ps.setInt(5, a.getInventoryType());
+            ps.setInt(6, a.getPosition());
+            ps.setInt(7, a.getQuantity());
+            ps.setString(8, a.getOwner());
+            ps.setString(9, "");
+            ps.setInt(10, a.getPetId());
+            ps.setInt(11, a.getFlag());
+            ps.setLong(12, a.getExpiration());
+            ps.setString(13, a.getGiftFrom());
+            ps.setInt(14, a.getUniqueId());
+            ps.setInt(15, a.getEquipOnlyId());
+            ps.setInt(16, a.getEspos());
+            ps.setInt(17, a.getExtended());
+            ps.setLong(18, a.getBid());
+            ps.setLong(19, a.getMeso());
+            ps.setLong(20, a.getExpiredDate());
+            ps.setBoolean(21, a.isBargain());
+            ps.setString(22, a.getOwnerName());
+            ps.setInt(23, a.getBuyer());
+            ps.setInt(24, a.getBuyerAccId());
+            ps.setString(25, a.getBuyerName());
+            ps.setLong(26, a.getBuyTime());
+            ps.setLong(27, now);
+            ps.setLong(28, now);
+            ps.setLong(29, now);
+            ps.setInt(30, STATUS_RELIST_HISTORY); // status 也记 9，与 loadComplete 的 IN(2,4,9,...) 对齐
+            ps.executeUpdate();
+            long generatedId = -1L;
+            try (ResultSet rs = ps.getGeneratedKeys()) {
+                if (rs.next()) {
+                    generatedId = rs.getLong(1);
+                }
+            }
+            if (generatedId > 0 && a.getEquipSnapshot() != null) {
+                insertEquip(con, generatedId, a.getEquipSnapshot()); // 装备附表随历史快照复制
+            }
+        }
+    }
+
+    /**
+     * 在数量购买事务内插入 type2 买家子条目（待领取）。物品快照复制自源条目，
+     * quantity 为本次购买数量，status=STATUS_SOLD(2)，buyer 记买家；bid=单价×count。
+     * 装备附表一并复制，保证买家领取物品时属性不丢。
+     */
+    private static void insertBuyCountChild(Connection con, AuctionItem a, int count, long payMeso,
+                                            Character buyer, long now) throws SQLException {
+        String sql = "INSERT INTO auctionitems "
+                + "(type, characterid, accountid, itemid, inventorytype, position, quantity, owner, "
+                + "gmlog, petid, flag, expiration, giftfrom, uniqueid, equiponlyid, espos, extended, "
+                + "bid, meso, expiredate, bargain, ownername, buyer, buyeraccid, buyername, "
+                + "buytime, sellreceivetime, buyreceivetime, starttime, status) "
+                + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)";
+        try (PreparedStatement ps = con.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            ps.setInt(1, STATUS_SOLD); // type=2 已购子条目（197 纠错：不是 -1）
+            ps.setInt(2, a.getCharacterId());
+            ps.setInt(3, a.getAccountId()); // 卖家账号保留在 accountid，便于卖家领报酬
+            ps.setInt(4, a.getItemId());
+            ps.setInt(5, a.getInventoryType());
+            ps.setInt(6, a.getPosition());
+            ps.setInt(7, count); // 本次购买数量
+            ps.setString(8, a.getOwner());
+            ps.setString(9, "");
+            ps.setInt(10, a.getPetId());
+            ps.setInt(11, a.getFlag());
+            ps.setLong(12, a.getExpiration());
+            ps.setString(13, a.getGiftFrom());
+            ps.setInt(14, a.getUniqueId());
+            ps.setInt(15, a.getEquipOnlyId());
+            ps.setInt(16, a.getEspos());
+            ps.setInt(17, a.getExtended());
+            ps.setLong(18, payMeso * count); // bid=成交总额，卖家领报酬按此计算
+            ps.setLong(19, a.getMeso());
+            ps.setLong(20, a.getExpiredDate());
+            ps.setBoolean(21, a.isBargain());
+            ps.setString(22, a.getOwnerName());
+            ps.setInt(23, buyer.getId());       // buyer 记买家角色
+            ps.setInt(24, buyer.getAccountId()); // buyeraccid 记买家账号
+            ps.setString(25, buyer.getName());
+            ps.setLong(26, now);
+            ps.setLong(27, now);
+            ps.setLong(28, now);
+            ps.setLong(29, now);
+            ps.setInt(30, STATUS_SOLD); // status=2 待领取
+            ps.executeUpdate();
+            long generatedId = -1L;
+            try (ResultSet rs = ps.getGeneratedKeys()) {
+                if (rs.next()) {
+                    generatedId = rs.getLong(1);
+                }
+            }
+            if (generatedId > 0 && a.getEquipSnapshot() != null) {
+                insertEquip(con, generatedId, a.getEquipSnapshot()); // 装备附表随子条目复制
+            }
+        }
+    }
+
     /** 领取报酬（197 领取报酬 case）：status 2/17 → 18/28。 */
     public static boolean claimReward(long invId, int accId) {
         AuctionItem a = findByInventoryId(invId);

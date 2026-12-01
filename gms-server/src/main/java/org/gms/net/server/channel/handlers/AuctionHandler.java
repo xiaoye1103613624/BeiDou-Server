@@ -29,9 +29,11 @@ import java.util.List;
  *   31 领取物品        40 首页搜索        41 行情搜索        50 出售窗口
  *   51 完成窗口
  * </pre>
- * <b>本版实现 6 种核心模式</b>：进入(0) / 上架(10) / 下架(12) / 购买(20) / 搜索(40,41) / 领取(30,31)。
- * 其余 7 种（离开1、重新上架11、购买数量21、出售窗口50、完成窗口51、以及搜索里的行情单独分支）
- * 留明确 TODO —— 见各 case 分支注释；协议骨架先通，UI 由 lead 完成。
+ * <b>2026-12-01 全量实现 13 种模式</b>：进入(0) / 离开(1) / 上架(10) / 重新上架(11) / 下架(12) /
+ * 购买(20) / 数量购买(21) / 领取(30,31) / 搜索(40,41) / 出售窗口(50) / 完成窗口(51)。
+ * 两处 197 实证纠错（原 TODO 注释写反，见 DEEP-AUDIT-ANSWER.md:16-17）：
+ * 重新上架 = 旧条目 status 4→0 复活在售 + 新插 type9 历史快照；
+ * 数量购买 = 原条目按 count 减量（减到 0 才置 -1 售罄）+ 新插 type2 子条目给买家。
  *
  * <p>诚实边界：
  * <ol>
@@ -91,12 +93,12 @@ public final class AuctionHandler extends AbstractPacketHandler {
                 case MODE_CLAIM_ITEM -> handleClaimItem(c, chr, p);
                 case MODE_SEARCH_HOME -> handleSearch(c, chr, p, false);
                 case MODE_SEARCH_QUOTES -> handleSearch(c, chr, p, true);
-                // 以下 5 种模式本版未实现，保留明确 TODO（见类注释）
-                case MODE_LEAVE -> todoMode("离开拍卖", mode, c, chr);
-                case MODE_RELIST -> todoMode("重新上架", mode, c, chr);
-                case MODE_BUY_COUNT -> todoMode("购买数量", mode, c, chr);
-                case MODE_SELL_WINDOW -> todoMode("出售窗口", mode, c, chr);
-                case MODE_COMPLETE_WINDOW -> todoMode("完成窗口", mode, c, chr);
+                // 2026-12-01 补全 5 模式：各 case 独立，不触碰原 0/10/12/20/30/31/40/41 分支。
+                case MODE_LEAVE -> handleLeave(c, chr);
+                case MODE_RELIST -> handleRelist(c, chr, p);
+                case MODE_BUY_COUNT -> handleBuyCount(c, chr, p);
+                case MODE_SELL_WINDOW -> handleSellWindow(c, chr);
+                case MODE_COMPLETE_WINDOW -> handleCompleteWindow(c, chr);
                 default -> {
                     log.warn("[拍卖] 未知模式 chr={} mode={}（197 参考值 0/1/10/11/12/20/21/30/31/40/41/50/51）",
                             chr.getName(), mode);
@@ -296,17 +298,112 @@ public final class AuctionHandler extends AbstractPacketHandler {
     // 未实现的 5 种模式：明确 TODO
     // ------------------------------------------------------------------------
 
+    // ------------------------------------------------------------------------
+    // 2026-12-01 补全的 5 种模式（各自独立 case，不触碰已实现的 0/10/12/20/30/31/40/41）
+    // ------------------------------------------------------------------------
+
     /**
-     * TODO（模式 1 离开拍卖）：197 依赖 World.ChannelChange_Data + AuctionServer.getPlayerStorage()
-     * + c.updateLoginState + getChannelChange，s9 需改用 ChannelServer/PlayerStorage 对应 API。
-     * TODO（模式 11 重新上架）：197 把旧条目 type=9 + 新插一条 type=0 + 扣保证金，需补事务。
-     * TODO（模式 21 购买数量）：197 按 count 拆分子条目（type=-1），需 DB 事务保证不超卖。
-     * TODO（模式 50 出售窗口 / 51 完成窗口）：数据层已有 loadSellingByAccount/loadComplete，
-     *      客户端 UI 尚未注册对应 opcode，先回空包占位，待 lead 完成 UI 后补发包。
+     * 模式 1：离开拍卖。197 依赖 World.ChannelChange_Data + 跨进程 PlayerStorage 迁移，
+     * s9 单机无拍卖子进程（DEEP-AUDIT-ANSWER.md:24），故语义重定义为「仅回成功确认」；
+     * 面板关闭由客户端 BtExit/Esc 的 deactivate() 完成，不做频道迁移。不读额外字段。
      */
-    private void todoMode(String name, int mode, Client c, Character chr) {
-        log.info("[拍卖] 模式 {} ({}) 本版未实现，先回空包占位（chr={}）", mode, name, chr.getName());
-        c.sendPacket(message(mode, 0, 0));
+    private void handleLeave(Client c, Character chr) {
+        c.sendPacket(message(MODE_LEAVE, 0, 0));
+        log.info("[拍卖日志] [{}] 离开拍卖（单机语义：仅关闭面板，无频道迁移）", chr.getName());
+    }
+
+    /**
+     * 模式 51：完成窗口（197 getCompleteItems）。组包 completePacket 已就绪（:337-348），
+     * 直接下发该账号的完成列表（下架/购买/领取历史），由客户端 CompleteListHandler 落地。
+     */
+    private void handleCompleteWindow(Client c, Character chr) {
+        c.sendPacket(completePacket(AuctionService.loadComplete(chr.getAccountId())));
+        log.info("[拍卖日志] [{}] 请求完成窗口", chr.getName());
+    }
+
+    /**
+     * 模式 50：出售窗口（197 getSellItems）。复用 writeItemBrief(:360-368) 组 AUCTION_SELL_LIST(0x3752)，
+     * 格式 int count + ×{条目}（无 subMode，匹配客户端 AuctionSellListHandler:98 只读 count）。
+     */
+    private void handleSellWindow(Client c, Character chr) {
+        c.sendPacket(sellPacket(AuctionService.loadSellingByAccount(chr.getAccountId())));
+        log.info("[拍卖日志] [{}] 请求出售窗口", chr.getName());
+    }
+
+    /**
+     * 模式 11：重新上架（197 AuctionHandler:148-152，纠错见 DEEP-AUDIT-ANSWER.md:16）。
+     * 读包 int invId。语义：旧条目 status 4→0 复活在售 + 新插 type9 历史快照；
+     * 保证金由本层扣（配置键 auction_shelf_meso，与 handleList:156-170 同口径）。
+     * 事务在 AuctionService.relist 内单连接完成，失败统一回错误码。
+     */
+    private void handleRelist(Client c, Character chr, InPacket p) {
+        if (p.available() < 4) {
+            return;
+        }
+        int invId = p.readInt();
+        AuctionItem a = AuctionService.findByInventoryId(invId);
+        if (a == null || a.getAccountId() != chr.getAccountId()
+                || a.getStatus() != AuctionService.STATUS_TAKEN_DOWN) {
+            c.sendPacket(message(MODE_RELIST, ERR_ITEM_NOT_EXIST, invId));
+            return;
+        }
+        long shelfMeso = GameConfig.getServerLong("auction_shelf_meso");
+        if (chr.getMeso() < shelfMeso) {
+            c.sendPacket(message(MODE_RELIST, ERR_NOT_ENOUGH_MESO, invId));
+            return;
+        }
+        if (!AuctionService.relist(invId, chr.getAccountId())) {
+            log.warn("[拍卖] 重新上架失败 invId={} chr={}", invId, chr.getName());
+            c.sendPacket(message(MODE_RELIST, ERR_ITEM_NOT_EXIST, invId));
+            return;
+        }
+        if (shelfMeso > 0) {
+            chr.gainMeso(-shelfMeso, false);
+        }
+        c.sendPacket(message(MODE_RELIST, 0, invId));
+        c.sendPacket(completePacket(AuctionService.loadComplete(chr.getAccountId())));
+        log.info("[拍卖日志] [{}] 重新上架 invId={} itemId={} 保证金={}",
+                chr.getName(), invId, a.getItemId(), shelfMeso);
+    }
+
+    /**
+     * 模式 21：数量购买（197 AuctionHandler:273-280，纠错见 DEEP-AUDIT-ANSWER.md:17）。
+     * 读包 int invId + int count + long unitPrice（单价，与 handleBuy 的 price 语义一致）。
+     * 语义：原条目按 count 减量（减到 0 才置 -1 售罄）+ 新插 type2 子条目给买家；
+     * 金额按 unitPrice*count 结算，防超卖由 AuctionService.buyCount 的条件 UPDATE 保证。
+     */
+    private void handleBuyCount(Client c, Character chr, InPacket p) {
+        if (p.available() < 4 + 4 + 8) {
+            return;
+        }
+        int invId = p.readInt();
+        int count = p.readInt();
+        long unitPrice = p.readLong();
+        if (invId <= 0 || count <= 0 || unitPrice <= 0) {
+            c.sendPacket(message(MODE_BUY_COUNT, ERR_ITEM_NOT_EXIST, invId));
+            return;
+        }
+        AuctionItem before = AuctionService.findByInventoryId(invId);
+        if (before == null) {
+            c.sendPacket(message(MODE_BUY_COUNT, ERR_ITEM_NOT_EXIST, invId));
+            return;
+        }
+        long totalPrice = unitPrice * count;
+        if (chr.getMeso() < totalPrice) {
+            c.sendPacket(message(MODE_BUY_COUNT, ERR_NOT_ENOUGH_MESO, invId));
+            return;
+        }
+        BuyResult r = AuctionService.buyCount(invId, count, unitPrice, chr);
+        if (!r.isOk()) {
+            c.sendPacket(message(MODE_BUY_COUNT, r.getCode(), invId));
+            return;
+        }
+        chr.gainMeso(-totalPrice, false);
+        c.sendPacket(buyResultPacket(r.getCode(), totalPrice, invId));
+        c.sendPacket(message(MODE_BUY_COUNT, 0, invId));
+        c.sendPacket(completePacket(AuctionService.loadComplete(chr.getAccountId())));
+        log.info("[拍卖日志] [{}] 数量购买 invId={} itemId={} x{} 单价={} 合计={}",
+                chr.getName(), invId, before.getItemId(), count, unitPrice, totalPrice);
     }
 
     // ------------------------------------------------------------------------
@@ -343,6 +440,19 @@ public final class AuctionHandler extends AbstractPacketHandler {
             p.writeInt(a.getItemId());
             p.writeInt(a.getQuantity());
             p.writeLong(a.getBid());
+        }
+        return p;
+    }
+
+    /**
+     * 出售窗口包（模式 50）：AUCTION_SELL_LIST(0x3752)，格式 int count + ×{条目简表}。
+     * 与 listPacket 区别：无 subMode 字段；客户端 AuctionSellListHandler:98 只读一个 count。
+     */
+    private static Packet sellPacket(List<AuctionItem> items) {
+        OutPacket p = OutPacket.create(SendOpcode.AUCTION_SELL_LIST);
+        p.writeInt(items.size());
+        for (AuctionItem a : items) {
+            writeItemBrief(p, a);
         }
         return p;
     }
