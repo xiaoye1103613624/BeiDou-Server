@@ -56,6 +56,7 @@ function action(mode, type, selection) {
 		text += "#L71#超级传送#l \t #L4#爆率一览#l \t #L2#在线奖励#l\r\n";
         text += "#L0#新人福利#l \t #L1#每日签到#l  \t #L72#转世重生#l\r\n";
 		text += "#L5#野外BOSS刷新#l \t #L6#高版本BOSS#l\r\n";
+		text += "#L73#宠物购买#l \t #L74#坐骑购买#l\r\n"; // 2026-12-02 新增
 		// text += "#L999#测试脚本>>>未上线#l \t \r\n";
         if (cm.getPlayer().isGM()) {
             text += "\r\n\r\n";
@@ -111,6 +112,13 @@ function doSelect(selection) {
             break;
         case 6:
             openNpc("HighVersionBoss");
+            break;
+        // 2026-12-02 新增：宠物/坐骑购买（显示道具图标）
+        case 73:
+            openNpc("宠物购买");
+            break;
+        case 74:
+            openNpc("坐骑购买");
             break;
         // GM功能
         case 61:
