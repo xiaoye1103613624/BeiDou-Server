@@ -47,8 +47,52 @@
             </imgdir>
         </imgdir>
         <imgdir name="175141500">
+            <imgdir name="info">
+                <int name="type" value="10" />
+            </imgdir>
+            <imgdir name="info2">
+                <int name="ignoreCounter" value="1" />
+            </imgdir>
             <imgdir name="common">
                 <int name="maxLevel" value="30" />
+                <string name="mpCon" value="1200" />
+                <string name="mobCount" value="15" />
+                <string name="damage" value="320+10*x" />
+                <string name="attackCount" value="15" />
+                <string name="x" value="62" />
+                <string name="y" value="370+10*x" />
+                <string name="u" value="15" />
+                <string name="v" value="68" />
+                <string name="time" value="120000" />
+                <string name="w" value="120" />
+                <string name="cooltime" value="360" />
+                <string name="ignoreMobpdpR" value="log10(x)*20+log30(x)*30" />
+                <string name="bdR" value="log20(x)*20+log30(x)*30" />
+                <string name="ndTime" value="7320" />
+            </imgdir>
+            <imgdir name="action">
+                <string name="0" value="6thMHPahwangPunch" />
+            </imgdir>
+            <int name="weapon" value="403" />
+            <int name="subWeapon" value="35" />
+            <int name="processtype" value="-1" />
+            <imgdir name="additional_process">
+                <int name="0" value="6" />
+                <int name="1" value="22" />
+                <int name="2" value="28" />
+                <int name="3" value="69" />
+                <int name="4" value="95" />
+            </imgdir>
+            <int name="notIncBuffDuration" value="1" />
+            <int name="notCooltimeReset" value="1" />
+            <int name="origin" value="1" />
+            <int name="holding" value="1" />
+            <int name="isBeneficial" value="1" />
+            <int name="psd" value="1" />
+            <imgdir name="psdSkill">
+                <imgdir name="175141500" />
+                <imgdir name="175141501" />
+                <imgdir name="175141502" />
             </imgdir>
         </imgdir>
         <imgdir name="175141503">

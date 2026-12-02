@@ -52,8 +52,106 @@
             </imgdir>
         </imgdir>
         <imgdir name="154141500">
+            <imgdir name="info">
+                <int name="type" value="1" />
+                <int name="areaAttack" value="1" />
+            </imgdir>
+            <imgdir name="info2">
+                <int name="ignoreCounter" value="1" />
+            </imgdir>
+            <imgdir name="action">
+                <string name="0" value="6thSandStormLoop" />
+            </imgdir>
             <imgdir name="common">
                 <int name="maxLevel" value="30" />
+                <string name="mpCon" value="1200" />
+                <string name="damage" value="420+14*x" />
+                <string name="attackCount" value="15" />
+                <string name="mobCount" value="15" />
+                <string name="cooltime" value="360" />
+                <vector name="lt" x="-620" y="-460" value="-620, -460" />
+                <vector name="rb" x="180" y="50" value="180, 50" />
+                <string name="updatableTime" value="3000" />
+                <string name="ndTime" value="3500" />
+                <string name="attackDelay" value="90" />
+                <string name="x" value="3" />
+                <string name="y" value="15" />
+                <string name="u" value="450+15*x" />
+                <string name="v" value="10" />
+                <string name="w" value="13" />
+                <string name="z" value="15" />
+                <string name="s2" value="480+16*x" />
+                <string name="u2" value="14" />
+                <string name="v2" value="34" />
+                <string name="w2" value="30" />
+                <string name="q2" value="5+d(x/3)" />
+                <string name="ignoreMobpdpR" value="log10(x)*20+log30(x)*30" />
+                <string name="bdR" value="log20(x)*20+log30(x)*30" />
+            </imgdir>
+            <imgdir name="prepare">
+                <string name="action" value="6thSandStormPre" />
+                <int name="time" value="360" />
+            </imgdir>
+            <imgdir name="prepare0">
+                <string name="action" value="6thSandStormPre" />
+                <int name="time" value="360" />
+                <int name="z" value="-1" />
+            </imgdir>
+            <imgdir name="keydown">
+                <string name="action" value="6thSandStormLoop" />
+                <int name="time" value="720" />
+                <int name="repeat" value="2" />
+            </imgdir>
+            <imgdir name="keydown0">
+                <string name="action" value="6thSandStormLoop" />
+                <int name="time" value="720" />
+                <int name="z" value="-1" />
+                <int name="repeat" value="0" />
+            </imgdir>
+            <imgdir name="keydownend">
+                <int name="time" value="900" />
+                <string name="action" value="6thSandStormEnd" />
+                <int name="fix" value="1" />
+            </imgdir>
+            <imgdir name="hit">
+                <imgdir name="0">
+                    <int name="useZ" value="1" />
+                    <int name="z" value="-1" />
+                    <int name="randomHitOrigin" value="60" />
+                    <int name="randomHitAngle" value="1" />
+                </imgdir>
+            </imgdir>
+            <int name="processtype" value="-1" />
+            <imgdir name="additional_process">
+                <int name="0" value="1" />
+                <int name="1" value="11" />
+                <int name="2" value="18" />
+                <int name="3" value="21" />
+                <int name="4" value="22" />
+                <int name="5" value="26" />
+                <int name="6" value="30" />
+                <int name="7" value="31" />
+                <int name="8" value="40" />
+                <int name="9" value="65" />
+                <int name="10" value="77" />
+                <int name="11" value="83" />
+                <int name="12" value="86" />
+                <int name="13" value="100" />
+                <int name="14" value="102" />
+                <int name="15" value="104" />
+            </imgdir>
+            <int name="weapon" value="404" />
+            <int name="subWeapon" value="35" />
+            <int name="notCooltimeReset" value="1" />
+            <int name="notIncBuffDuration" value="1" />
+            <int name="origin" value="1" />
+            <int name="preloadEff" value="1" />
+            <int name="alertTime" value="9620" />
+            <int name="psd" value="1" />
+            <imgdir name="psdSkill">
+                <imgdir name="154141500" />
+                <imgdir name="154141501" />
+                <imgdir name="154141503" />
             </imgdir>
         </imgdir>
         <imgdir name="154141504">

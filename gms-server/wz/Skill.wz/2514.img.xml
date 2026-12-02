@@ -32,9 +32,543 @@
             </imgdir>
         </imgdir>
         <imgdir name="25141500">
+            <imgdir name="info">
+                <int name="type" value="1" />
+                <int name="areaAttack" value="1" />
+            </imgdir>
+            <imgdir name="info2">
+                <int name="ignoreCounter" value="1" />
+            </imgdir>
+            <imgdir name="action">
+                <string name="0" value="6thAdvent" />
+            </imgdir>
             <imgdir name="common">
                 <int name="maxLevel" value="30" />
+                <string name="mpCon" value="1200" />
+                <string name="mobCount" value="15" />
+                <string name="damage" value="300+10*x" />
+                <string name="attackCount" value="11" />
+                <string name="x" value="28" />
+                <string name="s" value="15" />
+                <string name="s2" value="390+13*x" />
+                <string name="s3" value="13" />
+                <string name="s4" value="28" />
+                <string name="w" value="15" />
+                <string name="w2" value="420+14*x" />
+                <string name="w3" value="14" />
+                <string name="w4" value="30" />
+                <string name="cooltime" value="360" />
+                <string name="ignoreMobpdpR" value="log10(x)*20+log30(x)*30" />
+                <string name="bdR" value="log20(x)*20+log30(x)*30" />
+                <string name="ndTime" value="7960" />
+                <string name="updatableTime" value="9000" />
+                <vector name="lt" x="-1200" y="-800" value="-1200, -800" />
+                <vector name="rb" x="1200" y="800" value="1200, 800" />
             </imgdir>
+            <imgdir name="multiAttackInfo">
+                <imgdir name="0">
+                    <int name="x" value="25141500" />
+                    <int name="attackTime" value="540" />
+                </imgdir>
+                <imgdir name="1">
+                    <int name="x" value="25141500" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="2">
+                    <int name="x" value="25141500" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="3">
+                    <int name="x" value="25141500" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="4">
+                    <int name="x" value="25141500" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="5">
+                    <int name="x" value="25141500" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="6">
+                    <int name="x" value="25141500" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="7">
+                    <int name="x" value="25141500" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="8">
+                    <int name="x" value="25141500" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="9">
+                    <int name="x" value="25141500" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="10">
+                    <int name="x" value="25141500" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="11">
+                    <int name="x" value="25141500" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="12">
+                    <int name="x" value="25141500" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="13">
+                    <int name="x" value="25141500" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="14">
+                    <int name="x" value="25141500" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="15">
+                    <int name="x" value="25141500" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="16">
+                    <int name="x" value="25141500" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="17">
+                    <int name="x" value="25141500" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="18">
+                    <int name="x" value="25141500" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="19">
+                    <int name="x" value="25141500" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="20">
+                    <int name="x" value="25141500" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="21">
+                    <int name="x" value="25141500" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="22">
+                    <int name="x" value="25141500" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="23">
+                    <int name="x" value="25141500" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="24">
+                    <int name="x" value="25141500" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="25">
+                    <int name="x" value="25141500" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="26">
+                    <int name="x" value="25141500" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="27">
+                    <int name="x" value="25141500" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="28">
+                    <int name="x" value="25141501" />
+                    <int name="attackTime" value="900" />
+                </imgdir>
+                <imgdir name="29">
+                    <int name="x" value="25141501" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="30">
+                    <int name="x" value="25141501" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="31">
+                    <int name="x" value="25141501" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="32">
+                    <int name="x" value="25141501" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="33">
+                    <int name="x" value="25141501" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="34">
+                    <int name="x" value="25141501" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="35">
+                    <int name="x" value="25141501" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="36">
+                    <int name="x" value="25141501" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="37">
+                    <int name="x" value="25141501" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="38">
+                    <int name="x" value="25141501" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="39">
+                    <int name="x" value="25141501" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="40">
+                    <int name="x" value="25141501" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="41">
+                    <int name="x" value="25141501" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="42">
+                    <int name="x" value="25141501" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="43">
+                    <int name="x" value="25141501" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="44">
+                    <int name="x" value="25141501" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="45">
+                    <int name="x" value="25141501" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="46">
+                    <int name="x" value="25141501" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="47">
+                    <int name="x" value="25141501" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="48">
+                    <int name="x" value="25141501" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="49">
+                    <int name="x" value="25141501" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="50">
+                    <int name="x" value="25141501" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="51">
+                    <int name="x" value="25141501" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="52">
+                    <int name="x" value="25141501" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="53">
+                    <int name="x" value="25141501" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="54">
+                    <int name="x" value="25141501" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="55">
+                    <int name="x" value="25141501" />
+                    <int name="attackTime" value="60" />
+                </imgdir>
+                <imgdir name="56">
+                    <int name="x" value="25141502" />
+                    <int name="attackTime" value="1020" />
+                </imgdir>
+                <imgdir name="57">
+                    <int name="x" value="25141502" />
+                    <int name="attackTime" value="30" />
+                </imgdir>
+                <imgdir name="58">
+                    <int name="x" value="25141502" />
+                    <int name="attackTime" value="30" />
+                </imgdir>
+                <imgdir name="59">
+                    <int name="x" value="25141502" />
+                    <int name="attackTime" value="30" />
+                </imgdir>
+                <imgdir name="60">
+                    <int name="x" value="25141502" />
+                    <int name="attackTime" value="30" />
+                </imgdir>
+                <imgdir name="61">
+                    <int name="x" value="25141502" />
+                    <int name="attackTime" value="30" />
+                </imgdir>
+                <imgdir name="62">
+                    <int name="x" value="25141502" />
+                    <int name="attackTime" value="30" />
+                </imgdir>
+                <imgdir name="63">
+                    <int name="x" value="25141502" />
+                    <int name="attackTime" value="30" />
+                </imgdir>
+                <imgdir name="64">
+                    <int name="x" value="25141502" />
+                    <int name="attackTime" value="30" />
+                </imgdir>
+                <imgdir name="65">
+                    <int name="x" value="25141502" />
+                    <int name="attackTime" value="30" />
+                </imgdir>
+                <imgdir name="66">
+                    <int name="x" value="25141502" />
+                    <int name="attackTime" value="30" />
+                </imgdir>
+                <imgdir name="67">
+                    <int name="x" value="25141502" />
+                    <int name="attackTime" value="30" />
+                </imgdir>
+                <imgdir name="68">
+                    <int name="x" value="25141502" />
+                    <int name="attackTime" value="30" />
+                </imgdir>
+                <imgdir name="69">
+                    <int name="x" value="25141502" />
+                    <int name="attackTime" value="30" />
+                </imgdir>
+                <imgdir name="70">
+                    <int name="x" value="25141502" />
+                    <int name="attackTime" value="30" />
+                </imgdir>
+                <imgdir name="71">
+                    <int name="x" value="25141502" />
+                    <int name="attackTime" value="30" />
+                </imgdir>
+                <imgdir name="72">
+                    <int name="x" value="25141502" />
+                    <int name="attackTime" value="30" />
+                </imgdir>
+                <imgdir name="73">
+                    <int name="x" value="25141502" />
+                    <int name="attackTime" value="30" />
+                </imgdir>
+                <imgdir name="74">
+                    <int name="x" value="25141502" />
+                    <int name="attackTime" value="30" />
+                </imgdir>
+                <imgdir name="75">
+                    <int name="x" value="25141502" />
+                    <int name="attackTime" value="30" />
+                </imgdir>
+                <imgdir name="76">
+                    <int name="x" value="25141502" />
+                    <int name="attackTime" value="30" />
+                </imgdir>
+                <imgdir name="77">
+                    <int name="x" value="25141502" />
+                    <int name="attackTime" value="30" />
+                </imgdir>
+                <imgdir name="78">
+                    <int name="x" value="25141502" />
+                    <int name="attackTime" value="30" />
+                </imgdir>
+                <imgdir name="79">
+                    <int name="x" value="25141502" />
+                    <int name="attackTime" value="30" />
+                </imgdir>
+                <imgdir name="80">
+                    <int name="x" value="25141502" />
+                    <int name="attackTime" value="30" />
+                </imgdir>
+                <imgdir name="81">
+                    <int name="x" value="25141502" />
+                    <int name="attackTime" value="30" />
+                </imgdir>
+                <imgdir name="82">
+                    <int name="x" value="25141502" />
+                    <int name="attackTime" value="30" />
+                </imgdir>
+                <imgdir name="83">
+                    <int name="x" value="25141502" />
+                    <int name="attackTime" value="30" />
+                </imgdir>
+                <imgdir name="84">
+                    <int name="x" value="25141502" />
+                    <int name="attackTime" value="30" />
+                </imgdir>
+                <imgdir name="85">
+                    <int name="x" value="25141502" />
+                    <int name="attackTime" value="30" />
+                </imgdir>
+            </imgdir>
+            <imgdir name="screen">
+                <int name="coverField" value="1" />
+            </imgdir>
+            <imgdir name="screen2">
+                <int name="coverField" value="1" />
+            </imgdir>
+            <imgdir name="hit">
+                <imgdir name="0">
+                    <int name="randomHitAngle" value="1" />
+                    <int name="randomHitOrigin" value="60" />
+                    <int name="onCoverFieldDamage" value="1" />
+                    <int name="hitSoundProb" value="60" />
+                </imgdir>
+            </imgdir>
+            <imgdir name="waveEffectInfo">
+                <imgdir name="additional">
+                    <imgdir name="0">
+                        <vector name="pos" x="0" y="0" value="0, 0" />
+                        <int name="strength" value="20" />
+                        <int name="delay" value="1860" />
+                        <int name="duration" value="500" />
+                        <int name="distance" value="600" />
+                        <int name="easing" value="5" />
+                        <int name="relpos" value="1" />
+                    </imgdir>
+                    <imgdir name="1">
+                        <vector name="pos" x="0" y="0" value="0, 0" />
+                        <int name="strength" value="22" />
+                        <int name="delay" value="4980" />
+                        <int name="duration" value="720" />
+                        <int name="distance" value="1200" />
+                        <int name="easing" value="5" />
+                        <int name="relpos" value="1" />
+                    </imgdir>
+                    <imgdir name="2">
+                        <vector name="pos" x="0" y="-261" value="0, -261" />
+                        <int name="strength" value="35" />
+                        <int name="delay" value="6360" />
+                        <int name="duration" value="600" />
+                        <int name="distance" value="1300" />
+                        <int name="easing" value="5" />
+                        <int name="relpos" value="1" />
+                    </imgdir>
+                </imgdir>
+            </imgdir>
+            <imgdir name="distortionEffectInfo">
+                <imgdir name="additional">
+                    <imgdir name="0">
+                        <string name="noise" value="Effect/CharacterEff.img/noise/0" />
+                        <string name="mask" value="Effect/CharacterEff.img/mask/0" />
+                        <int name="delay" value="180" />
+                        <int name="duration" value="330" />
+                        <vector name="size" x="1450" y="210" value="1450, 210" />
+                        <vector name="pos" x="0" y="262" value="0, 262" />
+                        <int name="relpos" value="1" />
+                        <float name="value1" value="0.0" />
+                        <float name="value2" value="0.5" />
+                        <float name="grad1" value="0.02" />
+                        <float name="grad2" value="0.01" />
+                        <float name="octave1" value="0.35" />
+                        <float name="octave2" value="2.25" />
+                        <int name="coverField" value="1" />
+                        <float name="strength" value="0.5" />
+                    </imgdir>
+                </imgdir>
+            </imgdir>
+            <imgdir name="trembleEffectList">
+                <imgdir name="0">
+                    <int name="delay" value="6060" />
+                    <int name="force" value="12" />
+                    <int name="time" value="240" />
+                    <float name="reduction" value="1.0" />
+                    <int name="remote" value="0" />
+                </imgdir>
+                <imgdir name="1">
+                    <int name="delay" value="0" />
+                    <int name="force" value="16" />
+                    <int name="time" value="300" />
+                    <float name="reduction" value="1.0" />
+                    <int name="remote" value="0" />
+                </imgdir>
+                <imgdir name="2">
+                    <int name="delay" value="0" />
+                    <int name="force" value="14" />
+                    <int name="time" value="300" />
+                    <float name="reduction" value="1.0" />
+                    <int name="remote" value="0" />
+                </imgdir>
+                <imgdir name="3">
+                    <int name="delay" value="0" />
+                    <int name="force" value="12" />
+                    <int name="time" value="240" />
+                    <float name="reduction" value="1.0" />
+                    <int name="remote" value="0" />
+                </imgdir>
+                <imgdir name="4">
+                    <int name="delay" value="0" />
+                    <int name="force" value="9" />
+                    <int name="time" value="240" />
+                    <float name="reduction" value="1.0" />
+                    <int name="remote" value="0" />
+                </imgdir>
+                <imgdir name="5">
+                    <int name="delay" value="0" />
+                    <int name="force" value="6" />
+                    <int name="time" value="210" />
+                    <float name="reduction" value="1.0" />
+                    <int name="remote" value="0" />
+                </imgdir>
+                <imgdir name="6">
+                    <int name="delay" value="0" />
+                    <int name="force" value="3" />
+                    <int name="time" value="210" />
+                    <float name="reduction" value="1.0" />
+                    <int name="remote" value="0" />
+                </imgdir>
+                <imgdir name="7">
+                    <int name="delay" value="0" />
+                    <int name="force" value="1" />
+                    <int name="time" value="210" />
+                    <float name="reduction" value="1.0" />
+                    <int name="remote" value="0" />
+                </imgdir>
+            </imgdir>
+            <imgdir name="psdSkill">
+                <imgdir name="25141500" />
+                <imgdir name="25141501" />
+                <imgdir name="25141502" />
+            </imgdir>
+            <imgdir name="additional_process">
+                <int name="0" value="1" />
+                <int name="1" value="21" />
+                <int name="2" value="22" />
+                <int name="3" value="30" />
+                <int name="4" value="35" />
+                <int name="5" value="36" />
+                <int name="6" value="55" />
+                <int name="7" value="60" />
+                <int name="8" value="69" />
+                <int name="9" value="77" />
+                <int name="10" value="85" />
+                <int name="11" value="95" />
+                <int name="12" value="28" />
+                <int name="13" value="86" />
+                <int name="14" value="100" />
+                <int name="15" value="102" />
+                <int name="16" value="104" />
+            </imgdir>
+            <int name="psd" value="1" />
+            <int name="processtype" value="-1" />
+            <int name="origin" value="1" />
+            <int name="notCooltimeReset" value="1" />
+            <int name="notIncBuffDuration" value="1" />
+            <int name="preloadEff" value="1" />
+            <int name="holding" value="1" />
+            <int name="alertTime" value="9020" />
+            <int name="weapon" value="48" />
+            <int name="subWeapon" value="35" />
         </imgdir>
         <imgdir name="25141503">
             <imgdir name="common">

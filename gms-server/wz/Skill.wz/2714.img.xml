@@ -32,8 +32,90 @@
             </imgdir>
         </imgdir>
         <imgdir name="27141500">
+            <imgdir name="info">
+                <int name="type" value="11" />
+                <int name="areaAttack" value="1" />
+                <int name="rectBasedOnTarget" value="1" />
+                <int name="bodyAttack" value="1" />
+                <int name="movingAttack" value="1" />
+                <int name="invincible" value="1" />
+            </imgdir>
+            <imgdir name="info2">
+                <int name="ignoreCounter" value="1" />
+            </imgdir>
+            <imgdir name="action">
+                <string name="0" value="6thHarmonicParadoxLoop" />
+            </imgdir>
             <imgdir name="common">
                 <int name="maxLevel" value="30" />
+                <string name="mpCon" value="3000" />
+                <string name="damage" value="1500+50*x" />
+                <string name="attackCount" value="7" />
+                <string name="updatableTime" value="3500" />
+                <string name="t" value="3.5" />
+                <string name="ndTime" value="4000" />
+                <string name="attackDelay" value="180" />
+                <string name="cooltime" value="360" />
+                <string name="mobCount" value="15" />
+                <vector name="lt" x="-600" y="-275" value="-600, -275" />
+                <vector name="rb" x="100" y="10" value="100, 10" />
+                <string name="s" value="15" />
+                <string name="s2" value="758+26*x" />
+                <string name="s3" value="7" />
+                <string name="u" value="39" />
+                <string name="ignoreMobpdpR" value="log10(x)*20+log30(x)*30" />
+                <string name="bdR" value="log20(x)*20+log30(x)*30" />
+            </imgdir>
+            <imgdir name="prepare">
+                <string name="action" value="6thHarmonicParadoxPre" />
+                <int name="time" value="600" />
+            </imgdir>
+            <imgdir name="keydown">
+                <string name="action" value="6thHarmonicParadoxLoop" />
+                <int name="time" value="1200" />
+                <int name="repeat" value="7" />
+            </imgdir>
+            <imgdir name="keydownend">
+                <int name="time" value="900" />
+                <string name="action" value="6thHarmonicParadox" />
+            </imgdir>
+            <imgdir name="hit">
+                <imgdir name="0">
+                    <int name="randomHitOrigin" value="70" />
+                    <int name="randomHitAngle" value="1" />
+                    <int name="useZ" value="1" />
+                    <int name="z" value="-1" />
+                </imgdir>
+            </imgdir>
+            <imgdir name="skillList">
+                <int name="0" value="400021000" />
+            </imgdir>
+            <int name="weapon" value="21" />
+            <int name="subWeapon" value="35" />
+            <int name="processtype" value="-1" />
+            <imgdir name="additional_process">
+                <int name="0" value="1" />
+                <int name="1" value="11" />
+                <int name="2" value="18" />
+                <int name="3" value="21" />
+                <int name="4" value="26" />
+                <int name="5" value="30" />
+                <int name="6" value="31" />
+                <int name="7" value="40" />
+                <int name="8" value="65" />
+                <int name="9" value="83" />
+                <int name="10" value="100" />
+                <int name="11" value="102" />
+                <int name="12" value="104" />
+            </imgdir>
+            <int name="notIncBuffDuration" value="1" />
+            <int name="notCooltimeReset" value="1" />
+            <int name="origin" value="1" />
+            <int name="preloadEff" value="1" />
+            <int name="psd" value="1" />
+            <imgdir name="psdSkill">
+                <imgdir name="27141500" />
+                <imgdir name="27141501" />
             </imgdir>
         </imgdir>
         <imgdir name="27141502">

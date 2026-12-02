@@ -263,6 +263,10 @@ public class StatEffect {
         ret.fixdamage = DataTool.parseEval("fixdamage", common, level, -1);
         ret.attackCount = DataTool.parseEval("attackCount", common, level, 1);
         ret.bulletCount = (short) DataTool.parseEval("bulletCount", common, level, 1);
+        // 2026-12-01 P0 真机根因修复：VSkill 专用加载器漏设 moveTo（Java int 默认 0），
+        // 施放时 applyTo 把 0 当传送目标 → changeMap(0)=蘑菇村+地图资源缺失黑屏。
+        // 对齐 loadFromData:530 的 -1 哨兵（moveTo==-1 才不 warp）。
+        ret.moveTo = DataTool.getInt("moveTo", common, -1);
         // 2026-12-01：公会技能模板字段（197 MapleStatEffectFactory.parseEval 同款）。
         ret.period = DataTool.parseEval("period", common, level, -1);
         ret.reqGuildLevel = DataTool.parseEval("reqGuildLevel", common, level, 0);
