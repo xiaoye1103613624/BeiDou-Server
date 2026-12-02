@@ -52,7 +52,8 @@ public enum ItemFactory {
     /**
      * 显式列名 INSERT：避免 inventoryequipment 后续 ADD COLUMN（DEFAULT）后
      * 隐式 VALUES 列数漂移（历史：V1.11.7 潜能、spark/soul/starForce）。
-     * 占位符 57 个，与 setEquipInsertParams 一一对应（含 anvilItemId、limitBreak 三列与火花 19 列）。
+     * 占位符 61 个，与 setEquipInsertParams 一一对应（含 anvilItemId、limitBreak 三列、
+     * 2026-12-02 符文 4 列 arcLevel/arcExp/autLevel/autExp 与火花 19 列）。
      */
     private static final String INSERT_INVENTORY_EQUIPMENT =
             "INSERT INTO `inventoryequipment` ("
@@ -62,11 +63,14 @@ public enum ItemFactory {
                     + "`potential1`, `potential2`, `potential3`, `bonusPotential1`, `bonusPotential2`, `bonusPotential3`, "
                     + "`potState`, `addState`, `spark`, `soul`, `starForce`, `anvilItemId`, "
                     + "`limitBreak`, `addLimitPoint`, `addLimitNum`, "
+                    // 2026-12-02 符文装备实例级 4 列（V1.11.42__arcane_force_equip_columns.sql，DEFAULT 0 兼容老库）：
+                    // 位置紧随突破三列，save/load 与 Equip 字段一一对应。
+                    + "`arcLevel`, `arcExp`, `autLevel`, `autExp`, "
                     // 2026-11-25 缺口2：火花 19 维（V1.11.35__nirvana_flame.sql），
                     // 与 NirvanaFlame.java:30-48 字段逐字对应；DEFAULT 0 兼容旧库列缺失后的补列。
                     + "`nstr`, `ndex`, `nint`, `nluk`, `nhp`, `nmp`, `nwatk`, `nmatk`, `nwdef`, `nmdef`, "
                     + "`nacc`, `navoid`, `nhands`, `nspeed`, `njump`, `nbossDamage`, `nignorePDR`, `ntotalDamage`, `nallStat`"
-                    + ") VALUES (" + String.join(",", java.util.Collections.nCopies(57, "?")) + ")";
+                    + ") VALUES (" + String.join(",", java.util.Collections.nCopies(61, "?")) + ")";
 
     private final int value;
     private final boolean account;
@@ -162,6 +166,12 @@ public enum ItemFactory {
         equip.setLimitBreak(rs.getLong("limitBreak"));
         equip.setAddLimitPoint(rs.getLong("addLimitPoint"));
         equip.setAddLimitNum(rs.getInt("addLimitNum"));
+        // 2026-12-02 符文装备实例级：从 inventoryequipment 4 列装载（V1.11.42，DEFAULT 0）。
+        // 老装备列值为 0 ⇒ Equip 字段默认 0 语义一致；普通装备无符文 ⇒ 后续不触发任何加成/重算（零回归）。
+        equip.setArcLevel(rs.getInt("arcLevel"));
+        equip.setArcExp(rs.getInt("arcExp"));
+        equip.setAutLevel(rs.getInt("autLevel"));
+        equip.setAutExp(rs.getInt("autExp"));
         // 2026-11-25 缺口2：从 inventoryequipment 的 19 列装载火花（V1.11.35）。
         // DEFAULT 0 ⇒ 老装备读出零值容器，与 Equip 字段默认值语义一致。
         NirvanaFlame flame = new NirvanaFlame();
@@ -192,7 +202,7 @@ public enum ItemFactory {
         return equip;
     }
 
-    /** 填充 {@link #INSERT_INVENTORY_EQUIPMENT} 的 57 个占位符（38 基础 + 19 火花列）。 */
+    /** 填充 {@link #INSERT_INVENTORY_EQUIPMENT} 的 61 个占位符（38 基础 + 4 符文列 + 19 火花列）。 */
     private static void setEquipInsertParams(PreparedStatement ps, int inventoryItemId, Equip equip) throws SQLException {
         ps.setInt(1, inventoryItemId);
         ps.setInt(2, equip.getUpgradeSlots());
@@ -233,28 +243,33 @@ public enum ItemFactory {
         ps.setLong(36, equip.getLimitBreak());
         ps.setLong(37, equip.getAddLimitPoint());
         ps.setInt(38, equip.getAddLimitNum());
+        // 2026-12-02 符文装备实例级 4 列落库（V1.11.42）；顺序与 INSERT 列清单、load 读取严格一致。
+        ps.setInt(39, equip.getArcLevel());
+        ps.setInt(40, equip.getArcExp());
+        ps.setInt(41, equip.getAutLevel());
+        ps.setInt(42, equip.getAutExp());
         // 2026-11-25 缺口2：19 维火花落库（V1.11.35）；NirvanaFlame 永不为 null（Equip 字段默认零值容器）。
-        // 顺序与 INSERT 列顺序、NirvanaFlame.java:30-48 字段顺序三者严格一致。
+        // 顺序与 INSERT 列顺序、NirvanaFlame.java:30-48 字段顺序三者严格一致（本轮因符文 4 列整体后移 4 位）。
         NirvanaFlame f = equip.getNirvanaFlame();
-        ps.setInt(39, f.getNstr());
-        ps.setInt(40, f.getNdex());
-        ps.setInt(41, f.getNint());
-        ps.setInt(42, f.getNluk());
-        ps.setInt(43, f.getNhp());
-        ps.setInt(44, f.getNmp());
-        ps.setInt(45, f.getNwatk());
-        ps.setInt(46, f.getNmatk());
-        ps.setInt(47, f.getNwdef());
-        ps.setInt(48, f.getNmdef());
-        ps.setInt(49, f.getNacc());
-        ps.setInt(50, f.getNavoid());
-        ps.setInt(51, f.getNhands());
-        ps.setInt(52, f.getNspeed());
-        ps.setInt(53, f.getNjump());
-        ps.setInt(54, f.getNbossDamage());
-        ps.setInt(55, f.getNignorePDR());
-        ps.setInt(56, f.getNtotalDamage());
-        ps.setInt(57, f.getNallStat());
+        ps.setInt(43, f.getNstr());
+        ps.setInt(44, f.getNdex());
+        ps.setInt(45, f.getNint());
+        ps.setInt(46, f.getNluk());
+        ps.setInt(47, f.getNhp());
+        ps.setInt(48, f.getNmp());
+        ps.setInt(49, f.getNwatk());
+        ps.setInt(50, f.getNmatk());
+        ps.setInt(51, f.getNwdef());
+        ps.setInt(52, f.getNmdef());
+        ps.setInt(53, f.getNacc());
+        ps.setInt(54, f.getNavoid());
+        ps.setInt(55, f.getNhands());
+        ps.setInt(56, f.getNspeed());
+        ps.setInt(57, f.getNjump());
+        ps.setInt(58, f.getNbossDamage());
+        ps.setInt(59, f.getNignorePDR());
+        ps.setInt(60, f.getNtotalDamage());
+        ps.setInt(61, f.getNallStat());
     }
 
     public static List<Pair<Item, Integer>> loadEquippedItems(int id, boolean isAccount, boolean login) throws SQLException {

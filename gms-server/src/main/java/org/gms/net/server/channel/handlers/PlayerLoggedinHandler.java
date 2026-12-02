@@ -266,6 +266,14 @@ public final class PlayerLoggedinHandler extends AbstractPacketHandler {
             } catch (Exception ignored) {
                 // HEXA 同步失败不影响登录
             }
+            // 2026-12-02 PLAN-ARCANE：神秘/奥术之力 + 神秘徽章 6 槽解锁状态登录预加载。
+            // best-effort：V1.11.41__arcane_force_level.sql 由 Flyway 随部署执行，未执行时
+            // ArcaneForceDAO 降级为空，缓存维持默认（6 槽锁 + 200 门），不影响登录。
+            try {
+                org.gms.service.ArcaneForceService.load(player.getId());
+            } catch (Exception ignored) {
+                // 神秘之力同步失败不影响登录
+            }
             // 2026-11-29 修复：combatStatProfile 初始为 EMPTY，需显式 refresh 才聚合
             // 套装/潜能/天赋等真实来源。原登录流程只发 0x175 却没 refresh → 下发全 0，
             // 客户端看到伤害/暴击/抗性全空。先 refresh 再发，保证首登/重登属性为真值。

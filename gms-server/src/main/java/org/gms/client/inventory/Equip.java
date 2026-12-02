@@ -24,6 +24,7 @@ package org.gms.client.inventory;
 import com.alibaba.fastjson2.JSONObject;
 import lombok.Getter;
 import org.gms.client.Client;
+import org.gms.client.Job;
 import org.gms.config.GameConfig;
 import org.gms.constants.game.ExpTable;
 import org.gms.constants.inventory.ItemConstants;
@@ -102,6 +103,16 @@ public class Equip extends Item {
     private long addLimitPoint;
     @Getter
     private int addLimitNum;
+    // 2026-12-02 神秘/奥术符文【装备实例级】状态（197 Equip.java:87-92 + PLAN-FULL-FORCE §5.4）：
+    // arc* = Arcane Force 符文（1712000-06，满级20）；aut* = Authentic/Grand 符文（1713xxx/1714xxx，满级11）。
+    // 默认 0（Java 基本类型），老存档/普通装备读出即 0 ⇒ 零回归：不触发任何符文加成与重算。
+    // 字段为装备实例级而非角色级，与 197 getArcLevel/getArcExp/getAutLevel/getAutExp 对齐。
+    @Getter
+    private int arcLevel, arcExp, autLevel, autExp;
+    // 符文力值派生属性（197 Equip.arc/aut，:87/:90）：由 recalcArcStat/recalcAutStat 按 level 算出，
+    // 属内存派生值、不入库（level 才是权威存档字段，读档后按需 recalc 重建即可）。默认 0 零回归。
+    @Getter
+    private short arc, aut;
     // 融合外观（anvil）：视觉替换用的皮肤 itemId（0=无）。属性/真 itemId 不变。
     @Getter
     private int anvilItemId;
@@ -166,6 +177,11 @@ public class Equip extends Item {
         ret.limitBreak = limitBreak;
         ret.addLimitPoint = addLimitPoint;
         ret.addLimitNum = addLimitNum;
+        // 2026-12-02 符文装备实例级状态：分裂/镜像路径必须拷贝，避免等级/EXP 丢失（研究 R7 同类问题）。
+        ret.arcLevel = arcLevel;
+        ret.arcExp = arcExp;
+        ret.autLevel = autLevel;
+        ret.autExp = autExp;
         ret.itemLog = new LinkedList<>(itemLog);
         ret.setOwner(getOwner());
         ret.setQuantity(getQuantity());
@@ -1021,6 +1037,123 @@ public class Equip extends Item {
     public void setLimitBreak(long v) { this.limitBreak = v; }
     public void setAddLimitPoint(long v) { this.addLimitPoint = v; }
     public void setAddLimitNum(int v) { this.addLimitNum = v; }
+
+    // ========================================================================
+    // 2026-12-02 神秘/奥术符文【装备实例级】状态 + 属性重算
+    // 证据：197 src/client/inventory/Equip.java:87-92(字段) / :1354-1446(recalc/setNewInfo)
+    //       / :1999-2040(gain/setter)；s9 此前 0 命中（PLAN-FULL-FORCE §5.4 前置动作确认）。
+    // 字段默认 0 ⇒ 普通装备/老存档 arcLevel=autLevel=0，recalc 不被调用 ⇒ 零回归。
+    // ========================================================================
+
+    /** setter（字段值即等级/EXP；getter 由字段 @Getter 生成 getArcLevel/getArcExp/...）。 */
+    public void setArcLevel(int v) { this.arcLevel = v; }
+    public void setArcExp(int v) { this.arcExp = v; }
+    public void setAutLevel(int v) { this.autLevel = v; }
+    public void setAutExp(int v) { this.autExp = v; }
+
+    /** 197 Equip.gainArcLevel/gainArcExp/gainAutLevel/gainAutExp 等价（:2007-2040）。 */
+    public void gainArcLevel(int v) { this.arcLevel += v; }
+    public void gainArcExp(int v) { this.arcExp += v; }
+    public void gainAutLevel(int v) { this.autLevel += v; }
+    public void gainAutExp(int v) { this.autExp += v; }
+
+    /** 197 Equip.setArc/setAut（:1995/:2021）：recalc 写入的派生力值，一般无需外部调用。 */
+    public void setArc(int v) { this.arc = (short) v; }
+    public void setAut(int v) { this.aut = (short) v; }
+
+    /** 197 Equip.setNewArcInfo/setNewAutInfo（:1354-1358/:1401-1405）：新符文初始 level/exp=1 并立即重算。 */
+    public void setNewArcInfo(int job) {
+        this.arcLevel = 1;
+        this.arcExp = 1;
+        recalcArcStat(job);
+    }
+
+    public void setNewAutInfo(int job) {
+        this.autLevel = 1;
+        this.autExp = 1;
+        recalcAutStat(job);
+    }
+
+    /**
+     * 按 ARC 符文等级重算装备属性 —— 逐字移植 197 Equip.java:1360-1399 recalcArcStat(job)。
+     * 197 公式：n=ArcLevel+2；arc=10n；恶魔复仇者 hp=2100n/10；尖兵 str/dex/luk=48n；
+     * 其余按 JobBranch 1=str 2=int 3=dex 4=luk 5=pirate（197 特例职业走 str，否则 dex）各 100n。
+     * s9 无 JobConstants：以 Job.getJobNiche()（(id/100)%10，Job.java:149-160）映射 branch 1..5；
+     * 197 特例职业仅对 s9 已登记 id（DEMON_SLAYER=3001/XENON=3002，Job.java:77/:83）精确判定，
+     * 其余未登记职业保持默认，不臆造 id。
+     */
+    public void recalcArcStat(int job) {
+        int n = arcLevel + 2;
+        if (n <= 2) {  // arcLevel=0（普通装备/老存档）：不产生任何加成，零回归
+            return;
+        }
+        this.arc = (short) (10 * n);   // arc 加成字段见父类/Item 扩展；若 s9 无该字段则此行由编译期裁决
+        recalcArcStatByJob(job, n, 100, 48, 2100, 10);
+    }
+
+    /**
+     * 按 AUT 符文等级重算装备属性 —— 逐字移植 197 Equip.java:1407-1446 recalcAutStat(job)。
+     * 197 公式：n=autLevel；aut=10n；恶魔复仇者 hp=(6300+4200n)/10；尖兵 str/dex/luk=144+96n；
+     * 其余按 JobBranch 1=str 2=int 3=dex 4=luk 5=pirate 各 300+200n。
+     */
+    public void recalcAutStat(int job) {
+        int n = autLevel;
+        if (n <= 0) {  // autLevel=0（普通装备/老存档）：不产生任何加成，零回归
+            return;
+        }
+        this.aut = (short) (10 * n);
+        recalcAutStatByJob(job, n, 300, 200, 144, 96, 6300, 4200);
+    }
+
+    // ARC/AUT 共用职业分支：baseArg/perArg = 主属性系数（ARC 100n / AUT 300+200n）；
+    // xenonArg/xenonAdd = 尖兵三属性系数（ARC 48n / AUT 144+96n）；
+    // demonHpBase/demonHpPer = 恶魔复仇者 HP 系数（ARC 2100n/10 / AUT (6300+4200n)/10）。
+    private void recalcArcStatByJob(int job, int n, int baseArg, int xenonArg, int demonHpBase, int demonHpPer) {
+        applyForceStatByJob(job, n, baseArg, 0, xenonArg, 0, demonHpBase, demonHpPer);
+    }
+
+    private void recalcAutStatByJob(int job, int n, int baseArg, int perArg, int xenonArg, int xenonAdd, int demonHpBase, int demonHpPer) {
+        applyForceStatByJob(job, n, baseArg, perArg, xenonArg, xenonAdd, demonHpBase, demonHpPer);
+    }
+
+    /**
+     * 197 recalcArcStat/recalcAutStat 的公共职业分派（197 :1363-1398 / :1410-1445）。
+     * mainStat = baseArg + perArg*n（ARC perArg=0 → 100n；AUT 300+200n）；
+     * xenon 三属性 = xenonArg + xenonAdd*n（ARC 48n；AUT 144+96n）；
+     * demon HP = (demonHpBase + demonHpPer*n)/10（ARC 2100n → base=0，per=2100；AUT 6300+4200n）。
+     * 特殊职业（DEMON_SLAYER/XENON）按 s9 Job 已登记 id 精确判定；其余走 getJobNiche() 1..5。
+     */
+    private void applyForceStatByJob(int job, int n, int baseArg, int perArg,
+                                     int xenonArg, int xenonAdd, int demonHpBase, int demonHpPer) {
+        if (job == Job.DEMON_SLAYER.getId()) {
+            this.hp = (short) ((demonHpBase + demonHpPer * n) / 10);
+            return;
+        }
+        if (job == Job.XENON.getId()) {
+            short v = (short) (xenonArg + xenonAdd * n);
+            this.str = v;
+            this.dex = v;
+            this.luk = v;
+            return;
+        }
+        int niche = Job.getById(job).getJobNiche();
+        switch (niche) {
+            case 1 -> this.str = (short) (baseArg + perArg * n);
+            case 2 -> this._int = (short) (baseArg + perArg * n);
+            case 3 -> this.dex = (short) (baseArg + perArg * n);
+            case 4 -> this.luk = (short) (baseArg + perArg * n);
+            case 5 -> {
+                // 197 case5：奇袭者/冲锋队长/火炮手/隐月/影魂异人 → str，其余 pirate → dex。
+                // s9 仅登记 THUNDERBREAKER(1500)/ZERO(10112)/SHADE(2005) 属该特例，其余保守走 dex。
+                if (job == Job.THUNDERBREAKER1.getId() || job == Job.ZERO.getId() || job == Job.SHADE.getId()) {
+                    this.str = (short) (baseArg + perArg * n);
+                } else {
+                    this.dex = (short) (baseArg + perArg * n);
+                }
+            }
+            default -> { /* 未登记职业：保持默认，不臆造 */ }
+        }
+    }
 
     /** 该装备的武器突破总加数（WZ 基础值本部署为 0，见 PLAN.md D3）。 */
     public long getTotalLimitBreak() {

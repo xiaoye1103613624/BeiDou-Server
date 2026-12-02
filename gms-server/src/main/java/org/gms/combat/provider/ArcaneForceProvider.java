@@ -30,13 +30,39 @@ public final class ArcaneForceProvider implements CombatStatProvider {
         return List.of();
     }
 
-    /** 地图门槛校验入口：取角色神秘之力（来自 ArcaneForceService 缓存，非 DB）。 */
+    /** 地图门槛校验入口：取角色神秘之力（来自 ArcaneForceService 缓存，已与 DB 双向同步）。 */
     public int getArcaneForce(int cid) {
         return ArcaneForceService.getArcaneForce(cid);
     }
 
-    /** 地图门槛校验入口：取角色奥术之力（来自 ArcaneForceService 缓存，非 DB）。 */
+    /** 地图门槛校验入口：取角色奥术之力（来自 ArcaneForceService 缓存，已与 DB 双向同步）。 */
     public int getAuthenticForce(int cid) {
         return ArcaneForceService.getAuthenticForce(cid);
+    }
+
+    /**
+     * 地图进入门槛校验（2026-12-02 PLAN-ARCANE）：显式调用，供 ChangeMapHandler 等进入流程接入。
+     * 神秘之力是「地图进入门槛值」，不进伤害乘区（见类注释），故以独立布尔返回，不改 provide()。
+     *
+     * @param cid         角色 id
+     * @param requiredForce 地图要求的神秘之力门槛（0=无门槛，恒通过）
+     * @return true=满足门槛或无门槛
+     */
+    public boolean canEnterMap(int cid, int requiredForce) {
+        if (requiredForce <= 0) {
+            return true;
+        }
+        return ArcaneForceService.getArcaneForce(cid) >= requiredForce;
+    }
+
+    /**
+     * 神秘徽章槽位门槛校验：地图/玩法要求「已解锁第 N 槽」时调用（本端扩展，wire 70..75）。
+     *
+     * @param cid  角色 id
+     * @param slot 槽位 1..6
+     * @return true=已解锁
+     */
+    public boolean isMysticSlotUnlocked(int cid, int slot) {
+        return ArcaneForceService.isSlotUnlocked(cid, slot);
     }
 }
