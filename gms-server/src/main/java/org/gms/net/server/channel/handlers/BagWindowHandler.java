@@ -82,10 +82,17 @@ public final class BagWindowHandler extends AbstractPacketHandler {
      */
     private static Item splitFromBag(StorageBag bag, int slot, int qty, boolean[] wholeOut) {
         Item src = bag.getItem(slot);
-        if (src == null || qty <= 0) {
+        if (src == null) {
             return null;
         }
+        // 2026-12-04 P0 真机根因修复：客户端所有取出路径 qty 均为 0/-1
+        // （双击/右键/丢地图默认0，拖到背包 icon count 因上轮"隐藏0"为-1），
+        // 而注释 :81 契约明确 qty<=0 = 整栈。旧实现 qty<=0 return null 导致
+        // 取出 100% 静默失败。按契约归一化：qty<=0 视为整栈（total）。
         short total = src.getQuantity();
+        if (qty <= 0) {
+            qty = total;
+        }
         if (total <= 1 || qty >= total) {
             wholeOut[0] = true;
             return bag.takeOut(slot); // 整件（装备/单件/数量不足一次拆走）
@@ -224,6 +231,12 @@ public final class BagWindowHandler extends AbstractPacketHandler {
                     if (p.available() >= 2) {
                         qty = p.readShort();
                     }
+                    // 2026-12-04：拖到指定空槽——第4个 short targetBagSlot（-1=未指定/顺延，旧包无此字段）。
+                    // 客户端 BagPackets.deposit 已追加该字段，读到后按槽存，避免 firstFreeSlot 顺延。
+                    short targetBagSlot = -1;
+                    if (p.available() >= 2) {
+                        targetBagSlot = p.readShort();
+                    }
                     // 从背包移除并加入袋（先校验容量，双校验保持）。
                     if (bag.getItems().size() >= slotLimit) {
                         chr.dropMessage(1, "收纳空间已满。");
@@ -237,10 +250,14 @@ public final class BagWindowHandler extends AbstractPacketHandler {
                     Item toStore = (amount == item.getQuantity())
                             ? item : copyWithQuantity(item, amount);
                     InventoryManipulator.removeFromSlot(c, sourceType, invSlot, (short) amount, true, false);
-                    if (bag.store(toStore)) {
+                    // 2026-12-04：拖到空槽直接落该槽（targetBagSlot>=0），否则末尾追加（旧语义）。
+                    boolean stored = (targetBagSlot >= 0)
+                            ? bag.storeAt(toStore, targetBagSlot)
+                            : bag.store(toStore);
+                    if (stored) {
                         changed = true;
-                        log.info("[StorageBag] DEPOSIT char={} kind={} slot={} qty={}",
-                                charId, bagKind, invSlot, amount);
+                        log.info("[StorageBag] DEPOSIT char={} kind={} slot={} qty={} target={}",
+                                charId, bagKind, invSlot, amount, targetBagSlot);
                     } else {
                         InventoryManipulator.addFromDrop(c, toStore); // 回滚
                     }

@@ -163,7 +163,12 @@ public final class StorageBag {
             // 避免 loadItems 中途异常把共享实例清空（旧数据是调用方回滚的唯一依据）。
             List<Item> loaded = new ArrayList<>();
             for (Pair<Item, InventoryType> p : bag.factory.loadItems(characterId, false)) {
-                loaded.add(p.getLeft());
+                Item it = p.getLeft();
+                // 2026-12-04 P0：历史脏数据 quantity=0（V1.0.17 DEFAULT 0 + 入库未赋值），
+                // 快照下发0→客户端上轮"隐藏0"做成-1不显示数量。非装备补1。
+                // 装备 quantity 原生也应为1（仅 UI 不显示数量），一并归一化。
+                if (it != null && it.getQuantity() <= 0) it.setQuantity((short) 1);
+                loaded.add(it);
             }
             bag.items.clear();
             bag.items.addAll(loaded);
@@ -209,8 +214,29 @@ public final class StorageBag {
         if (items.size() >= slotLimit) {
             return false;
         }
+        // 2026-12-04 P0：存入时 quantity<=0 归一化为1，避免后续快照下发0导致数量不显示。
+        if (item != null && item.getQuantity() <= 0) item.setQuantity((short) 1);
         item.setPosition((short) items.size());
         items.add(item);
+        return true;
+    }
+
+    /**
+     * 2026-12-04：拖到指定槽存入。StorageBag.items 是紧凑 list（slot=list下标，
+     * 无 null 洞），因此"空槽"只能是 items.size()（末尾追加）；指定 slot>=items.size()
+     * 即追加末尾，slot<items.size() 是占用槽——不覆盖，按 move 语义插到该位置后面。
+     * 目标槽越界(>=slotLimit)返回 false。调用方须已持有共享锁。
+     */
+    public boolean storeAt(Item item, int slot) {
+        if (item == null || slot < 0 || slot >= slotLimit || items.size() >= slotLimit) {
+            return false;
+        }
+        if (item.getQuantity() <= 0) item.setQuantity((short) 1);
+        int insertAt = Math.min(slot, items.size());
+        items.add(insertAt, item);
+        for (int i = 0; i < items.size(); ++i) {
+            items.get(i).setPosition((short) i);
+        }
         return true;
     }
 
@@ -337,13 +363,18 @@ public final class StorageBag {
      * 判据统一收口 ItemConstants.is*BagAllowed（均用本端现成判据，见其注释）。
      */
     public static boolean accepts(int kind, int itemId) {
+        // 2026-12-04 用户拍板：统一按【背包类型】分类（与客户端
+        // UIBagWindow.kind_for_item_id → InventoryType.by_item_id 同口径），
+        // 不再按"用途"(卷轴/矿石/坐骑/椅子)细分——飞镖/药水/子弹等消耗品此前全被拒。
+        // 号段：1xxxxx=装备 2xxxxx=消耗 3xxxxx=设置 4xxxxx=其他 5xxxxx=现金。
+        int head = Math.abs(itemId) / 1000000;
+        // 与客户端 InventoryType::by_item_id 同口径：首位 1=装备 2=消耗 3=设置 4=其他 5=现金。
         switch (kind) {
-            case 0: return false;  // 装备不进扩展背包
-            case 1: return ItemConstants.isScrollBagAllowed(itemId);
-            case 2: return ItemConstants.isChairBagAllowed(itemId)
-                         || ItemConstants.isMountBagAllowed(itemId);
-            case 3: return ItemConstants.isOreBagAllowed(itemId);
-            case 4: return ItemConstants.isCashBagAllowed(itemId);
+            case 0: return head == 1;  // EQUIP
+            case 1: return head == 2;  // USE（含飞镖207/药水2000/子弹233等）
+            case 2: return head == 3;  // SETUP
+            case 3: return head == 4;  // ETC
+            case 4: return head == 5;  // CASH
             default: return false;
         }
     }
