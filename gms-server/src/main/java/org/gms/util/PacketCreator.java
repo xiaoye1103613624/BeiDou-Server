@@ -624,7 +624,7 @@ public class PacketCreator {
      * 2026-12-01 起 slotLimit 为「每标签独立上限」（默认5），不再继承主背包 slotmax。
      * 保留 3 参重载供旧调用方使用，atCapacity 默认按 items.size() >= slotLimit 推算。
      */
-    public static Packet bagWindowSnapshot(int bagKind, int slotLimit, java.util.List<Item> items) {
+    public static Packet bagWindowSnapshot(int bagKind, int slotLimit, java.util.Collection<Item> items) {
         return bagWindowSnapshot(bagKind, slotLimit, items, items.size() >= slotLimit);
     }
 
@@ -641,7 +641,7 @@ public class PacketCreator {
      *  - 客户端 WaveAShellHandlers.cpp: `if(recv.available()>=1) snap.atCapacity=recv.read_byte()!=0;`
      * @param atCapacity 当前标签道具数是否已达独立 slotLimit（供客户端置灰 AUTO/EXPAND）
      */
-    public static Packet bagWindowSnapshot(int bagKind, int slotLimit, java.util.List<Item> items, boolean atCapacity) {
+    public static Packet bagWindowSnapshot(int bagKind, int slotLimit, java.util.Collection<Item> items, boolean atCapacity) {
         final OutPacket p = OutPacket.create(SendOpcode.BAG_WINDOW);
         p.writeByte(1);           // respType = SNAPSHOT
         p.writeByte(bagKind);

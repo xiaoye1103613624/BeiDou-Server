@@ -12,7 +12,10 @@ import org.slf4j.LoggerFactory;
 import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
@@ -107,8 +110,14 @@ public final class StorageBag {
     private final int kind;
     private final int cacheKey;
     private final ItemFactory factory;
-    /** 内存道具列表；下标 == position 连续；仅在持有共享锁时读写。 */
-    private final List<Item> items = new ArrayList<>();
+    /**
+     * 2026-12-05 稀疏定长存储（SPARSE-STORAGE-PLAN §2）：key=真实 slot，value=Item；
+     * 空洞即未放入 key。按 key 有序遍历利于快照（wire 零改，无需定长占位）。
+     * 仅在持有共享锁时读写。不变量（§2.2）：
+     *   ① slots.get(k).getPosition()==k；② slots.size()<=slotLimit；
+     *   ③ 所有 key ∈ [0,slotLimit)；④ 除 SORT 紧凑化外不得改变未涉及 slot 的 position。
+     */
+    private final TreeMap<Integer, Item> slots = new TreeMap<>();
     /** 独立槽位上限（默认 5），由 DAO 读库初始化，EXPAND 后更新并持久化。 */
     private int slotLimit;
 
@@ -170,8 +179,25 @@ public final class StorageBag {
                 if (it != null && it.getQuantity() <= 0) it.setQuantity((short) 1);
                 loaded.add(it);
             }
-            bag.items.clear();
-            bag.items.addAll(loaded);
+            // 2026-12-05 稀疏化（SPARSE-STORAGE-PLAN §5.2 脏数据防御）：
+            // 按 DB position 直接放 slot，不重新编号——老数据 0..n 紧凑 → 天然视为前 n 槽占用；
+            // 新空洞数据 0/5/10 → 原样采纳。越界/负数/重复 position 顺延到 [0,bound) 最小空槽，
+            // 绝不丢件（bound=max(slotLimit,loaded.size()) 保证空槽数足以容纳全部道具）。
+            TreeMap<Integer, Item> rebuilt = new TreeMap<>();
+            final int bound = Math.max(bag.slotLimit, loaded.size());
+            for (Item it : loaded) {
+                int pos = it.getPosition();
+                // 脏数据判定上界=slotLimit（不变量③）；合法 slot 内的老数据原样采纳。
+                if (pos < 0 || pos >= bag.slotLimit || rebuilt.containsKey(pos)) {
+                    int free = firstFreeSlot(rebuilt, bag.slotLimit);
+                    if (free < 0) free = firstFreeSlot(rebuilt, bound); // 件数超上限：保件兜底
+                    pos = (free >= 0) ? free : rebuilt.size();
+                }
+                it.setPosition((short) pos);
+                rebuilt.put(pos, it);
+            }
+            bag.slots.clear();
+            bag.slots.putAll(rebuilt);
         } catch (SQLException e) {
             log.error("[StorageBag] load failed char={} kind={}", characterId, kind, e);
             throw new RuntimeException("StorageBag load failed kind=" + kind, e);
@@ -179,16 +205,28 @@ public final class StorageBag {
         return bag;
     }
 
+    /** [0, bound) 内最小空槽；无空槽返回 -1。供 load 脏数据顺延与 store 分配共用。 */
+    private static int firstFreeSlot(TreeMap<Integer, Item> slots, int bound) {
+        for (int i = 0; i < bound; ++i) {
+            if (!slots.containsKey(i)) return i;
+        }
+        return -1;
+    }
+
     /** 落库（道具），调用方须已持有共享锁。 */
     public void save() {
         try (Connection con = DatabaseConnection.getConnection()) {
             List<Pair<Item, InventoryType>> rows = new ArrayList<>();
-            for (Item item : items) {
+            // 2026-12-05 稀疏化（S3）：按 slot 升序（TreeMap）遍历；保存前把 item.position
+            // 与 map key 强制对齐（不变量①），DB position 原样落库，无 DDL/迁移。
+            for (Map.Entry<Integer, Item> e : slots.entrySet()) {
+                Item item = e.getValue();
+                item.setPosition((short) (int) e.getKey());
                 rows.add(new Pair<>(item, item.getInventoryType()));
             }
             factory.saveItems(rows, characterId, con);
             log.info("[StorageBag] saved char={} kind={} items={} slotLimit={}",
-                    characterId, kind, items.size(), slotLimit);
+                    characterId, kind, slots.size(), slotLimit);
         } catch (SQLException e) {
             log.error("[StorageBag] save failed char={} kind={}", characterId, kind, e);
             throw new RuntimeException("StorageBag save failed kind=" + kind, e);
@@ -197,123 +235,153 @@ public final class StorageBag {
 
     public int getKind() { return kind; }
     public int getCharacterId() { return characterId; }
-    public List<Item> getItems() { return items; }
+    /** 稀疏视图：按 slot 升序的非空道具集合（wire 快照直接遍历，count=该项数）。 */
+    public Collection<Item> getItems() { return slots.values(); }
     public int getSlotLimit() { return slotLimit; }
-    public boolean isAtLimit() { return items.size() >= slotLimit; }
+    public boolean isAtLimit() { return slots.size() >= slotLimit; }
+    /** 占用槽数（供 handler 容量判断，与 getItems().size() 等价但语义更明确）。 */
+    public int size() { return slots.size(); }
 
-    /** 取指定 slot 的道具（slot = 客户端网格序号，顺序即 list 下标）。 */
+    /** 取指定 slot 的道具（真实网格序号，slot 可跳跃，空槽返回 null）。 */
     public Item getItem(int slot) {
-        return (slot >= 0 && slot < items.size()) ? items.get(slot) : null;
+        return slots.get(slot);
     }
 
     /**
-     * 存入道具并分配末尾 slot；isFull 由调用方按独立 slotLimit 判断（双校验）。
+     * 存入道具并分配到 [0,slotLimit) 第一个空 slot（稀疏 firstFreeSlot）。
      * 调用方须已持有共享锁。
      */
     public boolean store(Item item) {
-        if (items.size() >= slotLimit) {
+        if (slots.size() >= slotLimit) {
             return false;
         }
+        if (item == null) return false;
         // 2026-12-04 P0：存入时 quantity<=0 归一化为1，避免后续快照下发0导致数量不显示。
-        if (item != null && item.getQuantity() <= 0) item.setQuantity((short) 1);
-        item.setPosition((short) items.size());
-        items.add(item);
+        if (item.getQuantity() <= 0) item.setQuantity((short) 1);
+        int free = firstFreeSlot(slots, slotLimit);
+        if (free < 0) return false;
+        item.setPosition((short) free);
+        slots.put(free, item);
         return true;
     }
 
     /**
-     * 2026-12-04：拖到指定槽存入。StorageBag.items 是紧凑 list（slot=list下标，
-     * 无 null 洞），因此"空槽"只能是 items.size()（末尾追加）；指定 slot>=items.size()
-     * 即追加末尾，slot<items.size() 是占用槽——不覆盖，按 move 语义插到该位置后面。
-     * 目标槽越界(>=slotLimit)返回 false。调用方须已持有共享锁。
+     * 2026-12-05 拖到指定槽存入（SPARSE-STORAGE-PLAN §6.1 S6，D1=A 占用槽拒绝）：
+     * 目标槽必须合法且为空——直接 slots.put(slot,item)，不再 min 钳位、不再全表重排。
+     * 目标槽被占用 → false（提示"该槽已有道具"，不破坏被占道具）；越界/满 → false。
+     * 调用方须已持有共享锁。
      */
     public boolean storeAt(Item item, int slot) {
-        if (item == null || slot < 0 || slot >= slotLimit || items.size() >= slotLimit) {
+        if (item == null || slot < 0 || slot >= slotLimit || slots.size() >= slotLimit) {
             return false;
+        }
+        if (slots.containsKey(slot)) {
+            return false; // D1=A：占用槽拒绝
         }
         if (item.getQuantity() <= 0) item.setQuantity((short) 1);
-        int insertAt = Math.min(slot, items.size());
-        items.add(insertAt, item);
-        for (int i = 0; i < items.size(); ++i) {
-            items.get(i).setPosition((short) i);
-        }
+        item.setPosition((short) slot);
+        slots.put(slot, item);
         return true;
     }
 
     /**
-     * 2026-12-01：WITHDRAW 失败时把道具放回「原槽」，不追加末尾（避免槽位漂移）。
-     * 若原 slot 已被占用（并发边界），退化为插入该位置并把后续顺移；若已超上限则拒绝并交还调用方处理。
+     * 2026-12-05 稀疏化（S7）：WITHDRAW 失败/卸装归还时放回原槽，不重排其它槽。
+     * 原槽被占（并发边界）→ 顺延到 [0,slotLimit) 最小空槽保件；无空槽则拒绝。
      * 调用方须已持有共享锁。
      *
-     * @return true=成功放回原槽；false=无法放回（调用方须自行兜底，如丢邮件）
+     * @return true=成功放回；false=无法放回（调用方须自行兜底，如丢邮件）
      */
     public boolean restore(int slot, Item item) {
-        if (slot < 0 || items.size() >= slotLimit) {
-            return false;
+        if (item == null || slot < 0) return false;
+        int target = slot;
+        // 不变量③：key 必须在 [0,slotLimit)；越界原槽（极端脏数据/上限收缩）先找最小空槽。
+        if (target >= slotLimit || slots.containsKey(target)) {
+            int free = firstFreeSlot(slots, slotLimit);
+            if (free < 0) return false;
+            target = free;
         }
-        int insertAt = Math.min(slot, items.size());
-        items.add(insertAt, item);
-        for (int i = 0; i < items.size(); ++i) {
-            items.get(i).setPosition((short) i);
-        }
-        log.info("[StorageBag] restored char={} kind={} slot={}", characterId, kind, insertAt);
+        if (item.getQuantity() <= 0) item.setQuantity((short) 1);
+        item.setPosition((short) target);
+        slots.put(target, item);
+        log.info("[StorageBag] restored char={} kind={} slot={} (requested={})",
+                characterId, kind, target, slot);
         return true;
     }
 
-    /** 取出道具（按 slot）；hydration 后由调用方 save 落库。调用方须已持有共享锁。 */
+    /** 取出道具（按 real slot）；空洞不重排，其余槽 position 不变。调用方须已持有共享锁。 */
     public Item takeOut(int slot) {
-        if (slot < 0 || slot >= items.size()) {
-            return null;
-        }
-        Item removed = items.remove(slot);
-        // 重排后续 slot，保持 list 下标 == position 连续。
-        for (int i = slot; i < items.size(); ++i) {
-            items.get(i).setPosition((short) i);
-        }
-        return removed;
-    }
-
-    /** 袋内换位（MOVE）：把 from 位道具移动到 to 位。调用方须已持有共享锁。 */
-    public void move(int from, int to) {
-        if (from < 0 || from >= items.size() || to < 0 || to >= items.size() || from == to) {
-            return;
-        }
-        Item moved = items.remove(from);
-        items.add(to, moved);
-        for (int i = 0; i < items.size(); ++i) {
-            items.get(i).setPosition((short) i);
-        }
+        Item removed = slots.remove(slot);
+        return removed; // 不重排：slot 变空洞，符合稀疏语义
     }
 
     /**
-     * 2026-12-01 自动整理（SORT）：按「道具类型（大类型已在同标签内一致）→ itemId → 原位置」稳定排序。
-     * 语义等同逐格 MOVE：只重排 list 与 position，不改数量/属性，保持数据一致。
-     * 调用方须已持有共享锁。
-     *
-     * @return 是否发生了实际顺序变化（供 handler 判定是否 save）
+     * 袋内换位（MOVE，S9）：把 from 道具移到 to；to 为空槽也可落。
+     * to 被占 → 两槽交换；只动这两槽，其他 slot/position 不变。调用方须已持有共享锁。
      */
-    public boolean sort() {
-        if (items.size() < 2) {
-            return false;
+    public void move(int from, int to) {
+        if (from < 0 || from >= slotLimit || to < 0 || to >= slotLimit || from == to) {
+            return;
         }
-        List<Item> before = new ArrayList<>(items);
-        // 稳定排序：itemId 升序；相同 id 保持原相对顺序（List.sort 为稳定排序）。
-        items.sort((a, b) -> Integer.compare(a.getItemId(), b.getItemId()));
-        boolean changed = false;
-        for (int i = 0; i < items.size(); ++i) {
-            items.get(i).setPosition((short) i);
-            if (before.get(i) != items.get(i)) {
-                changed = true;
-            }
+        Item src = slots.get(from);
+        if (src == null) return; // 源空槽无可移动
+        Item dst = slots.get(to);
+        if (dst != null) {
+            dst.setPosition((short) from);
+            slots.put(from, dst);
+        } else {
+            slots.remove(from);
         }
-        return changed;
+        src.setPosition((short) to);
+        slots.put(to, src);
     }
 
-    /** 同类堆叠合并（MERGE）：把重复 itemId 的数量累加到首个，移除其余。调用方须已持有共享锁。 */
+    /**
+     * 2026-12-05 自动整理（SORT，D2=A 紧凑填洞，SPARSE-STORAGE-PLAN §6.1 S10）：
+     * 收集非空道具按 itemId 稳定排序后紧凑落到 slot 0..n-1，填掉所有空洞。
+     * 只改重排道具的 position，不改数量/属性；调用方须已持有共享锁。
+     *
+     * @return 是否发生了实际 slot 变化（供 handler 判定是否 save）
+     */
+    public boolean sort() {
+        if (slots.isEmpty()) {
+            return false;
+        }
+        // TreeMap 按 key 升序取值 = 原 slot 顺序；List.sort 稳定 → 同 id 保持原相对顺序。
+        List<Item> ordered = new ArrayList<>(slots.values());
+        ordered.sort((a, b) -> Integer.compare(a.getItemId(), b.getItemId()));
+        // D2=A 紧凑填洞：即便 id 已递增，只要 key 不是紧凑的 0..n-1（有洞/跳跃），
+        // 也必须判 changed，否则 handler 不 save → DB 留旧 position，与内存脱节。
+        boolean changed = false;
+        int i = 0;
+        for (Map.Entry<Integer, Item> e : slots.entrySet()) {
+            if (e.getKey() != i || ordered.get(i) != e.getValue()) {
+                changed = true;
+                break;
+            }
+            ++i;
+        }
+        if (!changed) {
+            return false;
+        }
+        slots.clear();
+        i = 0;
+        for (Item item : ordered) {
+            item.setPosition((short) i);
+            slots.put(i, item);
+            ++i;
+        }
+        return true;
+    }
+
+    /**
+     * 2026-12-05 同类堆叠合并（MERGE，D3=A 留洞）：重复 itemId 数量累加到首个，
+     * 被合并的槽从 slots 移除后留空（不紧凑化、不重排其它槽 position）。调用方须已持有共享锁。
+     */
     public void merge() {
         java.util.Map<Integer, Item> first = new java.util.HashMap<>();
         java.util.List<Item> toRemove = new java.util.ArrayList<>();
-        for (Item item : items) {
+        // 按 slot 升序（ TreeMap.values()）遍历，"首个"=最小 slot 的同 id 道具，与旧语义一致。
+        for (Item item : slots.values()) {
             Item prev = first.get(item.getItemId());
             if (prev != null && item.getQuantity() > 0) {
                 // 只在可堆叠（非装备）时合并。
@@ -326,10 +394,7 @@ public final class StorageBag {
             first.put(item.getItemId(), item);
         }
         for (Item item : toRemove) {
-            items.remove(item);
-        }
-        for (int i = 0; i < items.size(); ++i) {
-            items.get(i).setPosition((short) i);
+            slots.remove((int) item.getPosition()); // 被合并槽留洞
         }
     }
 

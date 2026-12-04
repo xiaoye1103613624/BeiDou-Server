@@ -246,9 +246,11 @@ public final class BagWindowHandler extends AbstractPacketHandler {
                     if (amount <= 0) {
                         break;
                     }
-                    // 拆栈：整件直接转移；部分则复制 amount 份入袋，背包原件由 removeFromSlot 减量。
-                    Item toStore = (amount == item.getQuantity())
-                            ? item : copyWithQuantity(item, amount);
+                    // 2026-12-05 P0：始终复制再转移。旧版整件分支 toStore=item 原件引用，
+                    // removeFromSlot(:252) 把该对象数量减到0后，storeAt 的 quantity<=0 归一化
+                    // 把它改成1 → N件变1件（"移入数量不符"真凶）。copy 在 removeFromSlot 前
+                    // 拿到的是原始数量，避免与背包中被减量的对象共享引用。
+                    Item toStore = copyWithQuantity(item, amount);
                     InventoryManipulator.removeFromSlot(c, sourceType, invSlot, (short) amount, true, false);
                     // 2026-12-04：拖到空槽直接落该槽（targetBagSlot>=0），否则末尾追加（旧语义）。
                     boolean stored = (targetBagSlot >= 0)
