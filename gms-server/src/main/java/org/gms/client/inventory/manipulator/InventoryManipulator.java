@@ -38,6 +38,7 @@ import org.gms.util.I18nUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.gms.server.ItemInformationProvider;
+import org.gms.server.StorageBag;
 import org.gms.server.maps.MapleMap;
 import org.gms.util.PacketCreator;
 
@@ -766,11 +767,24 @@ public class InventoryManipulator {
         if (target != null) {
             eqpInv.removeSlot(dst);
         }
-        source.setPosition(dst);
-        eqpInv.addItemFromDB(source);
-        if (target != null) {
-            target.setPosition(src);
-            eqpdInv.addItemFromDB(target);
+        // 2026-12-04：从扩展背包取出并穿戴的装备，卸下时自动归还原槽。
+        // 命中来源映射时不落角色背包 EQUIP，直接归还扩展背包；清空客户端 EQUIP 视图。
+        boolean returnedToBag = false;
+        if (StorageBag.returnToBagOnUnequip(source, chr.getId())) {
+            c.sendPacket(PacketCreator.modifyInventory(false, Collections.singletonList(new ModifyInventory(1, source))));
+            returnedToBag = true;
+            if (target != null) {
+                target.setPosition(src);
+                eqpdInv.addItemFromDB(target);
+            }
+        }
+        if (!returnedToBag) {
+            source.setPosition(dst);
+            eqpInv.addItemFromDB(source);
+            if (target != null) {
+                target.setPosition(src);
+                eqpdInv.addItemFromDB(target);
+            }
         }
 
         // ===== 2026-11-25 P0：卸下机器人/心脏副作用（197 MapleInventoryManipulator:1423-1429 逻辑参考） =====

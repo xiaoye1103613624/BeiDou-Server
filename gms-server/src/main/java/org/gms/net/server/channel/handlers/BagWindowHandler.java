@@ -162,6 +162,9 @@ public final class BagWindowHandler extends AbstractPacketHandler {
                     Item item = splitFromBag(bag, bagSlot, qty, wholeOut);
                     if (item != null && InventoryManipulator.addFromDrop(c, item)) {
                         changed = true;
+                        // 2026-12-04：整件取出（默认穿戴路径）记录来源，供 unequip 自动归还原槽。
+                        // 部分拆栈（wholeOut=false，原件仍在袋）不记——那件物品本来就在袋里。
+                        if (wholeOut[0]) StorageBag.recordUnequipReturn(item, charId, bagKind, bagSlot);
                         log.info("[StorageBag] WITHDRAW char={} kind={} slot={} qty={}",
                                 charId, bagKind, bagSlot, qty);
                     } else if (item != null) {

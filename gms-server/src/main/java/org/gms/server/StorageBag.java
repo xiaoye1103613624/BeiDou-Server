@@ -59,6 +59,44 @@ public final class StorageBag {
     /** 每角色每标签唯一实例，key = charId*KINDS+kind；避免并发下多实例互相覆盖。 */
     private static final ConcurrentHashMap<Integer, StorageBag> CACHE = new ConcurrentHashMap<>();
 
+    /**
+     * 2026-12-04：从扩展背包取出并穿戴的装备，卸下时自动归还原槽。
+     * key = System.identityHashCode(item)（同一 Item 对象 WITHDRAW→equip→unequip 全程同一引用），
+     * value = 来源(charId, kind, slot)。内存态：服务端重启后映射丢失，属已知边界。
+     */
+    private static final ConcurrentHashMap<Integer, UnequipReturn> UNEQUIP_RETURN = new ConcurrentHashMap<>();
+
+    private static final class UnequipReturn {
+        final int charId; final int kind; final int slot;
+        UnequipReturn(int charId, int kind, int slot) { this.charId = charId; this.kind = kind; this.slot = slot; }
+    }
+
+    /** WITHDRAW 成功后记录来源（供 unequip 归还）。 */
+    public static void recordUnequipReturn(Item item, int charId, int kind, int slot) {
+        if (item != null) UNEQUIP_RETURN.put(System.identityHashCode(item), new UnequipReturn(charId, kind, slot));
+    }
+
+    /**
+     * unequip 时消费来源并归还到扩展背包原槽。
+     * @return true=已归还（调用方须跳过角色背包落位）；false=无来源/归还失败（走原 EQUIP 落位）
+     */
+    public static boolean returnToBagOnUnequip(Item item, int charId) {
+        if (item == null) return false;
+        UnequipReturn ref = UNEQUIP_RETURN.remove(System.identityHashCode(item));
+        if (ref == null || ref.charId != charId) return false;
+        try {
+            StorageBag bag = load(charId, ref.kind);
+            Lock l = lockFor(charId, ref.kind); l.lock();
+            try { if (!bag.restore(ref.slot, item)) return false; bag.save(); }
+            finally { l.unlock(); }
+            log.info("[StorageBag] unequip returned char={} kind={} slot={} item={}", charId, ref.kind, ref.slot, item.getItemId());
+            return true;
+        } catch (Exception e) {
+            log.error("[StorageBag] unequip return failed char={} kind={} slot={}", charId, ref.kind, ref.slot, e);
+            return false;
+        }
+    }
+
     static {
         for (int i = 0; i < LOCK_COUNT; ++i) {
             LOCKS[i] = new ReentrantLock(true); // 公平锁，避免高并发下某个角色请求饥饿
