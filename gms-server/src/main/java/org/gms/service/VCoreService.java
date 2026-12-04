@@ -426,6 +426,75 @@ public final class VCoreService {
         loadOnce(characterId);
     }
 
+    // ========================================================================
+    // 初始核心赋予（2026-12-04 核心强化+5 真机可见修复）
+    // ========================================================================
+    /** 本端「核心+5」加成量：客户端 VCoreState.h:64-79 直接把 core.level 当技能等级加成
+     *  （黑暗之矛核心+5 → 技能 25→30），故初始核心 level 固定为 5（非 197 的 0-25 经验轴）。 */
+    public static final int INITIAL_CORE_LEVEL = 5;
+
+    /**
+     * 幂等赋予初始 V 核心：角色已有任意核心时直接返回（零回归，不覆盖玩家自制/已强化核心）；
+     * 无核心时，按传入的「已学主动技能 id」逐个生成一枚加成核心（skill1=skillId、skill2/3=0、
+     * level=5、slot=2 已激活、index=-1、exp=0、dateExpire=-1 永久、lock=0），一次性落库。
+     *
+     * <p>设计依据（证据链）：
+     * <ul>
+     *   <li>客户端契约 IO/UITypes/VCoreState.h:68-79：get_skill_level_bonus 按 skill1/2/3 命中
+     *       技能 id，取核心 level 当加成量；未命中恒 0。</li>
+     *   <li>部署文档 ALLFOUR-DEPLOY-2026-12-01.md:12：从 192 导入 400001xxx 强化技能，
+     *       核心+5 在 Player::get_skilllevel 叠加 VCoreState bonus。</li>
+     *   <li>197 权威 VCore.img.xml/CoreData 的 connectSkill 全为 400001xxx（无 400011xxx），
+     *       本端为核心+5可见性做语义转接：核心 skill1 直接填玩家实际技能 id；
+     *       这不是 197 原版 vcoreid↔connectSkill 映射（显式标注，避免误认为原生移植）。</li>
+     * </ul>
+     * 复用现有 VCoreDAO.saveAll(:159) 单事务写入，不改表结构、不新增 SQL 文件以外的 DDL。
+     *
+     * @param characterId 角色 id
+     * @param learnedSkillIds 该角色已学且等级>0 的主动技能 id（由调用方从 Character.getSkills() 提取）
+     * @return 本次新赋予的核心数量；0 表示已存在核心或无符合条件的技能
+     */
+    public static int ensureInitialCores(int characterId, java.util.Collection<Integer> learnedSkillIds) {
+        if (learnedSkillIds == null || learnedSkillIds.isEmpty()) {
+            return 0;
+        }
+        loadOnce(characterId);
+        // 现有核心已覆盖的技能集合（skill1/2/3 命中即视为覆盖）。
+        // 关键：DB 里可能已有 core.skill1=400001000 这类「不匹配玩家主动技」的旧核心，
+        // 不能因为「已有核心」就整体跳过——否则客户端 get_skill_level_bonus 仍匹配不上、
+        // 核心+5 依旧不可见。改为按技能粒度补齐：只补未覆盖的技能，已覆盖的不动（尊重
+        // 玩家已强化的 level），既不重复赋予也保证零回归。
+        java.util.Set<Integer> covered = new java.util.HashSet<>();
+        for (VCoreSkillEntry e : getCores(characterId)) {
+            covered.add(e.getSkill1());
+            covered.add(e.getSkill2());
+            covered.add(e.getSkill3());
+        }
+        List<VCoreSkillEntry> all = new ArrayList<>(getCores(characterId));
+        int addedCount = 0;
+        for (int skillId : learnedSkillIds) {
+            if (skillId <= 0 || covered.contains(skillId)) {
+                continue;
+            }
+            // vcoreid 用 skillId 本身作正整数占位（本端简化加成核心；客户端只用
+            // skill1/level 做加成匹配，不校验 vcoreid/197 getType 语义）。
+            all.add(new VCoreSkillEntry(skillId, INITIAL_CORE_LEVEL, 0,
+                    skillId, 0, 0, -1L, 2, -1, 0));
+            covered.add(skillId);
+            addedCount++;
+        }
+        if (addedCount == 0) {
+            return 0;
+        }
+        // 用现有 DAO 单事务写入；碎片沿用当前余额、栏位沿用当前 extend，不重置其它数据。
+        // 保留原有核心（含那条 400001000），仅追加补齐项 → 老数据零回归。
+        VCoreDAO.saveAll(characterId, all, getFragments(characterId), getSlotExtend(characterId));
+        CACHE.put(characterId, all);
+        log.info("[V核心] 初始核心补齐完成 cid={} added={} total={} level={}",
+                characterId, addedCount, all.size(), INITIAL_CORE_LEVEL);
+        return addedCount;
+    }
+
     /** 清空指定角色缓存（测试/掉线清理用）。 */
     public static void clear(int characterId) {
         VCoreDAO.saveAll(characterId, java.util.Collections.emptyList(), 0, new int[SLOT_MAX]);

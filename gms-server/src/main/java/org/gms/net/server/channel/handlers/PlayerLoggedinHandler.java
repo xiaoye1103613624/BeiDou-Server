@@ -274,6 +274,29 @@ public final class PlayerLoggedinHandler extends AbstractPacketHandler {
             } catch (Exception ignored) {
                 // 神秘之力同步失败不影响登录
             }
+            // 2026-12-04 核心强化+5：登录预加载 V 核心 + 主动下发 0x3771 VCORE_LIST。
+            // 历史断点：本 handler 原本只 load Hexa/Arcane，VCoreService 从不 load、
+            // 也不发 listPacket → 客户端 VCoreState.list 恒空、get_skill_level_bonus 恒 0
+            // （见 s9-fifthjob-audit-2026-11-26.md:17）。
+            // best-effort：表不存在/DB 异常时 VCoreDAO.loadAll(:153) 内部吞异常降级为空，
+            // 不影响登录；ensureInitialCores 只对「已学五转主动技但无匹配核心」做幂等补齐。
+            try {
+                org.gms.service.VCoreService.load(player.getId());
+                // 从 Character 已学技能动态提取五转主动技（400011xxx，等级>0），不硬编码 id。
+                // 400001xxx 是 197 强化技段（VCore.img connectSkill），不是玩家主动技，排除。
+                java.util.Set<Integer> learnedVSkills = new java.util.LinkedHashSet<>();
+                for (java.util.Map.Entry<org.gms.client.Skill, org.gms.model.pojo.SkillEntry> e
+                        : player.getSkills().entrySet()) {
+                    int sid = e.getKey().getId();
+                    if (sid >= 400010000 && sid <= 400099999 && e.getValue().skillLevel > 0) {
+                        learnedVSkills.add(sid);
+                    }
+                }
+                org.gms.service.VCoreService.ensureInitialCores(player.getId(), learnedVSkills);
+                c.sendPacket(org.gms.net.server.channel.handlers.VCoreHandler.listPacket(player.getId()));
+            } catch (Exception ignored) {
+                // V 核心同步失败不影响登录
+            }
             // 2026-11-29 修复：combatStatProfile 初始为 EMPTY，需显式 refresh 才聚合
             // 套装/潜能/天赋等真实来源。原登录流程只发 0x175 却没 refresh → 下发全 0，
             // 客户端看到伤害/暴击/抗性全空。先 refresh 再发，保证首登/重登属性为真值。
