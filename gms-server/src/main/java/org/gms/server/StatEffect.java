@@ -267,6 +267,13 @@ public class StatEffect {
         // 施放时 applyTo 把 0 当传送目标 → changeMap(0)=蘑菇村+地图资源缺失黑屏。
         // 对齐 loadFromData:530 的 -1 哨兵（moveTo==-1 才不 warp）。
         ret.moveTo = DataTool.getInt("moveTo", common, -1);
+        // 2026-12-03 P0 真机根因修复：VSkill 专用加载器漏设 monsterStatus（字段默认 null），
+        // 施放时 AbstractDealDamageHandler.java:592-593 调 getMonsterStati().isEmpty() → NPE，
+        // 表现为"5/6转伤害包发了但怪不死/触发普攻"。对齐 loadFromData:535/:913 的空 EnumMap 语义。
+        ret.monsterStatus = new EnumMap<>(MonsterStatus.class);
+        // 同类防御：statups 同为引用型无默认值，VSkill 作为 buff applyTo 时 getStatups()
+        // 若为 null 会重演 NPE——对齐 cureDebuffs 的默认空集合语义置空列表。
+        ret.statups = new ArrayList<>();
         // 2026-12-01：公会技能模板字段（197 MapleStatEffectFactory.parseEval 同款）。
         ret.period = DataTool.parseEval("period", common, level, -1);
         ret.reqGuildLevel = DataTool.parseEval("reqGuildLevel", common, level, 0);

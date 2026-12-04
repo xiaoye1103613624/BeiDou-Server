@@ -1011,9 +1011,16 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
         boolean shadowPartner = chr.getBuffEffect(BuffStat.SHADOWPARTNER) != null;
 
         if (ret.skill != 0) {
-            int fixed = ret.getAttackEffect(chr, SkillFactory.getSkill(ret.skill)).getFixDamage();
-            if (fixed > 0) {
-                calcDmgMax = fixed;
+            // 2026-12-04 P0 同类NPE修复：getAttackEffect 在 skillLevel=0（:102-104）或
+            // display>80 且无 action（:105-110）时返回 null，直接 .getFixDamage() 崩，
+            // 整条伤害结算中断（"发包但怪不死"）。与 :593 monsterStatus NPE 同模式。
+            // 加 null 守卫：取不到 effect 时跳过固定伤害覆盖，走正常 calcDmgMax。
+            var atkEff = ret.getAttackEffect(chr, SkillFactory.getSkill(ret.skill));
+            if (atkEff != null) {
+                int fixed = atkEff.getFixDamage();
+                if (fixed > 0) {
+                    calcDmgMax = fixed;
+                }
             }
         }
         for (int i = 0; i < ret.numAttacked; i++) {
