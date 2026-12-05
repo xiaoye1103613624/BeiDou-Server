@@ -237,6 +237,16 @@ public class Inventory implements Iterable<Item> {
         addSlotFromDB(item.getPosition(), item);
     }
 
+    /**
+     * 2026-12-05 扩展背包 WITHDRAW→指定角色背包槽：把 item 精确放到 slot。
+     * 复用 addSlotFromDB（持有 inventory.lock，不检查容量——调用方 addFromDropInternal
+     * 已校验目标槽在 [1,slotLimit] 且为空），不会被 getNextFreeSlot 顺延到 firstFree。
+     * 仅给指定槽落位路径使用；其它 addItem 调用方行为不变（零回归）。
+     */
+    public void addItemAt(short slot, Item item) {
+        addSlotFromDB(slot, item);
+    }
+
     private static boolean isSameOwner(Item source, Item target) {
         return source.getOwner().equals(target.getOwner());
     }

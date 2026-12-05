@@ -193,6 +193,78 @@ public class InventoryManipulator {
         }
     }
 
+    /**
+     * 2026-12-05 扩展背包 WITHDRAW 指定槽落位：item 直接落到 targetInvSlot，
+     * 不被同类合并截胡、不顺延到 firstFree。
+     *
+     * 底层逻辑：复制 addFromDropInternal 的权威流程（拾取限制/满包发包/沙盒标记），
+     * 唯一差异是——不做同类合并（避免 item.position 被改写成已有栈槽位），
+     * item 整体用 inv.addItemAt 精确落位而非 inv.addItem(firstFree)。
+     * targetInvSlot<=0 走原 addFromDrop(c,item)，零回归。
+     */
+    public static boolean addFromDrop(Client c, Item item, short targetInvSlot) {
+        if (targetInvSlot <= 0) {
+            return addFromDrop(c, item);
+        }
+        Character chr = c.getPlayer();
+        InventoryType type = item.getInventoryType();
+        Inventory inv = chr.getInventory(type);
+        inv.lockInventory();
+        try {
+            // 目标槽越界或已占用 → 退回原 addFromDrop（不破坏已有道具，保持旧语义）。
+            if (targetInvSlot > inv.getSlotLimit() || inv.getItem(targetInvSlot) != null) {
+                return addFromDropInternal(c, chr, type, inv, item, true, item.getPetId());
+            }
+            ItemInformationProvider ii = ItemInformationProvider.getInstance();
+            int itemid = item.getItemId();
+            if (ii.isPickupRestricted(itemid) && chr.haveItemWithId(itemid, true)) {
+                c.sendPacket(PacketCreator.getInventoryFull());
+                c.sendPacket(PacketCreator.showItemUnavailable());
+                return false;
+            }
+            short quantity = item.getQuantity();
+            if (!type.equals(InventoryType.EQUIP)) {
+                short slotMax = ii.getSlotMax(c, itemid);
+                // 单槽装不下（quantity>slotMax）→ 退回原 addFromDrop 多槽分流，避免
+                // addItemAt 同一 slot 反复 put 覆盖丢件（指定槽语义无法承载溢出）。
+                if (quantity > slotMax) {
+                    return addFromDropInternal(c, chr, type, inv, item, true, item.getPetId());
+                }
+                // ① 指定空槽不叠加：不做任何同类合并。审计 FOUR-ISSUES §① 坐实
+                // addFromDropInternal:220 item.setPosition(eItem.getPosition()) 会把落位改写
+                // 到已有栈——指定槽路径必须整体落目标槽，否则用户点名的空槽拿不到道具。
+                Item nItem = new Item(itemid, (short) 0, quantity, item.getPetId());
+                nItem.setExpiration(item.getExpiration());
+                nItem.setOwner(item.getOwner());
+                nItem.setFlag(item.getFlag());
+                inv.addItemAt(targetInvSlot, nItem);
+                item.setPosition(targetInvSlot);
+                c.sendPacket(PacketCreator.modifyInventory(true,
+                        Collections.singletonList(new ModifyInventory(0, nItem))));
+                if (InventoryManipulator.isSandboxItem(nItem)) {
+                    chr.setHasSandboxItem();
+                }
+            } else if (quantity == 1) {
+                item.setPosition(targetInvSlot);
+                inv.addItemAt(targetInvSlot, item);
+                c.sendPacket(PacketCreator.modifyInventory(true,
+                        Collections.singletonList(new ModifyInventory(0, item))));
+                if (InventoryManipulator.isSandboxItem(item)) {
+                    chr.setHasSandboxItem();
+                }
+            } else {
+                log.warn("Tried to add Equip id {} with more than 1 quantity to slot {}", itemid, targetInvSlot);
+                c.sendPacket(PacketCreator.getInventoryFull());
+                c.sendPacket(PacketCreator.showItemUnavailable());
+                return false;
+            }
+            c.sendPacket(PacketCreator.getShowItemGain(itemid, item.getQuantity()));
+            return true;
+        } finally {
+            inv.unlockInventory();
+        }
+    }
+
     private static boolean addFromDropInternal(Client c, Character chr, InventoryType type, Inventory inv, Item item, boolean show, int petId) {
         ItemInformationProvider ii = ItemInformationProvider.getInstance();
         int itemid = item.getItemId();

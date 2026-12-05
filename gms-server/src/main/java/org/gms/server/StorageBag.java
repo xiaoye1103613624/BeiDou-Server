@@ -252,17 +252,40 @@ public final class StorageBag {
      * 调用方须已持有共享锁。
      */
     public boolean store(Item item) {
-        if (slots.size() >= slotLimit) {
-            return false;
-        }
+        return store(item, -1);
+    }
+
+    /**
+     * 2026-12-05 ② 同道具未达上限不叠加：slotMax>0 时先在袋内找同类未满栈合并，
+     * 合并成功不占新槽（也不重复入袋）；无同类栈/合并失败再走 firstFreeSlot 原语义。
+     * slotMax<=0（老调用点未传）保持旧行为，零回归。
+     */
+    public boolean store(Item item, int slotMax) {
         if (item == null) return false;
-        // 2026-12-04 P0：存入时 quantity<=0 归一化为1，避免后续快照下发0导致数量不显示。
         if (item.getQuantity() <= 0) item.setQuantity((short) 1);
+        // ② 同类未满栈合并（复用与 merge() 一致的可堆叠判定口径）。
+        if (slotMax > 0 && canStackWith(item)) {
+            for (Map.Entry<Integer, Item> e : slots.entrySet()) {
+                Item existing = e.getValue();
+                if (existing.getItemId() == item.getItemId()
+                        && existing.getQuantity() + item.getQuantity() <= slotMax) {
+                    existing.setQuantity((short) (existing.getQuantity() + item.getQuantity()));
+                    return true; // 合并成功，item 不重复入袋
+                }
+            }
+        }
+        if (slots.size() >= slotLimit) return false;
         int free = firstFreeSlot(slots, slotLimit);
         if (free < 0) return false;
         item.setPosition((short) free);
         slots.put(free, item);
         return true;
+    }
+
+    /** 可堆叠判定：非装备、非 rechargeable（飞镖/子弹），与 merge() :388 同口径。 */
+    private static boolean canStackWith(Item item) {
+        return !(item instanceof org.gms.client.inventory.Equip)
+                && !ItemConstants.isRechargeable(item.getItemId());
     }
 
     /**
@@ -272,13 +295,33 @@ public final class StorageBag {
      * 调用方须已持有共享锁。
      */
     public boolean storeAt(Item item, int slot) {
-        if (item == null || slot < 0 || slot >= slotLimit || slots.size() >= slotLimit) {
+        return storeAt(item, slot, -1);
+    }
+
+    /**
+     * 2026-12-05 ②③ 拖到指定槽存入：
+     *   · 目标空槽 → 原语义直接落 slot（不变）；
+     *   · 目标占用 + 同类未满栈（slotMax>0）→ 合并到 existing，return true（②）；
+     *   · 目标占用 + 异类/满栈 → return false，由 handler 判定是否 swap（③）。
+     * slotMax<=0 保持旧 D1=A 占用拒绝，零回归。
+     */
+    public boolean storeAt(Item item, int slot, int slotMax) {
+        if (item == null || slot < 0 || slot >= slotLimit) {
             return false;
         }
-        if (slots.containsKey(slot)) {
-            return false; // D1=A：占用槽拒绝
-        }
         if (item.getQuantity() <= 0) item.setQuantity((short) 1);
+        Item existing = slots.get(slot);
+        if (existing != null) {
+            // ② 同类未满栈合并：非装备/非rechargeable/同itemId/合并后<=slotMax。
+            if (slotMax > 0 && canStackWith(item)
+                    && existing.getItemId() == item.getItemId()
+                    && existing.getQuantity() + item.getQuantity() <= slotMax) {
+                existing.setQuantity((short) (existing.getQuantity() + item.getQuantity()));
+                return true; // 合并成功，item 不重复入袋
+            }
+            return false; // 异类/满栈：交给 handler ③ swap
+        }
+        if (slots.size() >= slotLimit) return false;
         item.setPosition((short) slot);
         slots.put(slot, item);
         return true;
