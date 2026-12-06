@@ -999,11 +999,30 @@ public final class EnhanceHandler extends AbstractPacketHandler {
 
     /** 统一回包：委托 PacketCreator.sendEnhanceResult 构造 0x371E。 */
     private void sendResult(Client c, byte action, byte result, short equipSlot, EquipSnapshot s) {
+        // [TMS282 2026-12-06] 动画/概率/消耗：按族给出真实语义值（不臆造）。
+        // animType: 1=魔方族潜能升阶(GradeUp) 2=星力 3=卷轴结果；失败/未知族 0。
+        byte animType = 0;
+        int successRate = 0, cost = 0;
+        byte bonus = 0;
+        if (result == RESULT_SUCCESS) {
+            if (action >= CUBE_RED && action <= ADDITIONAL_STAMP) {
+                animType = 1;  // 潜能升阶帧 UIWindow2Enh/Effect/GradeUp
+            } else if (action == STAR_FORCE) {
+                animType = 2;
+                // 成功率/消耗取服务端权威 StarForceConfig（与扣费同源，非客户端臆造）。
+                int stars = s.starForce;
+                successRate = org.gms.net.server.channel.handlers.StarForceConfig.baseRatePerMil(stars);
+                cost = org.gms.net.server.channel.handlers.StarForceConfig.starCost(s.reqLevel, stars);
+            } else if (action >= 10 && action <= 11) {
+                animType = 3;  // 锤子类结果演出
+            }
+        }
         c.sendPacket(PacketCreator.sendEnhanceResult(
                 action, result, equipSlot,
                 s.potential1, s.potential2, s.potential3,
                 s.bonusPotential1, s.bonusPotential2,
-                s.spark, s.soul, s.starForce, s.vicious, s.slots));
+                s.spark, s.soul, s.starForce, s.vicious, s.slots,
+                animType, successRate, cost, bonus));
     }
 
     /**
@@ -1014,6 +1033,7 @@ public final class EnhanceHandler extends AbstractPacketHandler {
         int potential1, potential2, potential3, bonusPotential1, bonusPotential2, bonusPotential3;
         int spark, soul, starForce, vicious, slots;
         int potState, addState;  // 2026-11-25 197 独立品级（预览不改 Equip，随快照走）
+        int reqLevel;            // [TMS282 2026-12-06] 装备需求等级(itemLevel)，供星力概率/消耗预览计算
 
         static EquipSnapshot of(Equip e) {
             EquipSnapshot s = new EquipSnapshot();
@@ -1030,6 +1050,7 @@ public final class EnhanceHandler extends AbstractPacketHandler {
             s.starForce = e.getStarForce();
             s.vicious = e.getVicious();
             s.slots = e.getUpgradeSlots();
+            s.reqLevel = e.getItemLevel();
             return s;
         }
 

@@ -8332,7 +8332,8 @@ public class PacketCreator {
                                            int potential1, int potential2, int potential3,
                                            int bonusPotential1, int bonusPotential2,
                                            int spark, int soul, int starForce,
-                                           int vicious, int slots) {
+                                           int vicious, int slots,
+                                           byte animType, int successRate, int cost, byte bonus) {
         final OutPacket p = OutPacket.create(SendOpcode.ENHANCE_RESULT);
         p.writeByte(action);
         p.writeByte(result);
@@ -8347,6 +8348,12 @@ public class PacketCreator {
         p.writeByte(starForce);
         p.writeShort(vicious);
         p.writeShort(slots);
+        // [TMS282 2026-12-06] 动画/概率/消耗尾部扩展（客户端口 recv.available() 门控，旧端忽略）。
+        // animType: 0=无 1=潜能升阶GradeUp 2=星力 3=卷轴结果；successRate 千分比；cost 消耗数；bonus 保底。
+        p.writeByte(animType);
+        p.writeInt(successRate);
+        p.writeInt(cost);
+        p.writeByte(bonus);
         return p;
     }
 
