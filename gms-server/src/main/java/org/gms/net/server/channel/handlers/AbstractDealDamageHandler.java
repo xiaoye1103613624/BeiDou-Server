@@ -98,6 +98,13 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
             if (skillLevel == 0 && GameConstants.isPqSkillMap(chr.getMapId()) && GameConstants.isPqSkill(mySkill.getId())) {
                 skillLevel = 1;
             }
+            // [TMS282 2026-12-06 功能修复] 5/6转 VSkill/Hexa 等级靠"快速转职"脚本赋级，
+            // 未赋级的角色 getSkillLevel=0 → 本方法 return null → 整包丢弃 → 有特效无伤害。
+            // VSkill 伤害走 common 公式按等级生成 effects(getEffect(1) 必有值)，等级 0 时兜底为 1，
+            // 保证 1 级也有伤害（功能层面正确，不依赖 DB 塞满级测试数据）。普通技能不受影响。
+            if (skillLevel == 0 && Skill.isVSkill(mySkill.getId())) {
+                skillLevel = 1;
+            }
 
             if (skillLevel == 0) {
                 return null;
@@ -814,6 +821,12 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
             if (ret.skilllevel == 0 && GameConstants.isPqSkillMap(chr.getMapId()) && GameConstants.isPqSkill(ret.skill)) {
                 ret.skilllevel = 1;
             }
+            // [TMS282 2026-12-06] 同 getAttackEffect：VSkill/Hexa 未赋级时等级 0，
+            // 后面 skill.getEffect(ret.skilllevel) 会取 effects.get(-1) 越界被 catch 吞掉 → 无伤害。
+            // 兜底为 1（common 公式 1 级有伤害），普通技能不受影响。
+            if (ret.skilllevel == 0 && Skill.isVSkill(ret.skill)) {
+                ret.skilllevel = 1;
+            }
         }
 
         if (ret.skill == Evan.ICE_BREATH || ret.skill == Evan.FIRE_BREATH || ret.skill == FPArchMage.BIG_BANG || ret.skill == ILArchMage.BIG_BANG || ret.skill == Bishop.BIG_BANG || ret.skill == Gunslinger.GRENADE || ret.skill == Brawler.CORKSCREW_BLOW || ret.skill == ThunderBreaker.CORKSCREW_BLOW || ret.skill == NightWalker.POISON_BOMB) {
@@ -895,7 +908,14 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
         StatEffect effect = null;
         if (ret.skill != 0) {
             Skill skill = SkillFactory.getSkill(ret.skill);
-            effect = skill.getEffect(ret.skilllevel);
+            // [TMS282 2026-12-06] 防越界：VSkill/Hexa 空壳 img 的 effects 可能为空，
+            // 或脚本赋级(30)超过实际 effects 数量 → getEffect(level-1) IndexOutOfBounds 被外层 catch 吞掉无伤害。
+            // clamp 到 [1, maxLevel]；maxLevel<=0(全空壳)时 effect 保持 null，由后续逻辑降级。
+            int effectLevel = ret.skilllevel;
+            if (skill != null && skill.getMaxLevel() > 0) {
+                effectLevel = Math.max(1, Math.min(effectLevel, skill.getMaxLevel()));
+            }
+            effect = (skill != null && skill.getMaxLevel() > 0) ? skill.getEffect(effectLevel) : null;
 
             if (magic) {
                 // Since the skill is magic based, use the magic formula
