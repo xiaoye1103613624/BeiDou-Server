@@ -34,6 +34,7 @@ import org.gms.client.keybind.QuickslotBinding;
 import org.gms.client.processor.action.PetAutopotProcessor;
 import org.gms.client.processor.npc.FredrickProcessor;
 import org.gms.config.GameConfig;
+import org.gms.constants.HexaMatrixConstants;
 import org.gms.constants.game.DelayedQuestUpdate;
 import org.gms.constants.game.ExpTable;
 import org.gms.constants.game.GameConstants;
@@ -6124,6 +6125,18 @@ public class Character extends AbstractCharacterObject {
     public int getSkillLevel(int skill) {
         SkillEntry ret = skills.get(SkillFactory.getSkill(skill));
         if (ret == null) {
+            // [TMS282 2026-12-06] 6转 HEXA 技能等级不写入 skills map（HexaMatrixService 明确
+            // 不调用 changeSkillLevel），存在 HexaMatrixService.SKILLS 静态缓存（getSkills(charId)）。
+            // 攻击包 parseDamage/getAttackEffect 都走本方法取等级，取 0 会被整包丢弃 →
+            // 有特效但怪不掉血。这里对 HEXA 族按 skillId 从缓存补等级；普通技能不受影响。
+            if (HexaMatrixConstants.isSixthJobSkill(skill)) {
+                for (org.gms.client.inventory.HexaSkill hs
+                        : org.gms.service.HexaMatrixService.getSkills(getId())) {
+                    if (hs.getSkillId() == skill) {
+                        return hs.getSkillLevel();
+                    }
+                }
+            }
             return 0;
         }
         return ret.skillLevel;
