@@ -1007,10 +1007,14 @@ public final class EnhanceHandler extends AbstractPacketHandler {
         if (result == RESULT_SUCCESS) {
             if (action >= CUBE_RED && action <= ADDITIONAL_STAMP) {
                 animType = 1;  // 潜能升阶帧 UIWindow2Enh/Effect/GradeUp
-                // [2026-12-07] 魔方概率真值：197 CubeConfig 按道具ID的表，rank=装备state-16。
-                // 仅用于展示（客户端标"参考"），不替代 EnhanceConfig 的实际 roll 概率。
-                int rank = s.potState - 16;
-                successRate = CubeChanceConfig.chance(cashId, rank);  // 单位0.1%，客户端 /10+"."+%10 显示
+                // [2026-12-07 二次翻案] 展示概率必须与本端实际 roll 同源，才不误导玩家：
+                // 本端 roll 全链路(tierUpRates→rollPotential→rollLine)只认 EnhanceConfig，
+                // 197 CubeConfig 是 Java 默认值且被 cube.properties 覆盖，与本端 roll 脱节。
+                // 故改用 tierUpRates(action)（即 EnhanceConfig.CUBE_TIER_UP_*），按当前品级选档。
+                // 修 rank bug：本端 potState 已是 1..4(B/A/S/SS)，非197的17..20，直接 -1 索引。
+                double[] tierUp = tierUpRates(action);
+                int idx = Math.max(0, Math.min(tierUp.length - 1, s.potState - 1));
+                successRate = (int)Math.round(tierUp[idx] * 1000);  // 概率→0.1%单位：6%=60→显示6.0%
             } else if (action == STAR_FORCE) {
                 animType = 2;
                 // 成功率/消耗取服务端权威 StarForceConfig（与扣费同源，非客户端臆造）。
