@@ -165,7 +165,7 @@ public final class EnhanceHandler extends AbstractPacketHandler {
             if (needsEquip && equip == null) {
                 log.info("[Enhance] reject action={} player={}: equip slot {} has no Equip",
                         action & 0xFF, chr.getName(), equipSlot);
-                sendResult(c, action, RESULT_FAIL, equipSlot, emptySnapshot());
+                sendResult(c, action, RESULT_FAIL, equipSlot, emptySnapshot(), cashId);
                 return;
             }
 
@@ -260,7 +260,7 @@ public final class EnhanceHandler extends AbstractPacketHandler {
                 }
             } else {
                 log.info("[Enhance] reject: unknown action={} player={}", action & 0xFF, chr.getName());
-                sendResult(c, action, RESULT_FAIL, equipSlot, snapshot);
+                sendResult(c, action, RESULT_FAIL, equipSlot, snapshot, cashId);
                 return;
             }
 
@@ -299,7 +299,7 @@ public final class EnhanceHandler extends AbstractPacketHandler {
 
             // 统一回包：从 equip 读最新值（执行/应用）或用 snapshot（预览）。
             final EquipSnapshot out = (!preview && equip != null) ? EquipSnapshot.of(equip) : snapshot;
-            sendResult(c, action, result, equipSlot, out);
+            sendResult(c, action, result, equipSlot, out, cashId);
             log.info("[Enhance] done action={} mode={} result={} player={} equipSlot={}",
                     action & 0xFF, mode, result, chr.getName(), equipSlot);
         } finally {
@@ -998,7 +998,7 @@ public final class EnhanceHandler extends AbstractPacketHandler {
     }
 
     /** 统一回包：委托 PacketCreator.sendEnhanceResult 构造 0x371E。 */
-    private void sendResult(Client c, byte action, byte result, short equipSlot, EquipSnapshot s) {
+    private void sendResult(Client c, byte action, byte result, short equipSlot, EquipSnapshot s, int cashId) {
         // [TMS282 2026-12-06] 动画/概率/消耗：按族给出真实语义值（不臆造）。
         // animType: 1=魔方族潜能升阶(GradeUp) 2=星力 3=卷轴结果；失败/未知族 0。
         byte animType = 0;
@@ -1007,6 +1007,10 @@ public final class EnhanceHandler extends AbstractPacketHandler {
         if (result == RESULT_SUCCESS) {
             if (action >= CUBE_RED && action <= ADDITIONAL_STAMP) {
                 animType = 1;  // 潜能升阶帧 UIWindow2Enh/Effect/GradeUp
+                // [2026-12-07] 魔方概率真值：197 CubeConfig 按道具ID的表，rank=装备state-16。
+                // 仅用于展示（客户端标"参考"），不替代 EnhanceConfig 的实际 roll 概率。
+                int rank = s.potState - 16;
+                successRate = CubeChanceConfig.chance(cashId, rank);  // 单位0.1%，客户端 /10+"."+%10 显示
             } else if (action == STAR_FORCE) {
                 animType = 2;
                 // 成功率/消耗取服务端权威 StarForceConfig（与扣费同源，非客户端臆造）。
@@ -1015,6 +1019,8 @@ public final class EnhanceHandler extends AbstractPacketHandler {
                 cost = org.gms.net.server.channel.handlers.StarForceConfig.starCost(s.reqLevel, stars);
             } else if (action >= 10 && action <= 11) {
                 animType = 3;  // 锤子类结果演出
+            } else if (action == FLAME) {
+                animType = 6;  // 火焰/火花族：客户端播绽放帧（197/280烟花真像素不可得，替代素材）
             }
         }
         c.sendPacket(PacketCreator.sendEnhanceResult(
