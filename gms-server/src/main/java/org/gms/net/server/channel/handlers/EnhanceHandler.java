@@ -178,7 +178,7 @@ public final class EnhanceHandler extends AbstractPacketHandler {
 
             if (action >= CUBE_RED && action <= CUBE_10TH) {
                 // ---- 魔方族（1..9）----
-                result = applyCube(action, equip, snapshot, mode, chr.getId(), equipSlot);
+                result = applyCube(action, equip, snapshot, mode, chr.getId(), equipSlot, cashId);
             } else if (action == HAMMER_GOLD || action == HAMMER_WHITE) {
                 // ---- 金锤 / 白金锤（10/11）----
                 result = applyHammer(action, equip, snapshot, mode, chr.getName());
@@ -748,13 +748,13 @@ public final class EnhanceHandler extends AbstractPacketHandler {
      * @return 结果码（RESULT_SUCCESS / RESULT_FAIL）
      */
     private byte applyCube(byte action, Equip equip, EquipSnapshot snapshot, byte mode,
-                           int chrId, short equipSlot) {
+                           int chrId, short equipSlot, int cashId) {
         final Random r = new Random();
         final String cacheKey = chrId + ":" + equipSlot;
 
         if (mode == MODE_PREVIEW) {
             // 预览：只生成候选值到 snapshot，不动 equip（黑/白附加的 Before/After 选择）。
-            rollPotential(r, equip, snapshot, action);
+            rollPotential(r, equip, snapshot, action, cashId);
             PREVIEW_CACHE.put(cacheKey, snapshot.copy());
             return RESULT_SUCCESS;
         }
@@ -766,13 +766,13 @@ public final class EnhanceHandler extends AbstractPacketHandler {
                 // 无预览记录（客户端乱序/未预览直接应用）：回退到即时重随机，不崩。
                 log.info("[Enhance] apply-preview without cache, fallback to fresh roll action={} key={}",
                         action & 0xFF, cacheKey);
-                rollPotential(r, equip, snapshot, action);
+                rollPotential(r, equip, snapshot, action, cashId);
             } else {
                 snapshot.copyFrom(cached);
             }
         } else {
             // mode=0：直接执行，即时重随机。
-            rollPotential(r, equip, snapshot, action);
+            rollPotential(r, equip, snapshot, action, cashId);
         }
 
         // 把最终数值写回 Equip（预览模式不会走到这里）。
@@ -793,7 +793,7 @@ public final class EnhanceHandler extends AbstractPacketHandler {
      * 随机取，不再用旧的 1..50 占位 id；品级由 rollPotentialState 独立生成并写回 Equip。
      * tier-up/逃逸概率来自 EnhanceConfig，仅决定「该行是否取高价值 option」。
      */
-    private void rollPotential(Random r, Equip equip, EquipSnapshot snapshot, byte action) {
+    private void rollPotential(Random r, Equip equip, EquipSnapshot snapshot, byte action, int cashId) {
         final List<Integer> optionIds = org.gms.server.ItemOptionData.getInstance().getAllIds();
         final boolean maxOut = (action == CUBE_PLATINUM || action == CUBE_MIRACLE);
         if (maxOut) {
@@ -824,9 +824,30 @@ public final class EnhanceHandler extends AbstractPacketHandler {
                 ? EnhanceConfig.CUBE_TIER_UP_ADDITIONAL : tierUp;
         snapshot.bonusPotential1 = rollLine(r, bonusTierUp, escapeRate, optionIds);
         snapshot.bonusPotential2 = rollLine(r, bonusTierUp, escapeRate, optionIds);
-        // 普通魔方品级：按 tier-up 概率给 1..4（B/A/S/SS），附加品级 17..20。
-        final double upRate = Math.max(tierUp[0], Math.max(tierUp[1], tierUp[2]));
-        int grade = r.nextDouble() < upRate ? 4 : (1 + r.nextInt(3));
+        // 普通魔方品级：本端口径 potState=1..4（B/A/S/SS），addState=16+grade。
+        int grade;
+        if (EnhanceConfig.FULL_POTENTIAL_ROLL) {
+            // [2026-12-07] 197 完整逐档状态机（Equip.java:1313-1331 移植）：
+            // 按当前品级升/降一级，受 flag 的品级上限与"等级下降"影响，不再一次性跳到 SS。
+            int flag = PotentialRollConfig.defaultPotentialFlag(cashId);
+            int maxState = PotentialRollConfig.maxState(flag);
+            // 197 getChance(itemid, state-16)：按当前品级选对应档概率（千分比→本端0..1）。
+            int rank = Math.max(1, Math.min(3, snapshot.potState));
+            int ratePerMil = potentialRatePerMil(action, cashId, rank);
+            int roll = r.nextInt(1000);
+            int delta = (roll < ratePerMil) ? 1 : 0;
+            if (delta == 0 && (flag & PotentialRollConfig.F_DOWN) != 0
+                    && r.nextInt(1000) < ratePerMil + 200) {
+                delta = -1;  // 197 :1319-1321 等级下降
+            }
+            int next = snapshot.potState + delta;
+            if (next < 1 || next > maxState) next = snapshot.potState;  // 197 :1325 上限/下限钳制
+            grade = next;
+        } else {
+            // 旧简化模型（回滚用）：max(tierUp) 一次性跳级。
+            final double upRate = Math.max(tierUp[0], Math.max(tierUp[1], tierUp[2]));
+            grade = r.nextDouble() < upRate ? 4 : (1 + r.nextInt(3));
+        }
         snapshot.potState = grade;
         snapshot.addState = 16 + grade;
     }
@@ -854,6 +875,13 @@ public final class EnhanceHandler extends AbstractPacketHandler {
             return optionIds.get(r.nextInt(optionIds.size()));
         }
         return r.nextInt(EnhanceConfig.POTENTIAL_RANDOM_BOUND) + 1;
+    }
+
+    /** [2026-12-07] 逐档 roll 的概率（千分比）：取当前品级对应档，与展示同源 EnhanceConfig。 */
+    private int potentialRatePerMil(byte action, int cashId, int rank) {
+        double[] tierUp = tierUpRates(action);
+        int idx = Math.max(0, Math.min(tierUp.length - 1, rank - 1));
+        return (int)Math.round(tierUp[idx] * 1000);
     }
 
     /** 按魔方族别选择 tier-up 概率表。 */

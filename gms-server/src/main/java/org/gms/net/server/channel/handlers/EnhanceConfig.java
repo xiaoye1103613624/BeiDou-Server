@@ -77,4 +77,8 @@ public final class EnhanceConfig {
     public static final int ESCAPE_TIER_UNIQUE_LEVEL = 150;
     /** 逃逸档位阈值：装备等级 >=EPIC_LEVEL 用 epic 逃逸率；低于用 rare。 */
     public static final int ESCAPE_TIER_EPIC_LEVEL = 100;
+
+    // [2026-12-07] 197 完整逐档 roll 开关：true=按道具 flag 逐级 ±1/上限钳制/等级下降；
+    // false=回退旧简化模型(max(tierUp)一次性跳级)。改一处即可回滚，避免爆炸半径不可控。
+    public static final boolean FULL_POTENTIAL_ROLL = true;
 }
