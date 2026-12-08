@@ -65,3 +65,12 @@
 - [ ] 2. ExpeditionBossController + Service + DTO
 - [ ] 3. 前端远征管理页面
 - [ ] 4. 真机验收
+
+## 2026-12-08 中文化 + 时间标准化补丁
+
+用户反馈：①远征类型英文枚举无中文对照；②以后英文/数字枚举常量都要中文描述、下拉框中英对照；③有开始时间就要有结束时间、耗时也要，时间标准格式化（DB 记录到毫秒）。一次性改完：
+
+- **类型中文对照**：`ExpeditionBossService` 加 `TYPE_NAMES`（14 种：BALROG_EASY=炎魔(简单)/ZAKUM=扎昆/HORNTAIL=暗黑龙王/PINKBEAN=品克缤/CWKPQ=女神塔…），`getTypes()` 返回 `nameZh`；前端 `typeLabel()` 显示"ZAKUM（扎昆）"，三个下拉框全部中英对照。
+- **事件/操作类型中文**：前端 `EVENT_ZH`（JOIN=加入/KILL=击杀/TIMEOUT=超时/FAIL=失败…）、`OP_ZH`（SET_LIMIT=改次数/RESET_USAGE=重置次数），表格+下拉中英对照；wildBoss 坐标策略 FIXED/RANDOM 也中文化。
+- **结束时间 + 标准格式**：击杀审计表新增"结束时间"列（`killAt` 即结束），开始/结束时间统一 `yyyy-MM-dd HH:mm:ss.SSS`；耗时从 `duration_ms` 直出 `HH:mm:ss.SSS`（统计列同）；日期选择器 `format/value-format` 带 `.SSS`。
+- 真机验证：`getTypes` 返回 13 种且 `nameZh` 中文正确（unicode 校验 \u708e\u9b54=炎魔），ZAKUM 次数仍为 5；服务无 ERROR；`mvn compile`/`yarn type:check`/`yarn build` 全通过。

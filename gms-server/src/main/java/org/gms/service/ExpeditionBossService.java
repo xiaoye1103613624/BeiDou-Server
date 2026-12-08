@@ -30,12 +30,27 @@ public class ExpeditionBossService {
     private static final DateTimeFormatter DTF = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private final ConfigService configService;
 
+    /** 远征类型中文名（2026-12-08：枚举名→中文，供管理端中英对照显示）。 */
+    private static final Map<String, String> TYPE_NAMES = Map.ofEntries(
+            Map.entry("BALROG_EASY", "炎魔(简单)"), Map.entry("BALROG_NORMAL", "炎魔(普通)"),
+            Map.entry("SCARGA", "巨大蝙蝠怪"), Map.entry("SHOWA", "昭和村"),
+            Map.entry("ZAKUM", "扎昆"), Map.entry("HORNTAIL", "暗黑龙王"),
+            Map.entry("CHAOS_ZAKUM", "混沌扎昆"), Map.entry("CHAOS_HORNTAIL", "混沌暗黑龙王"),
+            Map.entry("ARIANT", "阿里安特"), Map.entry("ARIANT1", "阿里安特1"), Map.entry("ARIANT2", "阿里安特2"),
+            Map.entry("PINKBEAN", "品克缤"), Map.entry("CWKPQ", "女神塔"), Map.entry("PAPULATUS", "帕普拉图斯")
+    );
+
+    public static String typeName(String type) {
+        return type == null ? "" : TYPE_NAMES.getOrDefault(type, type);
+    }
+
     /** 13 种远征类型 + 每日次数配置。 */
     public List<Map<String, Object>> getTypes() {
         List<Map<String, Object>> out = new ArrayList<>();
         for (ExpeditionType t : ExpeditionType.values()) {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("type", t.name());
+            m.put("nameZh", typeName(t.name()));
             m.put("minSize", t.getMinSize());
             m.put("maxSize", t.getMaxSize());
             m.put("minLevel", t.getMinLevel());

@@ -301,7 +301,7 @@ const defColumns: TableColumnData[] = [
   { title: $t('wildBoss.mobId'), dataIndex: 'mobId', width: 100 },
   { title: $t('wildBoss.mapId'), dataIndex: 'mapId', width: 100 },
   { title: $t('wildBoss.interval'), dataIndex: 'baseIntervalSec', width: 100, render: ({ record }: { record: any }) => formatDuration(record.baseIntervalSec) },
-  { title: '坐标策略', dataIndex: 'spawnStrategy', width: 100 },
+  { title: '坐标策略', dataIndex: 'spawnStrategy', width: 100, render: ({ record }: { record: any }) => record.spawnStrategy === 'FIXED' ? 'FIXED（固定点）' : record.spawnStrategy === 'RANDOM' ? 'RANDOM（随机）' : record.spawnStrategy },
 ];
 
 const killFilter = reactive<{

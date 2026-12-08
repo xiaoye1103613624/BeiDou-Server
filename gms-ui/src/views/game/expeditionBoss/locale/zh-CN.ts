@@ -51,4 +51,6 @@ export default {
   'exp.confirm.reset': '确认重置该玩家当日/本周次数？',
   'exp.msg.ok': '操作成功',
   'exp.msg.fail': '操作失败',
+  'exp.col.endAt': '结束时间',
+
 };

@@ -3,6 +3,7 @@ import axios from 'axios';
 
 export interface ExpeditionTypeVO {
   type: string;
+  nameZh: string;
   minSize: number;
   maxSize: number;
   minLevel: number;

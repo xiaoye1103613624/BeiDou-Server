@@ -51,4 +51,6 @@ export default {
   'exp.confirm.reset': 'Reset this character usage for today/this week?',
   'exp.msg.ok': 'Success',
   'exp.msg.fail': 'Failed',
+  'exp.col.endAt': 'End time',
+
 };

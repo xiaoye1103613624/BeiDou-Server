@@ -6,6 +6,7 @@
         <!-- 类型配置 -->
         <a-tab-pane key="types" :title="$t('exp.tab.types')">
           <a-table :columns="typeColumns" :data="types" :loading="typeLoading" row-key="type" size="small" :pagination="false">
+            <template #type="{ record }">{{ typeLabel(record.type) }}</template>
             <template #dailyLimit="{ record }">
               <a-space>
                 <a-input-number v-model="limitDrafts[record.type]" :min="0" :max="99" size="small" style="width: 80px" />
@@ -20,7 +21,7 @@
           <a-form :model="usageFilter" layout="inline" style="margin-bottom: 12px">
             <a-form-item :label="$t('exp.filter.type')">
               <a-select v-model="usageFilter.bossType" allow-clear style="width: 150px">
-                <a-option v-for="t in types" :key="t.type" :value="t.type">{{ t.type }}</a-option>
+                <a-option v-for="t in types" :key="t.type" :value="t.type">{{ typeLabel(t.type) }}</a-option>
               </a-select>
             </a-form-item>
             <a-form-item :label="$t('exp.filter.cid')">
@@ -56,14 +57,14 @@
           <a-form :model="killFilter" layout="inline" style="margin-bottom: 12px">
             <a-form-item :label="$t('exp.filter.type')">
               <a-select v-model="killFilter.expeditionType" allow-clear style="width: 150px">
-                <a-option v-for="t in types" :key="t.type" :value="t.type">{{ t.type }}</a-option>
+                <a-option v-for="t in types" :key="t.type" :value="t.type">{{ typeLabel(t.type) }}</a-option>
               </a-select>
             </a-form-item>
             <a-form-item :label="$t('exp.filter.bossName')"><a-input v-model="killFilter.bossName" allow-clear style="width: 130px" /></a-form-item>
             <a-form-item :label="$t('exp.filter.leader')"><a-input v-model="killFilter.leaderName" allow-clear style="width: 120px" /></a-form-item>
             <a-form-item :label="$t('exp.filter.killer')"><a-input v-model="killFilter.killerName" allow-clear style="width: 120px" /></a-form-item>
             <a-form-item :label="$t('wildBoss.filter.dateRange')">
-              <a-range-picker v-model="killFilter.range" show-time format="YYYY-MM-DD HH:mm:ss" value-format="YYYY-MM-DD HH:mm:ss" style="width: 340px" />
+              <a-range-picker v-model="killFilter.range" show-time format="YYYY-MM-DD HH:mm:ss.SSS" value-format="YYYY-MM-DD HH:mm:ss.SSS" style="width: 370px" />
             </a-form-item>
             <a-form-item>
               <a-space>
@@ -73,7 +74,9 @@
             </a-form-item>
           </a-form>
           <a-table :columns="killColumns" :data="kills" :loading="killLoading" row-key="id" size="small" :scroll="{ x: 1500 }">
-            <template #duration="{ record }">{{ formatDuration(record.durationMs / 1000) }}</template>
+            <template #duration="{ record }">{{ formatDurationMs(record.durationMs) }}</template>
+            <template #endAt="{ record }">{{ formatTime(record.killAt) }}</template>
+            <template #startAt="{ record }">{{ formatTime(record.startAt) }}</template>
             <template #participants="{ record }">
               <participants-cell :detail="record.damageDetail" />
             </template>
@@ -93,7 +96,7 @@
                 <a-button size="small" @click="loadStats">{{ $t('wildBoss.btn.refresh') }}</a-button>
               </a-space>
               <a-table :columns="statColumns" :data="stats" row-key="key" size="small" :pagination="false" style="margin-top: 8px">
-                <template #avgDuration="{ record }">{{ formatDuration(record.avgDurationMs / 1000) }}</template>
+                <template #avgDuration="{ record }">{{ formatDurationMs(record.avgDurationMs) }}</template>
               </a-table>
             </div>
             <div>
@@ -101,18 +104,19 @@
               <a-form :model="eventFilter" layout="inline" style="margin-bottom: 8px">
                 <a-form-item :label="$t('exp.filter.type')">
                   <a-select v-model="eventFilter.expeditionType" allow-clear style="width: 150px">
-                    <a-option v-for="t in types" :key="t.type" :value="t.type">{{ t.type }}</a-option>
+                    <a-option v-for="t in types" :key="t.type" :value="t.type">{{ typeLabel(t.type) }}</a-option>
                   </a-select>
                 </a-form-item>
                 <a-form-item :label="$t('exp.filter.name')"><a-input v-model="eventFilter.characterName" allow-clear style="width: 120px" /></a-form-item>
                 <a-form-item :label="$t('exp.filter.eventType')">
                   <a-select v-model="eventFilter.eventType" allow-clear style="width: 120px">
-                    <a-option v-for="e in ['JOIN','ENTER','EXIT','KILL','TIMEOUT','FAIL']" :key="e" :value="e">{{ e }}</a-option>
+                    <a-option v-for="e in ['JOIN','ENTER','EXIT','KILL','TIMEOUT','FAIL']" :key="e" :value="e">{{ eventLabel(e) }}</a-option>
                   </a-select>
                 </a-form-item>
                 <a-form-item><a-button type="primary" @click="loadEvents">{{ $t('wildBoss.btn.search') }}</a-button></a-form-item>
               </a-form>
               <a-table :columns="eventColumns" :data="events" row-key="id" size="small" :pagination="{ pageSize: 20 }">
+                <template #eventType="{ record }">{{ eventLabel(record.eventType) }}</template>
                 <template #at="{ record }">{{ formatTime(record.eventAt) }}</template>
               </a-table>
             </div>
@@ -120,6 +124,7 @@
               <h4>{{ $t('exp.op.title') }}</h4>
               <a-button size="small" @click="loadOps">{{ $t('wildBoss.btn.refresh') }}</a-button>
               <a-table :columns="opColumns" :data="ops" row-key="id" size="small" :pagination="{ pageSize: 20 }" style="margin-top: 8px">
+                <template #opType="{ record }">{{ opLabel(record.opType) }}</template>
                 <template #at="{ record }">{{ formatTime(record.opAt) }}</template>
               </a-table>
             </div>
@@ -181,7 +186,7 @@ const killFilter = reactive<{ expeditionType?: string; bossName?: string; leader
 const eventFilter = reactive<{ expeditionType?: string; characterName?: string; eventType?: string }>({});
 
 const typeColumns: TableColumnData[] = [
-  { title: $t('exp.col.type'), dataIndex: 'type', width: 170 },
+  { title: $t('exp.col.type'), slotName: 'type', width: 200 },
   { title: $t('exp.col.size'), dataIndex: 'maxSize', width: 90 },
   { title: $t('exp.col.level'), dataIndex: 'minLevel', width: 90 },
   { title: $t('exp.col.regMinutes'), dataIndex: 'registrationMinutes', width: 100 },
@@ -200,7 +205,8 @@ const killColumns: TableColumnData[] = [
   { title: $t('exp.col.type'), dataIndex: 'expeditionType', width: 130 },
   { title: $t('exp.col.boss'), dataIndex: 'bossName', width: 130 },
   { title: $t('exp.col.duration'), slotName: 'duration', width: 100 },
-  { title: $t('exp.col.startAt'), dataIndex: 'startAt', width: 170 },
+  { title: $t('exp.col.startAt'), slotName: 'startAt', width: 210 },
+  { title: $t('exp.col.endAt'), slotName: 'endAt', width: 210 },
   { title: $t('exp.col.leader'), dataIndex: 'leaderName', width: 120 },
   { title: $t('exp.col.killer'), dataIndex: 'killerName', width: 120 },
   { title: $t('exp.col.mvp'), dataIndex: 'mvpName', width: 120 },
@@ -212,8 +218,8 @@ const statColumns: TableColumnData[] = [
   { title: $t('exp.col.key'), dataIndex: 'key', width: 160 },
   { title: $t('exp.col.count'), dataIndex: 'count', width: 90 },
   { title: $t('exp.col.avgDuration'), slotName: 'avgDuration', width: 110 },
-  { title: $t('exp.col.minDuration'), dataIndex: 'minDurationMs', width: 110, render: ({ record }: { record: any }) => formatDuration(record.minDurationMs / 1000) },
-  { title: $t('exp.col.maxDuration'), dataIndex: 'maxDurationMs', width: 110, render: ({ record }: { record: any }) => formatDuration(record.maxDurationMs / 1000) },
+  { title: $t('exp.col.minDuration'), dataIndex: 'minDurationMs', width: 130, render: ({ record }: { record: any }) => formatDurationMs(record.minDurationMs) },
+  { title: $t('exp.col.maxDuration'), dataIndex: 'maxDurationMs', width: 130, render: ({ record }: { record: any }) => formatDurationMs(record.maxDurationMs) },
   { title: $t('exp.col.avgParticipants'), dataIndex: 'avgParticipants', width: 110 },
 ];
 
@@ -221,26 +227,51 @@ const eventColumns: TableColumnData[] = [
   { title: $t('exp.col.type'), dataIndex: 'expeditionType', width: 130 },
   { title: $t('exp.col.cid'), dataIndex: 'characterId', width: 90 },
   { title: $t('exp.col.name'), dataIndex: 'characterName', width: 120 },
-  { title: $t('exp.col.eventType'), dataIndex: 'eventType', width: 100 },
+  { title: $t('exp.col.eventType'), slotName: 'eventType', width: 150 },
   { title: $t('exp.col.detail'), dataIndex: 'detail', width: 260 },
   { title: $t('exp.col.at'), slotName: 'at', width: 170 },
 ];
 
 const opColumns: TableColumnData[] = [
   { title: $t('exp.col.operator'), dataIndex: 'operator', width: 120 },
-  { title: $t('exp.col.opType'), dataIndex: 'opType', width: 120 },
+  { title: $t('exp.col.opType'), slotName: 'opType', width: 150 },
   { title: $t('exp.col.type'), dataIndex: 'expeditionType', width: 130 },
   { title: $t('exp.col.targetCid'), dataIndex: 'targetCid', width: 100 },
   { title: $t('exp.col.detail'), dataIndex: 'detail', width: 260 },
   { title: $t('exp.col.at'), slotName: 'at', width: 170 },
 ];
 
-function formatDuration(sec: number) {
-  sec = Math.max(0, Math.floor(sec || 0));
-  const h = Math.floor(sec / 3600); const m = Math.floor((sec % 3600) / 60); const s = sec % 60;
-  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}` : `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+/** 耗时标准格式：HH:mm:ss.SSS（输入秒，保留毫秒；DB 原始毫秒见 formatDurationMs）。 */
+function formatDuration(sec: number) { return formatDurationMs(Math.round((sec || 0) * 1000)); }
+/** 耗时标准格式：HH:mm:ss.SSS（输入毫秒，直接来自 DB duration_ms）。 */
+function formatDurationMs(ms: number) {
+  ms = Math.max(0, Math.floor(ms || 0));
+  const h = Math.floor(ms / 3600000);
+  const m = Math.floor((ms % 3600000) / 60000);
+  const s = Math.floor((ms % 60000) / 1000);
+  const milli = ms % 1000;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(milli).padStart(3, '0')}`;
 }
-function formatTime(v: string) { return v ? new Date(v).toLocaleString('zh-CN', { hour12: false }) : '-'; }
+/** 时间标准格式：yyyy-MM-dd HH:mm:ss.SSS（服务端返回 ISO/本地时间字符串）。 */
+function formatTime(v: string) {
+  if (!v) return '-';
+  const d = new Date(v);
+  if (isNaN(d.getTime())) return v;
+  const p = (n: number, len = 2) => String(n).padStart(len, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.${p(d.getMilliseconds(), 3)}`;
+}
+
+/** 远征类型中文（后端 getTypes 的 nameZh 优先，兜底本地映射）。 */
+const TYPE_ZH: Record<string, string> = {
+  BALROG_EASY: '炎魔(简单)', BALROG_NORMAL: '炎魔(普通)', SCARGA: '巨大蝙蝠怪', SHOWA: '昭和村',
+  ZAKUM: '扎昆', HORNTAIL: '暗黑龙王', CHAOS_ZAKUM: '混沌扎昆', CHAOS_HORNTAIL: '混沌暗黑龙王',
+  ARIANT: '阿里安特', ARIANT1: '阿里安特1', ARIANT2: '阿里安特2', PINKBEAN: '品克缤', CWKPQ: '女神塔', PAPULATUS: '帕普拉图斯',
+};
+function typeLabel(t: string) { return TYPE_ZH[t] ? `${t}（${TYPE_ZH[t]}）` : t; }
+const EVENT_ZH: Record<string, string> = { JOIN: '加入', ENTER: '进入', EXIT: '退出', KILL: '击杀', TIMEOUT: '超时', FAIL: '失败' };
+function eventLabel(e: string) { return EVENT_ZH[e] ? `${e}（${EVENT_ZH[e]}）` : e; }
+const OP_ZH: Record<string, string> = { SET_LIMIT: '改次数', RESET_USAGE: '重置次数', ADD_USAGE: '增加次数' };
+function opLabel(o: string) { return OP_ZH[o] ? `${o}（${OP_ZH[o]}）` : o; }
 
 async function loadTypes() {
   typeLoading.value = true;
