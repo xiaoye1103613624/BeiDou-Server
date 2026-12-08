@@ -205,6 +205,12 @@ const GAME: AppRouteRecordRaw = {
       },
     },
   ],
+    {
+      path: 'sponsorTiers',
+      name: 'SponsorTiers',
+      component: () => import('@/views/game/sponsor/index.vue'),
+      meta: { locale: 'menu.game.sponsor', requiresAuth: true, roles: ['admin'] },
+    },
 };
 
 export default GAME;

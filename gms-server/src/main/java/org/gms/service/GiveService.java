@@ -31,6 +31,14 @@ import static java.util.concurrent.TimeUnit.DAYS;
 public class GiveService {
     @Autowired
     CharacterService characterService;
+    @Autowired
+    SponsorService sponsorService;
+    @Autowired
+    BattlePassService battlePassService;
+    @Autowired
+    SponsorLedgerService sponsorLedgerService;
+    @Autowired
+    SponsorAuditService sponsorAuditService;
 
     public void give(GiveResourceReqDTO submitData) {
         if (submitData.getPlayerId() == 0) {
@@ -135,6 +143,9 @@ public class GiveService {
                 break;
             case 13:
                 changeMap(chr, submitData.getQuantity());
+                break;
+            case 14: // 赞助充值：总赞助+可消费赞助同时增加
+                giveSponsorChr(chr, submitData.getQuantity());
                 break;
         }
     }
@@ -410,6 +421,37 @@ public class GiveService {
         }
         chr.message(I18nUtil.getMessage("Give.GM.Chr", level));
         log.info(I18nUtil.getLogMessage("Give.GM.Chr.info1", chr.getId(), chr.getName(), level));
+    }
+
+    private void giveSponsorChr(Character chr, int quantity) {
+        if (quantity == 0) throw new BizException("赞助充值数量不能为0");
+        if (quantity > 0) {
+            sponsorService.recharge(chr.getId(), quantity);
+            try {
+                int total = sponsorService.getTotalSponsor(chr.getId());
+                sponsorLedgerService.record(chr, quantity, total, "GM发放", "");
+                sponsorAuditService.log(chr, "RECHARGE", quantity, "GM发放赞助", "GM", "", true, "");
+            } catch (Exception e) { log.warn("赞助流水/审计失败: {}", e.getMessage()); }
+            try { battlePassService.onSponsorRecharge(chr.getId(), quantity); }
+            catch (Exception e) { log.warn("战令经验联动失败: {}", e.getMessage()); }
+            // s9：每日赞助用角色每日扩展值
+            try {
+                String k = "每日赞助";
+                String oldv = chr.getAbstractPlayerInteraction().getCharacterExtendValue(k, true);
+                int cur = (oldv == null || oldv.isEmpty()) ? 0 : Integer.parseInt(oldv);
+                chr.getAbstractPlayerInteraction().saveOrUpdateCharacterExtendValue(k, String.valueOf(cur + quantity), true);
+            } catch (Exception e) { log.warn("每日赞助扩展值写入失败: {}", e.getMessage()); }
+            chr.message("获得赞助 +" + quantity + "（战令经验同步）");
+        } else {
+            sponsorService.spend(chr.getId(), -quantity);
+            try {
+                int total = sponsorService.getTotalSponsor(chr.getId());
+                sponsorLedgerService.record(chr, quantity, total, "GM扣减", "");
+                sponsorAuditService.log(chr, "SPEND", quantity, "GM扣减赞助", "GM", "", true, "");
+            } catch (Exception e) { log.warn("赞助扣减流水/审计失败: {}", e.getMessage()); }
+            chr.message("扣除可消费赞助 " + (-quantity));
+        }
+        log.info("GM发放赞助 角色={}({}) qty={}", chr.getName(), chr.getId(), quantity);
     }
 
     private void giveFameChr(Character chr, Integer fame) {
