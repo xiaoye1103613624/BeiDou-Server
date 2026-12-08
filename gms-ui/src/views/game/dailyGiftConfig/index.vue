@@ -31,6 +31,9 @@
         <template #itemId="{ record }">
           <a-input-number v-model="record.itemId" :min="0" size="small" />
         </template>
+        <template #itemName="{ record }">
+          <span>{{ record.itemName || '-' }}</span>
+        </template>
         <template #count="{ record }">
           <a-input-number v-model="record.count" :min="0" size="small" />
         </template>
@@ -65,6 +68,7 @@ const reloading = ref(false);
 const columns = [
   { title: t('dailyGift.column.day'), dataIndex: 'day', width: 70 },
   { title: t('dailyGift.column.itemId'), dataIndex: 'itemId', slotName: 'itemId', width: 150 },
+  { title: t('dailyGift.column.itemName'), dataIndex: 'itemName', slotName: 'itemName', width: 180 },
   { title: t('dailyGift.column.count'), dataIndex: 'count', slotName: 'count', width: 140 },
   { title: t('dailyGift.column.mesos'), dataIndex: 'mesos', slotName: 'mesos', width: 150 },
   { title: t('dailyGift.column.remark'), dataIndex: 'remark', slotName: 'remark', width: 200 },

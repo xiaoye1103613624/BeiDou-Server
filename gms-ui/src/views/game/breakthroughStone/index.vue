@@ -24,6 +24,9 @@
       </div>
       <a-table :columns="tierColumns" :data="tiers" :loading="tierLoading"
         row-key="id" :pagination="{ pageSize: 20 }" size="small">
+        <template #itemName="{ record }">
+          <span>{{ record.itemName || '-' }}</span>
+        </template>
         <template #operation="{ record }">
           <a-space>
             <a-link @click="openTierEdit(record)">{{ $t('breakthrough.button.edit') }}</a-link>
@@ -78,7 +81,8 @@ const tierLoading = ref(false);
 const reloading = ref(false);
 
 const tierColumns = [
-  { title: 'itemId', dataIndex: 'itemId' },
+  { title: t('breakthrough.column.itemId'), dataIndex: 'itemId' },
+  { title: t('breakthrough.column.itemName'), dataIndex: 'itemName', slotName: 'itemName' },
   { title: t('breakthrough.tier.successRate'), dataIndex: 'successRate' },
   { title: t('breakthrough.tier.delta'), dataIndex: 'delta' },
   { title: t('breakthrough.tier.window'), key: 'window' },

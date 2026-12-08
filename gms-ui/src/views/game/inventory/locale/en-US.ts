@@ -25,6 +25,7 @@ export default {
   'inventoryList.column.offline': 'Offline',
   'inventoryList.column.itemId': 'Item ID',
   'inventoryList.column.item': 'Item',
+  'inventoryList.column.itemName': 'Item Name',
   'inventoryList.column.itemType': 'Type',
   'inventoryList.column.position': 'Position',
   'inventoryList.column.quantity': 'Quantity',

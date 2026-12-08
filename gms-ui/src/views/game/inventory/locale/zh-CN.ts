@@ -25,6 +25,7 @@ export default {
   'inventoryList.column.offline': '离线',
   'inventoryList.column.itemId': '物品ID',
   'inventoryList.column.item': '物品',
+  'inventoryList.column.itemName': '物品名称',
   'inventoryList.column.itemType': '类型',
   'inventoryList.column.position': '位置',
   'inventoryList.column.quantity': '数量',

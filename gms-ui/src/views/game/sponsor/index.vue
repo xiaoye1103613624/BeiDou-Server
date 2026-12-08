@@ -217,6 +217,17 @@
               }}</span>
             </template>
           </a-table-column>
+          <a-table-column
+            :title="$t('sponsor.column.itemName')"
+            :width="180"
+            align="center"
+          >
+            <template #cell="{ record }">
+              <span>{{
+                record.itemName || itemNameCache[record.itemId] || '-'
+              }}</span>
+            </template>
+          </a-table-column>
           <a-table-column title="图标" :width="70" align="center">
             <template #cell="{ record }">
               <img
@@ -596,6 +607,9 @@
   const editSkillOptId = ref<number | undefined>(-1);
   const currentSkillRewardId = ref<number>(0);
   const skillNameCache = reactive<Record<number, string>>({});
+  // 道具名称缓存：后端目前无轻量道具名查询接口（仅有 getSkillInfo），
+  // 待后端在奖励 DTO 补 itemName 或新增 getItemInfo 后接入；在此之前显示 ID + '-' 占位。
+  const itemNameCache = reactive<Record<number, string>>({});
 
   const STAT_FIELDS: { key: keyof SponsorEquipStats; labelKey: string }[] = [
     { key: 'str', labelKey: 'sponsor.stat.str' },

@@ -41,16 +41,15 @@
           :width="80"
           align="center"
         />
-        <a-table-column title="物品ID" :width="100" align="center">
+        <a-table-column :title="$t('gachapon.reward.column.itemId')" :width="100" align="center">
           <template #cell="{ record }">
             <span v-if="editId !== record.id"> {{ record.itemId }}</span>
             <a-input-number v-else v-model="record.itemId" />
           </template>
         </a-table-column>
-        <a-table-column title="物品名称" :width="140" align="center">
+        <a-table-column :title="$t('gachapon.reward.column.itemName')" :width="140" align="center">
           <template #cell="{ record }">
-            <span v-if="editId !== record.id"> {{ record.itemName }}</span>
-            <a-input-number v-else v-model="record.itemId" />
+            <span>{{ record.itemName || '-' }}</span>
           </template>
         </a-table-column>
         <a-table-column title="物品图标" :width="90" align="center">

@@ -18,6 +18,7 @@
       >
         <img class="skill-node__icon" :src="getIconUrl('skill', n.id)" :alt="n.name" @error="onIconError" />
         <span class="skill-node__name">{{ n.name }}</span>
+        <span class="skill-node__id">#{{ n.id }}</span>
         <a-badge v-if="changedIds.has(String(n.id))" status="warning" text="改" />
       </div>
       <a-empty v-if="searchResult.length === 0" description="无匹配技能" />
@@ -43,6 +44,7 @@
             >
               <img class="skill-node__icon" :src="getIconUrl('skill', n.id)" :alt="n.name" @error="onIconError" />
               <span class="skill-node__name">{{ n.name }}</span>
+              <span class="skill-node__id">#{{ n.id }}</span>
               <a-badge v-if="changedIds.has(String(n.id))" status="warning" text="改" />
             </div>
           </template>
@@ -64,6 +66,7 @@
                 >
                   <img class="skill-node__icon" :src="getIconUrl('skill', n.id)" :alt="n.name" @error="onIconError" />
                   <span class="skill-node__name">{{ n.name }}</span>
+                  <span class="skill-node__id">#{{ n.id }}</span>
                   <a-badge v-if="changedIds.has(String(n.id))" status="warning" text="改" />
                 </div>
               </template>
@@ -179,4 +182,5 @@ watch(
 .skill-node.changed .skill-node__name { font-weight: 600; }
 .skill-node__icon { width: 28px; height: 28px; object-fit: contain; background: var(--color-fill-2); border-radius: 4px; flex: none; }
 .skill-node__name { font-size: 12px; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.skill-node__id { color: var(--color-text-3); font-size: 11px; flex: none; }
 </style>

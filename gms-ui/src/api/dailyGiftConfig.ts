@@ -6,6 +6,8 @@ export interface DailyGiftRewardRecord {
   id?: number;
   day: number;      // 1..28
   itemId: number;   // 奖励道具 ID
+  /** 后端待补：道具名称；缺失时前端显示 '-' */
+  itemName?: string;
   count: number;    // 道具数量
   mesos: number;    // 额外金币
   remark?: string;

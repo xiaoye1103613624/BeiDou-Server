@@ -39,6 +39,11 @@
         align="center"
         :width="130"
       />
+      <a-table-column
+        :title="$t('inventoryList.column.itemName')"
+        data-index="itemName"
+        align="center"
+      />
       <a-table-column :title="$t('inventoryList.column.item')" align="center">
         <template #cell="{ record }">
           <a-popover placement="top">

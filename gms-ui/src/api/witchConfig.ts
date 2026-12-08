@@ -20,6 +20,8 @@ export interface WitchRewardRecord {
 export interface BreakthroughTierRecord {
   id?: number;
   itemId: number;
+  /** 后端待补：道具名称；缺失时前端显示 '-' */
+  itemName?: string;
   successRate: number;    // 0..100
   delta: number;          // 破功值增量
   effectiveFrom?: string;

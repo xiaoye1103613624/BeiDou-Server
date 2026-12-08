@@ -136,8 +136,11 @@
                     :placeholder="$t('sideMenu.npcScriptHint')"
                     @change="(v) => setNpcBind(record, String(v ?? ''), npcModeOf(record.arg))"
                   >
+                    <template #label>
+                      <span>{{ npcLabelOf(npcIdOf(record.arg)) }}</span>
+                    </template>
                     <a-option v-for="s in npcScripts" :key="s.id" :value="s.id">
-                      {{ $t('sideMenu.npcScriptItem', { id: s.id }) }}
+                      {{ s.label }} · {{ s.id }} · {{ s.file }}
                     </a-option>
                   </a-select>
                   <a-select
@@ -250,7 +253,7 @@
                 @change="(v) => { form.arg = composeNpcArg(String(v ?? ''), npcModeOf(form.arg)); }"
               >
                 <a-option v-for="s in npcScripts" :key="s.id" :value="s.id">
-                  {{ $t('sideMenu.npcScriptItem', { id: s.id }) }}
+                  {{ s.label }} · {{ s.id }} · {{ s.file }}
                 </a-option>
               </a-select>
             </a-form-item>
@@ -378,6 +381,12 @@ function npcIdOf(arg: string | undefined | null): string {
   if (!arg) return '';
   const i = arg.indexOf(':');
   return i >= 0 ? arg.slice(0, i) : arg;
+}
+/** 根据 npcId 解析脚本 label，供 memberColumns 的 arg 列展示 ID + 名称 */
+function npcLabelOf(npcId: string): string {
+  if (!npcId) return '';
+  const s = npcScripts.value.find((x) => x.id === npcId);
+  return s ? `${s.label} · ${s.id}` : t('sideMenu.npcScriptItem', { id: npcId });
 }
 function npcModeOf(arg: string | undefined | null): string {
   if (!arg) return 'talk';

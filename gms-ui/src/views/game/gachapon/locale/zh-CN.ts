@@ -19,6 +19,9 @@ export default {
   'gachapon.notification.true.desc': '是',
   'gachapon.notification.false.desc': '否',
 
+  'gachapon.reward.column.itemId': '物品ID',
+  'gachapon.reward.column.itemName': '物品名称',
+
   'gachapon.button.detail': '奖品',
   'gachapon.button.operate': '操作',
   'gachapon.button.deleteTips': '你确定要删除这个奖池吗？',

@@ -19,6 +19,9 @@ export default {
   'gachapon.notification.true.desc': 'Yes',
   'gachapon.notification.false.desc': 'No',
 
+  'gachapon.reward.column.itemId': 'Item ID',
+  'gachapon.reward.column.itemName': 'Item Name',
+
   'gachapon.button.detail': 'Rewards',
   'gachapon.button.operate': 'Operate',
   'gachapon.button.deleteTips': 'Are you sure to delete?',

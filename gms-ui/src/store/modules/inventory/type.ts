@@ -34,6 +34,8 @@ export interface InventoryState {
   id?: number;
   characterId?: number;
   itemId?: number;
+  /** 道具名称（后端 InventorySearchRtnDTO.itemName） */
+  itemName?: string;
   itemType?: number;
   inventoryType?: number;
   position?: number;

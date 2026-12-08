@@ -20,6 +20,8 @@ export default {
   'breakthrough.tier.window': '生效时段(空=全天)',
   'breakthrough.tier.enabled': '启用',
 
+  'breakthrough.column.itemId': '道具ID',
+  'breakthrough.column.itemName': '道具名称',
   'breakthrough.column.operation': '操作',
   'breakthrough.message.reloadSuccess': '配置已重载',
   'breakthrough.message.saveSuccess': '保存成功',

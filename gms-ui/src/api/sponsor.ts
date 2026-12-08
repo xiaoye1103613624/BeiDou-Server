@@ -35,6 +35,8 @@ export interface SponsorRewardRecord {
   configId: number;
   type: string;
   itemId?: number;
+  /** 后端待补：奖励道具名称；缺失时前端显示 ID + '-' 占位 */
+  itemName?: string;
   qty: number;
   /** default | custom；非装备可省略 */
   statMode?: string;

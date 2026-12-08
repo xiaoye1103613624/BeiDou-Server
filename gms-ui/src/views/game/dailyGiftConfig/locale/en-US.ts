@@ -16,6 +16,7 @@ export default {
 
   'dailyGift.column.day': 'Day',
   'dailyGift.column.itemId': 'Item ID',
+  'dailyGift.column.itemName': 'Item Name',
   'dailyGift.column.count': 'Count',
   'dailyGift.column.mesos': 'Mesos',
   'dailyGift.column.remark': 'Remark',

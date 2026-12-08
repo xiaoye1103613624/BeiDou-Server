@@ -16,6 +16,7 @@ export default {
 
   'dailyGift.column.day': '天数',
   'dailyGift.column.itemId': '道具ID',
+  'dailyGift.column.itemName': '道具名称',
   'dailyGift.column.count': '数量',
   'dailyGift.column.mesos': '金币',
   'dailyGift.column.remark': '备注',

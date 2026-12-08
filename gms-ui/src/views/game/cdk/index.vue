@@ -4,7 +4,7 @@
     <a-card class="general-card" :title="$t('cdk.title')">
       <a-alert style="margin-bottom:12px" type="info">{{ $t('cdk.tip') }}</a-alert>
       <a-space style="margin-bottom:12px">
-        <a-button type="primary" @click="dialog=true">{{ $t('cdk.create') }}</a-button>
+        <a-button type="primary" @click="openCreate">{{ $t('cdk.create') }}</a-button>
         <a-button @click="load">{{ $t('button.search') }}</a-button>
       </a-space>
       <a-table row-key="id" :loading="loading" :data="rows" :pagination="{ pageSize: 20 }" :bordered="{ cell: true }">
@@ -12,7 +12,9 @@
           <a-table-column title="ID" data-index="id" :width="70" />
           <a-table-column :title="$t('cdk.name')" data-index="batchName" />
           <a-table-column :title="$t('cdk.amount')" data-index="rechargeAmount" />
-          <a-table-column :title="$t('cdk.bag')" data-index="giftBagId" />
+          <a-table-column :title="$t('cdk.bag')" data-index="giftBagId">
+            <template #cell="{ record }">{{ record.giftBagId > 0 ? record.giftBagId : $t('cdk.noBag') }}</template>
+          </a-table-column>
           <a-table-column :title="$t('cdk.count')">
             <template #cell="{ record }">{{ record.usedCount }}/{{ record.totalCount }}</template>
           </a-table-column>
@@ -24,17 +26,53 @@
         </template>
       </a-table>
     </a-card>
-    <a-modal v-model:visible="dialog" :title="$t('cdk.create')" @ok="submit" @cancel="dialog=false" width="600px">
-      <a-form :model="form" layout="vertical">
-        <a-form-item :label="$t('cdk.name')" required><a-input v-model="form.batchName" /></a-form-item>
-        <a-form-item :label="$t('cdk.amount')"><a-input-number v-model="form.rechargeAmount" :min="0" /></a-form-item>
-        <a-form-item :label="$t('cdk.bag')"><a-input-number v-model="form.giftBagId" :min="0" /></a-form-item>
-        <a-form-item :label="$t('cdk.count')"><a-input-number v-model="form.count" :min="1" :max="10000" /></a-form-item>
-        <a-form-item :label="$t('cdk.maxExchange')"><a-input-number v-model="form.maxExchange" :min="1" /></a-form-item>
-        <a-form-item :label="$t('cdk.start')"><a-input placeholder="yyyy-MM-dd HH:mm:ss" v-model="form.exchangeStart" /></a-form-item>
-        <a-form-item :label="$t('cdk.end')"><a-input placeholder="yyyy-MM-dd HH:mm:ss" v-model="form.exchangeEnd" /></a-form-item>
-        <a-form-item :label="$t('cdk.remark')"><a-input v-model="form.remark" /></a-form-item>
-        <a-form-item :label="$t('cdk.reward')"><a-textarea v-model="form.rewardJson" :rows="3" placeholder='{"nx":0,"maple":0,"meso":0,"items":[]}' /></a-form-item>
+    <a-modal v-model:visible="dialog" :title="$t('cdk.create')" @ok="submit" @cancel="dialog=false" width="760px">
+      <a-form ref="formRef" :model="form" :rules="rules" layout="vertical">
+        <a-form-item :label="$t('cdk.name')" field="batchName" required>
+          <a-input v-model="form.batchName" />
+        </a-form-item>
+        <a-form-item :label="$t('cdk.amount')" field="rechargeAmount">
+          <a-input-number v-model="form.rechargeAmount" :min="0" style="width:100%" />
+        </a-form-item>
+        <a-form-item :label="$t('cdk.bag')" field="giftBagId">
+          <a-input-number v-model="form.giftBagId" :min="0" style="width:100%" />
+          <span class="help">{{ $t('cdk.bag.tip') }}</span>
+        </a-form-item>
+        <a-form-item :label="$t('cdk.count')" field="count" required>
+          <a-input-number v-model="form.count" :min="1" :max="10000" style="width:100%" />
+        </a-form-item>
+        <a-form-item :label="$t('cdk.maxExchange')" field="maxExchange" required>
+          <a-input-number v-model="form.maxExchange" :min="1" style="width:100%" />
+        </a-form-item>
+        <a-form-item :label="$t('cdk.start')" field="exchangeStart">
+          <a-date-picker v-model="startDate" show-time format="YYYY-MM-DD HH:mm:ss"
+                         style="width:100%" @change="onStartChange" />
+        </a-form-item>
+        <a-form-item :label="$t('cdk.end')" field="exchangeEnd">
+          <a-date-picker v-model="endDate" show-time format="YYYY-MM-DD HH:mm:ss"
+                         style="width:100%" @change="onEndChange" />
+        </a-form-item>
+        <a-form-item :label="$t('cdk.remark')" field="remark"><a-input v-model="form.remark" /></a-form-item>
+        <a-form-item :label="$t('cdk.reward')">
+          <a-space direction="vertical" style="width:100%">
+            <a-space>
+              <span>{{ $t('giftbag.nx') }}</span><a-input-number v-model="reward.nx" :min="0" @change="formToJson" />
+              <span>{{ $t('giftbag.maple') }}</span><a-input-number v-model="reward.maple" :min="0" @change="formToJson" />
+              <span>{{ $t('giftbag.meso') }}</span><a-input-number v-model="reward.meso" :min="0" @change="formToJson" />
+            </a-space>
+            <div v-for="(it, idx) in reward.items" :key="idx" style="display:flex;gap:8px;align-items:center">
+              <a-input-number v-model="it.id" :min="0" :placeholder="$t('giftbag.itemId')" @change="formToJson" />
+              <a-input-number v-model="it.qty" :min="0" :placeholder="$t('giftbag.qty')" @change="formToJson" />
+              <a-input-number v-model="it.period" :min="0" :placeholder="$t('giftbag.period')" @change="formToJson" />
+              <a-button size="mini" status="danger" @click="reward.items.splice(idx,1);formToJson()">{{ $t('button.delete') }}</a-button>
+            </div>
+            <a-button size="mini" @click="reward.items.push({id:0,qty:1,period:0})">{{ $t('giftbag.addItem') }}</a-button>
+          </a-space>
+        </a-form-item>
+        <a-form-item :label="$t('cdk.reward')">
+          <a-textarea v-model="form.rewardJson" :rows="3" @change="jsonToForm" />
+          <span class="help">{{ $t('giftbag.json.sync') }}</span>
+        </a-form-item>
       </a-form>
     </a-modal>
     <a-modal v-model:visible="codeDialog" :title="$t('cdk.codes')" width="700px" :footer="false">
@@ -53,6 +91,7 @@
 import { ref, reactive, onMounted } from 'vue';
 import { Message } from '@arco-design/web-vue';
 import { useI18n } from 'vue-i18n';
+import dayjs from 'dayjs';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import { createCdkBatch, listCdkBatches, listCdkCodes, CdkBatchRecord, CdkCodeRecord } from '@/api/sponsorAdmin';
 const { t } = useI18n();
@@ -61,16 +100,58 @@ const rows = ref<CdkBatchRecord[]>([]);
 const dialog = ref(false);
 const codeDialog = ref(false);
 const codes = ref<CdkCodeRecord[]>([]);
-interface CdkForm { batchName: string; rechargeAmount: number; giftBagId: number; count: number;
-  maxExchange: number; exchangeStart: string; exchangeEnd: string; remark: string; rewardJson: string }
-const form = reactive<CdkForm>({ batchName: '', rechargeAmount: 0, giftBagId: 0, count: 1,
-  maxExchange: 1, exchangeStart: '', exchangeEnd: '', remark: '', rewardJson: '' });
-const load = async () => { loading.value = true; try { const { data } = await listCdkBatches();
-  rows.value = data; } finally { loading.value = false; } };
-const submit = async () => { try { await createCdkBatch(form); Message.success('生成成功'); dialog.value = false; load(); } catch (e: any) { Message.error(e?.message || 'error'); } };
-const showCodes = async (id: number) => { const { data } = await listCdkCodes(id);
-  codes.value = data; codeDialog.value = true; };
+const formRef = ref();
+const startDate = ref<any>(null);
+const endDate = ref<any>(null);
+interface RewardItem { id: number; qty: number; period: number }
+const reward = reactive<{ nx: number; maple: number; meso: number; items: RewardItem[] }>({ nx: 0, maple: 0, meso: 0, items: [] });
+const form = reactive<{ batchName: string; rechargeAmount: number; giftBagId: number; count: number;
+  maxExchange: number; exchangeStart: string; exchangeEnd: string; remark: string; rewardJson: string }>({
+  batchName: '', rechargeAmount: 0, giftBagId: 0, count: 1, maxExchange: 1,
+  exchangeStart: '', exchangeEnd: '', remark: '', rewardJson: '',
+});
+const rules = {
+  batchName: [{ required: true, message: t('cdk.name.required') }],
+  count: [{ required: true, message: t('cdk.count.required') }],
+  maxExchange: [{ required: true, message: t('cdk.maxExchange.required') }],
+};
+const fmt = (d: any) => d ? dayjs(d).format('YYYY-MM-DD HH:mm:ss') : '';
+const onStartChange = (d: any) => { form.exchangeStart = fmt(d); };
+const onEndChange = (d: any) => { form.exchangeEnd = fmt(d); };
+const formToJson = () => {
+  form.rewardJson = JSON.stringify({
+    nx: reward.nx || 0, maple: reward.maple || 0, meso: reward.meso || 0,
+    items: reward.items.filter(i => i.id > 0).map(i => ({ id: i.id, qty: i.qty || 0, period: i.period || 0 })),
+  });
+};
+const jsonToForm = () => {
+  try {
+    const o = JSON.parse(form.rewardJson || '{}');
+    reward.nx = o.nx || 0; reward.maple = o.maple || 0; reward.meso = o.meso || 0;
+    reward.items = Array.isArray(o.items) ? o.items.map((i: any) => ({ id: i.id || 0, qty: i.qty || 0, period: i.period || 0 })) : [];
+  } catch (e) { /* 保留原值 */ }
+};
+const load = async () => { loading.value = true; try { const { data } = await listCdkBatches(); rows.value = data; } finally { loading.value = false; } };
+const openCreate = () => {
+  Object.assign(form, { batchName: '', rechargeAmount: 0, giftBagId: 0, count: 1, maxExchange: 1,
+    exchangeStart: '', exchangeEnd: '', remark: '', rewardJson: '{"nx":0,"maple":0,"meso":0,"items":[]}' });
+  Object.assign(reward, { nx: 0, maple: 0, meso: 0, items: [] });
+  startDate.value = null; endDate.value = null; formToJson(); dialog.value = true;
+};
+const submit = async () => {
+  const ok = await formRef.value?.validate().catch(() => false);
+  if (!ok) return;
+  try { formToJson(); JSON.parse(form.rewardJson || '{}'); } catch (e) { Message.error(t('giftbag.json.invalid')); return; }
+  if (form.exchangeStart && form.exchangeEnd && form.exchangeStart >= form.exchangeEnd) {
+    Message.error(t('giftbag.time.order')); return;
+  }
+  try { await createCdkBatch(form); Message.success(t('message.success')); dialog.value = false; load(); }
+  catch (e: any) { Message.error(e?.message || 'error'); }
+};
+const showCodes = async (id: number) => { const { data } = await listCdkCodes(id); codes.value = data; codeDialog.value = true; };
 onMounted(load);
 </script>
 <script lang="ts">export default { name: 'CdkAdmin' };</script>
-<style lang="less" scoped></style>
+<style lang="less" scoped>
+.help { color: var(--color-text-3); font-size: 12px; }
+</style>

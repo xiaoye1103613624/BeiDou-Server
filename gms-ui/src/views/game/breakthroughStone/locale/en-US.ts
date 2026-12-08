@@ -20,6 +20,8 @@ export default {
   'breakthrough.tier.window': 'Active window (empty=all day)',
   'breakthrough.tier.enabled': 'Enabled',
 
+  'breakthrough.column.itemId': 'Item ID',
+  'breakthrough.column.itemName': 'Item Name',
   'breakthrough.column.operation': 'Operations',
   'breakthrough.message.reloadSuccess': 'Config reloaded',
   'breakthrough.message.saveSuccess': 'Saved',
