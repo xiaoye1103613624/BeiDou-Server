@@ -5,6 +5,10 @@ import org.gms.client.Job;
 import org.gms.config.GameConfig;
 import org.gms.constants.id.MapId;
 import org.gms.constants.skills.Aran;
+import org.gms.constants.skills.Beginner;
+import org.gms.constants.skills.Evan;
+import org.gms.constants.skills.Legend;
+import org.gms.constants.skills.Noblesse;
 import org.gms.provider.*;
 import org.gms.provider.wz.WZFiles;
 import org.gms.server.maps.FieldLimit;
@@ -513,6 +517,12 @@ public class GameConstants {
 
     public static boolean isHiddenSkills(final int skill) {
         return Aran.HIDDEN_FULL_DOUBLE == skill || Aran.HIDDEN_FULL_TRIPLE == skill || Aran.HIDDEN_OVER_DOUBLE == skill || Aran.HIDDEN_OVER_TRIPLE == skill;
+    }
+
+    // 轮回碑石：英雄之回声（1005 系）旧键位/宏残留需清理；轮回技能 1021 系已放开 hidden，不再列入隐藏。
+    public static boolean isLegacyEchoSkill(final int skill) {
+        return skill == Beginner.ECHO_OF_HERO || skill == Noblesse.ECHO_OF_HERO
+                || skill == Legend.ECHO_OF_HERO || skill == Evan.ECHO_OF_HERO;
     }
 
     public static boolean isCygnus(final int job) {

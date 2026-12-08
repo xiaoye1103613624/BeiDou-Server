@@ -387,6 +387,8 @@ public final class PlayerLoggedinHandler extends AbstractPacketHandler {
                 player.silentApplyDiseases(diseases);
             }
 
+            // 轮回：先清理 DB 残留的 1005/1021 键位宏，再下发进图包。
+            org.gms.reincarnation.ReincarnationSupport.onLogin(player);
             c.sendPacket(PacketCreator.getCharInfo(player));    //这里发送登录成功封包
             // 破功值（单段伤害上限）同步：客户端 0x3730 handler 同时写标题与 clamp。
             // 方案 C 后值 = 角色破功值 + 主/副武器突破汇总（computeEffectiveDamageCap）。
@@ -438,6 +440,8 @@ public final class PlayerLoggedinHandler extends AbstractPacketHandler {
             player.sendKeymap();
             player.sendQuickmap();
             player.sendMacros();
+            // 轮回：按装备授予 1021 技能并刷新键位（须在 getCharInfo/键位/宏之后）。
+            org.gms.reincarnation.ReincarnationSupport.afterLoginPackets(player);
 
             // pot bindings being passed through other characters on the account detected thanks to Croosade dev team
             KeyBinding autohpPot = player.getKeymap().get(91);

@@ -55,7 +55,16 @@ public final class UseItemHandler extends AbstractPacketHandler {
         int itemId = p.readInt();
         Item toUse = chr.getInventory(InventoryType.USE).getItem(slot);
         if (toUse != null && toUse.getQuantity() > 0 && toUse.getItemId() == itemId) {
-            if (itemId == ItemId.ALL_CURE_POTION) {
+            // 轮回石碑（2026-12-07，道具 2430023）：消耗品形态，无技能，效果与装备形态统一走 setDbg。
+            // 本人重复用=重置续 1 小时并再扣 1 个；他人占用/特殊图拒绝且不消耗。
+            if (itemId == ItemId.REINCARNATION_STONE) {
+                if (!org.gms.reincarnation.ReincarnationSupport.tryActivateConsume(chr, itemId)) {
+                    c.sendPacket(PacketCreator.enableActions());
+                    return;
+                }
+                remove(c, slot); // 成功召唤才消耗
+                return;
+            } else if (itemId == ItemId.ALL_CURE_POTION) {
                 chr.dispelDebuffs();
                 remove(c, slot);
                 return;

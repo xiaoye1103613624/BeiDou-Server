@@ -94,6 +94,7 @@ import java.util.Map.Entry;
 import java.util.Random;
 import java.util.Set;
 import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReadWriteLock;
@@ -150,6 +151,18 @@ public class MapleMap {
     private float recovery = 1.0f;
     private int protectItem = 0;
     private boolean town;
+    // 轮回石碑：地图级"轮回"状态——召唤 mob 9990026，每图同一时刻仅一个。
+    /** 轮回石碑召唤的「轮回」怪物 ID（客户端已有贴图 Data/Mob/9990026.img）。 */
+    private static final int REINCARNATION_MOB_ID = 9990026;
+    /** 轮回石碑单次效果时长：1 小时（与 mob removeAfter=3600 一致）。 */
+    private static final long REINCARNATION_DURATION_MS = java.util.concurrent.TimeUnit.HOURS.toMillis(1);
+    private volatile Monster reincarnationMonster;
+    private volatile int reincarnationOwnerId;
+    private volatile ScheduledFuture<?> reincarnationExpireTask;
+    // 兼容旧引用
+    @Deprecated private volatile ScheduledFuture<?> reincarnTask;
+    @Deprecated private static final long REINCARN_DURATION_MS = REINCARNATION_DURATION_MS;
+    @Deprecated private static final long REINCARN_TICK_MS = 2_000L;
     private OxQuiz ox;
     private boolean isOxQuiz = false;
     private boolean dropsOn = true;
@@ -1886,6 +1899,15 @@ public class MapleMap {
     public void spawnMonsterOnGroundBelow(Monster mob, Point pos) {
         Point spos = new Point(pos.x, pos.y - 1);
         spos = calcPointBelow(spos);
+        if (spos == null) {
+            // 2026-12-07 WildBossManager 随机 X 可能落在无地形处（calcPointBelow 返回 null）。
+            // 二分搜索地图有效地面；仍失败则用地图中心兜底，杜绝 NPE 打断刷怪调度。
+            Point center = new Point(mapArea.x + (mapArea.width / 2), mapArea.y + (mapArea.height / 2));
+            spos = bsearchDropPos(new Point(pos.x, pos.y - 1), center);
+            if (spos == null) {
+                spos = center;
+            }
+        }
         spos.y--;
         mob.setPosition(spos);
         spawnMonster(mob);
@@ -2782,6 +2804,12 @@ public class MapleMap {
             broadcastGMMessage(PacketCreator.removePlayerFromMap(chr.getId()));
         }
 
+        // 轮回施放者离开地图时自动结束加成
+        if (isDbgActive() && reincarnationOwnerId == chr.getId()) {
+            closeDbg(chr);
+            broadcastMessage(PacketCreator.serverNotice(5, "施放者离开了地图，轮回石碑效果已结束。"));
+        }
+
         chr.leaveMap();
 
         for (Summon summon : new ArrayList<>(chr.getSummonsValues())) {
@@ -3468,6 +3496,126 @@ public class MapleMap {
         return town;
     }
 
+    // ---- 轮回石碑（2026-12-07，装备 1021 技能 / 消耗品 2430023 统一入口）----
+    /** 地图上是否有存活的「轮回」怪物。 */
+    public boolean isDbgActive() {
+        Monster mob = reincarnationMonster;
+        return mob != null && mob.isAlive();
+    }
+
+    /**
+     * 轮回石碑：在玩家位置召唤「轮回」怪物，提升本图刷怪数量与速度。
+     * 同图同时仅一只；他人占用时拒绝；本人可重置并续 1 小时。
+     */
+    public boolean setDbg(final Character chr) {
+        if (isTown() || isReincarnForbiddenMap(getId())) {
+            chr.dropMessage(5, "您当前所在的地图无法使用轮回（城镇/特殊地图）。");
+            return false;
+        }
+        if (isDbgActive() && reincarnationOwnerId != chr.getId()) {
+            chr.dropMessage(5, "地图上有人施放了轮回");
+            return false;
+        }
+        cancelReincarnationTimer();
+        Monster existingMob = reincarnationMonster;
+        if (existingMob != null && existingMob.isAlive()) {
+            killMonster(existingMob, null, false, 1);
+        }
+        final Monster template = LifeFactory.getMonster(REINCARNATION_MOB_ID);
+        if (template == null) {
+            chr.dropMessage(5, "轮回石碑暂时无法使用，请联系管理员。");
+            return false;
+        }
+        final Monster mob = new Monster(template);
+        mob.setPosition(chr.getPosition());
+        mob.setFh(chr.getFh());
+        reincarnationOwnerId = chr.getId();
+        reincarnationMonster = mob;
+        mob.addListener(new MonsterListener() {
+            @Override
+            public void monsterKilled(int aniTime) {
+                if (reincarnationMonster == mob) {
+                    clearReincarnationState();
+                }
+            }
+            @Override public void monsterDamaged(Character from, int trueDmg) {}
+            @Override public void monsterHealed(int trueHeal) {}
+        });
+        spawnMonster(mob);
+        reincarnationExpireTask = TimerManager.getInstance().schedule(this::expireReincarnation, REINCARNATION_DURATION_MS);
+        chr.dropMessage(5, "轮回石碑已激活，效果持续1小时。");
+        broadcastMessage(PacketCreator.serverNotice(6, "轮回降临！本地图怪物刷新数量与速度大幅提升（持续 1 小时）。"));
+        log.info("[Reincarnation] activated on map {} by {}", getId(), chr.getName());
+        return true;
+    }
+
+    /** 关闭当前地图轮回效果（施放者或 GM）。 */
+    public boolean closeDbg(final Character chr) {
+        if (!isDbgActive()) {
+            return false;
+        }
+        if (reincarnationOwnerId != chr.getId() && !chr.isGM()) {
+            chr.dropMessage(5, "地图上有人施放了轮回，无法关闭");
+            return false;
+        }
+        Monster mob = reincarnationMonster;
+        cancelReincarnationTimer();
+        if (mob != null && mob.isAlive()) {
+            killMonster(mob, null, false, 1);
+        }
+        clearReincarnationState();
+        broadcastMessage(PacketCreator.serverNotice(6, "轮回消散，本地图怪物刷新恢复正常。"));
+        return true;
+    }
+
+    private void cancelReincarnationTimer() {
+        ScheduledFuture<?> task = reincarnationExpireTask;
+        if (task != null) {
+            task.cancel(false);
+            reincarnationExpireTask = null;
+        }
+    }
+
+    private void clearReincarnationState() {
+        reincarnationMonster = null;
+        reincarnationOwnerId = 0;
+        cancelReincarnationTimer();
+    }
+
+    private void expireReincarnation() {
+        Monster mob = reincarnationMonster;
+        if (mob == null || !mob.isAlive()) {
+            clearReincarnationState();
+            return;
+        }
+        for (Character player : getAllPlayers()) {
+            player.dropMessage(5, "轮回石碑效果时间已到，已自动消失。");
+        }
+        killMonster(mob, null, false, 1);
+        clearReincarnationState();
+    }
+
+    /** 消耗品 2430023 入口（A 方案：与装备统一走 setDbg）。 */
+    public boolean activateReincarnation(final Character chr) {
+        return setDbg(chr);
+    }
+
+    /** 兼容旧调用（无 chr 版本，仅作保底，不建议再用）。 */
+    public boolean activateReincarnation() {
+        return false;
+    }
+
+    public boolean isReincarnActive() {
+        return isDbgActive();
+    }
+
+    // 轮回禁用地图：城镇已由 isTown 覆盖；这里补自由市场/仓库等明确非战斗图。
+    private static boolean isReincarnForbiddenMap(int mapid) {
+        return mapid == 910000000  // 自由市场
+            || mapid == 980000000  // 次元图书馆入口（示例安全图，按需调整）
+            ;
+    }
+
     public boolean isMuted() {
         return isMuted;
     }
@@ -3799,13 +3947,18 @@ public class MapleMap {
             chrRLock.unlock();
         }
 
+        boolean dbgActive = isDbgActive();
         int numShouldSpawn = getNumShouldSpawn(numPlayers);
+        if (dbgActive) {
+            // 轮回石碑生效：大幅提升刷怪数量，并强制刷新生成点冷却
+            numShouldSpawn = Math.max(numShouldSpawn, monsterSpawn.size()) * 2;
+        }
         if (numShouldSpawn > 0) {
             List<SpawnPoint> randomSpawn = new ArrayList<>(getMonsterSpawn());
             Collections.shuffle(randomSpawn);
             short spawned = 0;
             for (SpawnPoint spawnPoint : randomSpawn) {
-                if (spawnPoint.shouldSpawn()) {
+                if (dbgActive ? spawnPoint.shouldForceSpawn() : spawnPoint.shouldSpawn()) {
                     spawnMonster(spawnPoint.getMonster());
                     spawned++;
 

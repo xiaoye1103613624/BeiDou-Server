@@ -9533,6 +9533,14 @@ public class Character extends AbstractCharacterObject {
         skillMacros[position] = updateMacro;
     }
 
+    // 轮回碑石：读取当前宏用于清理 1005/1021 残留键位（对齐 master API）
+    public SkillMacro getSkillMacro(int position) {
+        if (position < 0 || position >= skillMacros.length) {
+            return null;
+        }
+        return skillMacros[position];
+    }
+
     public void updatePartyMemberHP() {
         prtLock.lock();
         try {

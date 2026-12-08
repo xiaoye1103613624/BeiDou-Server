@@ -789,6 +789,7 @@ public class InventoryManipulator {
         chr.equipChanged();
         // 换装后统一同步机器人/心脏装备状态（197 此处为 setAndroid/checkHearts 广播；s9 仅状态+日志）
         chr.refreshAndroidHeartState();
+        org.gms.reincarnation.ReincarnationSupport.onEquipped(chr, source.getItemId());
     }
 
     public static void unequip(Client c, short src, short dst) {
@@ -890,6 +891,7 @@ public class InventoryManipulator {
         chr.equipChanged();
         // 换装后统一同步机器人/心脏装备状态（清除已卸下的 itemId；197 为 broadcast 移除，s9 仅状态+日志）
         chr.refreshAndroidHeartState();
+        org.gms.reincarnation.ReincarnationSupport.onUnequipped(chr, source.getItemId());
     }
 
     private static boolean isDisappearingItemDrop(Item it) {
@@ -981,6 +983,7 @@ public class InventoryManipulator {
             c.sendPacket(PacketCreator.modifyInventory(true, Collections.singletonList(new ModifyInventory(3, source))));
             if (src < 0) {
                 chr.equipChanged();
+                org.gms.reincarnation.ReincarnationSupport.onUnequipped(chr, itemId);
             } else if (ItemConstants.isNewYearCardEtc(itemId)) {
                 if (itemId == ItemId.NEW_YEARS_CARD_SEND) {
                     NewYearCardRecord.removeAllNewYearCard(true, chr);

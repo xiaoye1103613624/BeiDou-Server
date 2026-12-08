@@ -981,6 +981,19 @@ public class AbstractPlayerInteraction {
         return c.getPlayer().getMap().getId();
     }
 
+    // ---- 轮回碑石脚本 API ----
+    public boolean isReincarnationMapAllowed() {
+        return org.gms.reincarnation.ReincarnationSupport.isMapAllowed(getMapId());
+    }
+
+    public boolean tryActivateReincarnation() {
+        return org.gms.reincarnation.ReincarnationSupport.tryActivate(getPlayer());
+    }
+
+    public boolean tryActivateReincarnationConsume(int itemId) {
+        return org.gms.reincarnation.ReincarnationSupport.tryActivateConsume(getPlayer(), itemId);
+    }
+
     public int getPlayerCount(int mapid) {
         return c.getChannelServer().getMapFactory().getMap(mapid).getCharacters().size();
     }
