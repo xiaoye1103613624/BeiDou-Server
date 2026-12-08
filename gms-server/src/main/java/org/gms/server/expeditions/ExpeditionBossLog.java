@@ -39,28 +39,46 @@ import java.util.List;
 public class ExpeditionBossLog {
 
     public enum BossLogEntry {
+        // 2026-12-08 扩到全部 13 种远征（枚举名必须 == ExpeditionType.name()，见 getBossEntryByName）
+        // 括号内为「默认次数」：0=不限；原 5 种沿用原值，新增 8 种默认不限
+        BALROG_EASY(0, 1, false),
+        BALROG_NORMAL(0, 1, false),
+        SCARGA(1, 1, false),
+        SHOWA(0, 1, false),
         ZAKUM(2, 1, false),
         HORNTAIL(2, 1, false),
+        CHAOS_ZAKUM(0, 1, false),
+        CHAOS_HORNTAIL(0, 1, false),
+        ARIANT(0, 1, false),
+        ARIANT1(0, 1, false),
+        ARIANT2(0, 1, false),
         PINKBEAN(1, 1, false),
-        SCARGA(1, 1, false),
-        PAPULATUS(2, 1, false);
+        CWKPQ(0, 1, false),
+        PAPULATUS(2, 1, false);  // PAPULATUS 原限制保留（虽不在 ExpeditionType 13 种内）
 
-        private final int entries;
+        private final int defaultEntries;
         private final int timeLength;
         private final int minChannel;
         private final int maxChannel;
         private final boolean week;
 
-        BossLogEntry(int entries, int timeLength, boolean week) {
-            this(entries, 0, Integer.MAX_VALUE, timeLength, week);
+        BossLogEntry(int defaultEntries, int timeLength, boolean week) {
+            this(defaultEntries, 0, Integer.MAX_VALUE, timeLength, week);
         }
 
-        BossLogEntry(int entries, int minChannel, int maxChannel, int timeLength, boolean week) {
-            this.entries = entries;
+        BossLogEntry(int defaultEntries, int minChannel, int maxChannel, int timeLength, boolean week) {
+            this.defaultEntries = defaultEntries;
             this.minChannel = minChannel;
             this.maxChannel = maxChannel;
             this.timeLength = timeLength;
             this.week = week;
+        }
+
+        /** 实际次数：优先 game_config 的 expedition.daily_limit.<TYPE>（可热更），未配置用默认值；<=0=不限。 */
+        public int entries() {
+            // GameConfig.getValueProp 内部对 key 做 toLowerCase，配置 code 必须全小写才能命中
+            int cfg = GameConfig.getServerInt("expedition.daily_limit." + this.name().toLowerCase(java.util.Locale.ROOT));
+            return cfg > 0 ? cfg : defaultEntries;
         }
 
         private static List<Pair<Timestamp, BossLogEntry>> getBossLogResetTimestamps(Calendar timeNow) {
@@ -180,7 +198,8 @@ public class ExpeditionBossLog {
             return false;
         }
 
-        if (countPlayerEntries(cid, boss) >= boss.entries) {
+        int limit = boss.entries();
+        if (limit > 0 && countPlayerEntries(cid, boss) >= limit) {
             return false;
         }
 

@@ -40,12 +40,14 @@ import org.gms.util.PacketCreator;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Properties;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ScheduledFuture;
@@ -102,6 +104,8 @@ public class Expedition {
     private final Map<Integer, String> members = new ConcurrentHashMap<>();
     private final List<Integer> banned = new CopyOnWriteArrayList<>();
     private long startTime;
+    /** 2026-12-07 远征击杀审计：一次远征只落一条审计（扎昆/黑龙多部位会多次触发 monsterKilled）。 */
+    private volatile boolean killAuditWritten = false;
     private final Properties props = new Properties();
     private final boolean silent;
     private final int minSize;
@@ -202,6 +206,16 @@ public class Expedition {
             broadcastExped(PacketCreator.serverNotice(6, I18nUtil.getMessage("Expedition.start.message1")));
         }
         startTime = System.currentTimeMillis();
+        // 2026-12-07 远征审计：记录开始时间（与击杀审计 start_at 对应）
+        log.info(I18nUtil.getLogMessage("Expedition.kill.start", type.name(), leader.getName(),
+                startMap.getWorldServer().getId(), startMap.getChannelServer().getId(), startTime));
+        // 2026-12-08：远征事件审计——每个在线成员记录 JOIN（进入远征）
+        int w = startMap.getWorldServer().getId();
+        int ch = startMap.getChannelServer().getId();
+        for (Character chr : getActiveMembers()) {
+            ExpeditionEventStore.logEvent(w, ch, type.name(), chr.getId(), chr.getName(),
+                    ExpeditionEventStore.EV_JOIN, "expedition start, leader=" + leader.getName());
+        }
         Server.getInstance().broadcastGMMessage(startMap.getWorld(), PacketCreator.serverNotice(6, I18nUtil.getMessage("Expedition.start.message2", type.toString(), leader.getName())));
     }
 
@@ -303,8 +317,85 @@ public class Expedition {
             if (mob.getId() == expeditionBoss) { //If the monster killed was a boss
                 String timeStamp = new SimpleDateFormat("HH:mm:ss").format(new Date());
                 bossLogs.add(I18nUtil.getMessage("Expedition.monsterKilled.message1", mob.getName(), getTimeString(startTime), timeStamp) + "\r\n");
+                recordKillAudit(chr, mob);
                 return;
             }
+        }
+        // 2026-12-07：PinkBean/Papulatus/Balrog 等主体不在 EXPEDITION_BOSSES 数组，
+        // 但它们仍是远征 boss，同样记审计与白色广播（bossLogs 旧文本只对上面数组保留）。
+        recordKillAudit(chr, mob);
+    }
+
+    /**
+     * 2026-12-07 远征 Boss 击杀：白色聊天区广播 + 详细服务日志 + 审计落库（一次远征幂等一条）。
+     * 调用点 EIM.monsterKilled(chr,mob)（EventInstanceManager.java:620），此时 Monster.takenDamage 尚未清空。
+     */
+    private void recordKillAudit(Character chr, Monster mob) {
+        long killAt = System.currentTimeMillis();
+        long durationMs = startTime > 0 ? killAt - startTime : 0;
+
+        // 个人伤害快照（cid→damage），MVP 取伤害最高者
+        Map<Integer, Long> damage = mob.getTakenDamageSnapshot();
+        int mvpCid = mob.getHighestDamagerId();
+        long mvpDamage = damage.getOrDefault(mvpCid, 0L);
+        long totalDamage = 0;
+        for (Long v : damage.values()) {
+            totalDamage += v;
+        }
+        // 角色名解析：击杀者/队长/MVP 优先从在线成员取，其次从 members Map 取
+        List<Character> active = getActiveMembers();
+        Map<Integer, String> names = new HashMap<>();
+        Set<Integer> partyCids = new HashSet<>();
+        for (Character c : active) {
+            names.put(c.getId(), c.getName());
+            partyCids.add(c.getId());
+        }
+        names.putAll(getMembers());
+        String mvpName = names.get(mvpCid);
+        String killerName = chr == null ? null : chr.getName();
+        if (killerName == null && chr != null) {
+            killerName = names.get(chr.getId());
+        }
+        Character leaderChr = getLeader();
+        Integer leaderCid = leaderChr == null ? null : leaderChr.getId();
+        String leaderName = leaderChr == null ? null : leaderChr.getName();
+
+        // 白色聊天区广播（type0=SYSTEM 白字，UIChatBar.cpp:2413 确认 SYSTEM=WHITE）
+        // 耗时格式 时:分:秒（用户 2026-12-07 追加要求）
+        long sec = durationMs / 1000;
+        String durationHms = String.format("%02d:%02d:%02d", sec / 3600, (sec % 3600) / 60, sec % 60);
+        String killerLabel = killerName == null ? (mvpName == null ? "未知" : mvpName) : killerName;
+        String notice = I18nUtil.getMessage("Expedition.kill.notice", killerLabel,
+                String.valueOf(startMap.getChannelServer().getId()), mob.getName(), durationHms);
+        broadcastExped(PacketCreator.serverNotice(0, notice));
+
+        // 详细服务日志（INFO，上线级审计节点）
+        String detail = ExpeditionBossAuditStore.buildDamageDetailJson(damage, names, mvpCid, partyCids, totalDamage);
+        log.info(I18nUtil.getLogMessage("Expedition.kill.audit", type.name(), mob.getName(), mob.getId(),
+                startMap.getWorldServer().getId(), startMap.getChannelServer().getId(),
+                leaderName, durationMs, damage.size(), active.size(),
+                killerLabel, mvpName, mvpDamage, totalDamage, detail));
+
+        // 审计落库（一次远征一条；扎昆/黑龙多部位只首次记）
+        if (killAuditWritten) {
+            return;
+        }
+        killAuditWritten = true;
+        try {
+            ExpeditionBossAuditStore.insert(new ExpeditionBossAuditStore.AuditRow(
+                    startMap.getWorldServer().getId(), startMap.getChannelServer().getId(),
+                    type.name(), mob.getId(), mob.getName(),
+                    leaderCid, leaderName, startTime, killAt, durationMs,
+                    damage.size(), active.size(),
+                    chr == null ? null : chr.getId(), killerName,
+                    mvpCid == 0 ? null : mvpCid, mvpName, mvpDamage, totalDamage, detail));
+            // 2026-12-08：远征事件审计——击杀事件（队长+击杀者）
+            ExpeditionEventStore.logEvent(startMap.getWorldServer().getId(), startMap.getChannelServer().getId(),
+                    type.name(), chr == null ? (leaderChr == null ? 0 : leaderChr.getId()) : chr.getId(),
+                    chr == null ? leaderName : killerName, ExpeditionEventStore.EV_KILL,
+                    "boss=" + mob.getId() + ", durationMs=" + durationMs + ", totalDamage=" + totalDamage);
+        } catch (Exception e) {
+            log.warn(I18nUtil.getLogMessage("Expedition.kill.audit.fail", type.name(), mob.getId(), e.toString()));
         }
     }
 
