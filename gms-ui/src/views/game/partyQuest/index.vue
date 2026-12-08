@@ -61,6 +61,15 @@
             </template>
           </a-table>
         </a-tab-pane>
+
+        <!-- 运营目标名录 -->
+        <a-tab-pane key="targets" :title="$t('pq.tab.targets')">
+          <a-table :columns="targetColumns" :data="targets" row-key="name" size="small" :pagination="false">
+            <template #level="{ record }">{{ record.level || '-' }}</template>
+            <template #status="{ record }">{{ record.status }}</template>
+          </a-table>
+          <div class="pq-note">{{ $t('pq.target.note') }}</div>
+        </a-tab-pane>
       </a-tabs>
     </a-card>
 
@@ -88,7 +97,7 @@ import type { TableColumnData } from '@arco-design/web-vue/es/table/interface';
 import { useI18n } from 'vue-i18n';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import {
-  getPQTypes, setPQConfig, getPQVisits, getPQRewards, savePQReward, deletePQReward,
+  getPQTypes, getPQTargetList, setPQConfig, getPQVisits, getPQRewards, savePQReward, deletePQReward,
   type PQTypeVO,
 } from '@/api/partyQuest';
 
@@ -98,6 +107,7 @@ const types = ref<PQTypeVO[]>([]);
 const drafts = reactive<Record<string, { limit: number; enabled: boolean }>>({});
 const visits = ref<Array<Record<string, any>>>([]);
 const rewards = ref<Array<Record<string, any>>>([]);
+const targets = ref<Array<Record<string, any>>>([]);
 const loading = ref(false);
 const rewardFilter = ref<string | undefined>();
 const addVisible = ref(false);
@@ -134,6 +144,13 @@ const visitColumns: TableColumnData[] = [
   { title: $t('exp.col.duration'), slotName: 'duration', width: 130 },
   { title: $t('exp.col.detail'), dataIndex: 'detail', width: 200 },
   { title: $t('exp.col.at'), slotName: 'at', width: 210 },
+];
+const targetColumns: TableColumnData[] = [
+  { title: $t('pq.col.level'), slotName: 'level', width: 90 },
+  { title: $t('pq.col.name'), dataIndex: 'name', width: 200 },
+  { title: $t('pq.col.size'), dataIndex: 'size', width: 120 },
+  { title: $t('pq.col.note'), dataIndex: 'note', width: 260 },
+  { title: $t('pq.col.status'), slotName: 'status', width: 260 },
 ];
 const rewardColumns: TableColumnData[] = [
   { title: $t('pq.col.type'), dataIndex: 'pqType', width: 120 },
@@ -179,10 +196,15 @@ async function delReward(rec: Record<string, any>) {
   try { await deletePQReward({ id: rec.id }); Message.success($t('exp.msg.ok')); await loadRewards(); }
   catch (e) { Message.error($t('exp.msg.fail')); }
 }
+async function loadTargets() {
+  try { const res = await getPQTargetList(); targets.value = res.data || []; }
+  catch (e) { Message.error($t('exp.msg.fail')); }
+}
 function onTabChange(k: string | number) {
   const key = String(k);
   if (key === 'visits') loadVisits();
   else if (key === 'rewards') loadRewards();
+  else if (key === 'targets') loadTargets();
 }
 onMounted(() => loadTypes());
 </script>
@@ -195,4 +217,5 @@ export default { name: 'PartyQuest' };
 .container { padding: 0; }
 .general-card { min-height: 600px; }
 .ch-detail { color: var(--color-text-3); }
+.pq-note { margin-top: 12px; color: var(--color-text-3); font-size: 12px; }
 </style>

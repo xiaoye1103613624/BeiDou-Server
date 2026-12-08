@@ -35,6 +35,11 @@ public class PartyQuestController {
     public ResultBody<List<Map<String, Object>>> getTypes() { return ResultBody.success(service.getTypes()); }
 
     @Tag(name = "/partyQuest/" + ApiConstant.LATEST)
+    @Operation(summary = "运营目标PQ名录（截图清单，标注本端实现状态）")
+    @GetMapping("/" + ApiConstant.LATEST + "/getTargetList")
+    public ResultBody<List<Map<String, Object>>> getTargetList() { return ResultBody.success(service.getTargetPqList()); }
+
+    @Tag(name = "/partyQuest/" + ApiConstant.LATEST)
     @Operation(summary = "设置PQ每日次数/开关")
     @PostMapping("/" + ApiConstant.LATEST + "/setConfig")
     public ResultBody<Boolean> setConfig(@RequestBody SubmitBody<Map<String, Object>> req) {

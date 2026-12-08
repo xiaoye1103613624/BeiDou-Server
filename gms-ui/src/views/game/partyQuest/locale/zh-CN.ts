@@ -17,4 +17,12 @@ export default {
   'pq.btn.addReward': '新增掉落',
   'pq.btn.delete': '删除',
   'pq.confirm.delete': '确认删除该掉落配置？',
+  'pq.tab.targets': '目标名录',
+  'pq.col.level': '等级',
+  'pq.col.name': '名称',
+  'pq.col.size': '人数',
+  'pq.col.note': '说明',
+  'pq.col.status': '本端状态',
+  'pq.target.note': '目标名录来自用户提供的运营资料；本端 v83 未实现或名称不匹配，仅作待核对标注，不臆造对应关系。',
+
 };

@@ -17,4 +17,12 @@ export default {
   'pq.btn.addReward': 'Add reward',
   'pq.btn.delete': 'Delete',
   'pq.confirm.delete': 'Delete this reward config?',
+  'pq.tab.targets': 'Target list',
+  'pq.col.level': 'Level',
+  'pq.col.name': 'Name',
+  'pq.col.size': 'Players',
+  'pq.col.note': 'Note',
+  'pq.col.status': 'Local status',
+  'pq.target.note': 'Target list from user-provided operations data; not implemented or name-mismatched in v83. Marked for review only.',
+
 };

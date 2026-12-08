@@ -37,20 +37,61 @@ public class PartyQuestService {
         } catch (SQLException e) { /* 审计非关键路径 */ }
     }
 
-    /** 本端 PQ 类型（6个PQ类 + 5个借Expedition框架的PQ），中文名 + 是否Boss + 地图。 */
+    /**
+     * 本端真实实现的 PQ 类型（2026-12-08 逐脚本核实，替换此前臆造的 GPQ/LPQ/WPQ/EPQ）。
+     * 列：type / 中文名 / boss地图id / 地图中文名 / 是否有Boss / 脚本证据。
+     * 地图名来自 wz-zh-CN/String.wz/Map.img.xml，mapId 来自 scripts/event/<X>PQ.js。
+     */
     private static final String[][] PQ_TYPES = {
-            {"CWKPQ", "女神塔", "610030100", "内瑟回廊", "1"},
-            {"SHOWA", "昭和村", "801040100", "诡梦的终结", "1"},
-            {"ARIANT", "阿里安特竞技场", "980010000", "竞技场等候室", "1"},
-            {"ARIANT1", "阿里安特竞技场1", "980010101", "第一次竞技场", "1"},
-            {"ARIANT2", "阿里安特竞技场2", "980010101", "第一次竞技场", "1"},
-            {"CPQ", "怪物嘉年华", "", "", "0"},
-            {"PYRAMID", "金字塔", "", "", "0"},
-            {"GPQ", "家族组队任务", "", "", "0"},
-            {"LPQ", "洛比塔组队任务", "", "", "0"},
-            {"WPQ", "仙女组队任务", "", "", "0"},
-            {"EPQ", "艾琳组队任务", "", "", "0"},
+            {"CWKPQ", "女神塔", "610030100", "内瑟回廊", "1", "scripts/event/CWKPQ.js"},
+            {"SHOWA", "昭和村", "801040100", "诡梦的终结", "1", "scripts/event/ShowaBattle.js"},
+            {"ARIANT", "阿里安特竞技场", "980010000", "竞技场等候室", "1", "AriantColiseum.java"},
+            {"ARIANT1", "阿里安特竞技场1", "980010101", "第一次竞技场", "1", "AriantColiseum.java"},
+            {"ARIANT2", "阿里安特竞技场2", "980010101", "第一次竞技场", "1", "AriantColiseum.java"},
+            {"HENESYS", "迎接花山岛(射手村PQ)", "910010000", "迎接花山岛", "0", "scripts/event/HenesysPQ.js"},
+            {"KERNING", "组队训练场(玩具城PQ)", "103000800", "组队训练场<1阶段>", "0", "scripts/event/KerningPQ.js"},
+            {"LUDI", "废弃的塔(路迪PQ)", "922010100", "废弃的塔<第1阶段>", "0", "scripts/event/LudiPQ.js"},
+            {"ORBIS", "雅典娜禁地(天空PQ)", "920010000", "雅典娜禁地<鸢路>", "0", "scripts/event/OrbisPQ.js"},
+            {"ELNATH", "守卫泰利斯", "921100300", "守卫泰利斯", "0", "scripts/event/ElnathPQ.js"},
+            {"AMORIA", "爱情迷宫", "670010200", "1 阶段 - 魔镜", "0", "scripts/event/AmoriaPQ.js"},
+            {"ELLIN", "毒雾森林", "930000000", "毒雾森林", "0", "scripts/event/EllinPQ.js"},
+            {"MAGATIA_A", "可疑的研究室(A)", "926110000", "可疑的研究室", "0", "scripts/event/MagatiaPQ_A.js"},
+            {"PIRATE", "到达海盗船的路", "925100000", "到达海盗船的路", "0", "scripts/event/PiratePQ.js"},
+            {"TREASURE", "第一个任务", "674030000", "第一个任务", "0", "scripts/event/TreasurePQ.js"},
+            {"BOSSRUSH", "阶段1<红螃蟹王>", "970030100", "阶段1<红螃蟹王>", "1", "scripts/event/BossRushPQ.js"},
+            {"LUDIMAZE", "迷路", "809050000", "迷路", "0", "scripts/event/LudiMazePQ.js"},
+            {"ZAKUM_PQ", "未知废矿区I", "280010000", "未知废矿区I", "1", "scripts/event/ZakumPQ.js"},
+            {"HORNTAIL_PQ", "迷宫室", "240050100", "迷宫室", "1", "scripts/event/HorntailPQ.js"},
+            {"CPQ", "怪物嘉年华", "", "", "0", "MonsterCarnival.java"},
+            {"PYRAMID", "金字塔", "", "", "0", "Pyramid.java"},
     };
+
+    /**
+     * 用户提供的运营目标 PQ 名录（2026-12-08 截图：等级/名称/人数/说明），
+     * 与本端脚本实现对比后标注"本端未实现/待核对"，不臆造对应关系。
+     */
+    public List<Map<String, Object>> getTargetPqList() {
+        String[][] targets = {
+                {"70", "罗密欧与朱丽叶", "4人", "固定4人"},
+                {"80", "奈特的金字塔", "1~4人", "单人也能进"},
+                {"110", "克里塞", "1~4人", "单人友好"},
+                {"120", "玩具城", "3~6人", "需凑满3人"},
+                {"130", "海盗船", "3~6人", "同上"},
+                {"140", "逃脱", "3~6人", "同上"},
+                {"150", "御龙魔", "3~6人", "同上"},
+                {"160", "陷入危险的坎特", "2~6人", "两人即可开"},
+                {"170", "侏儒帝王的复活", "2~6人", "缺人时的折中选择"},
+                {"", "月妙", "", "用户补充(截图未列等级)"},
+        };
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (String[] d : targets) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("level", d[0]); m.put("name", d[1]); m.put("size", d[2]); m.put("note", d[3]);
+            m.put("status", "目标名录(本端未实现或待核对)");
+            out.add(m);
+        }
+        return out;
+    }
 
     public List<Map<String, Object>> getTypes() {
         List<Map<String, Object>> out = new ArrayList<>();
