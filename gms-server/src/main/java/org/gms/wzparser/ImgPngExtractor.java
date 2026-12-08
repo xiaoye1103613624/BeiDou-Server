@@ -1,6 +1,7 @@
 package org.gms.wzparser;
 
 import org.gms.wzparser.properties.WzCanvasProperty;
+import org.gms.wzparser.properties.WzStringProperty;
 import org.gms.wzparser.tools.WzMutableKey;
 
 import javax.imageio.ImageIO;
@@ -8,8 +9,11 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.function.Function;
 
 /**
  * 进程内 .img 图标提取门面（orange-wz 解析库内嵌版）。
@@ -23,6 +27,10 @@ import java.util.Optional;
  * </ul>
  * 三组共用 128 字节 {@link WzAESConstant#DEFAULT_KEY}（{@link WzMutableKey#getTrimmedUserKey()}
  * 只吃前 128B）。{@link #extract} 用 AUTO 时按顺序试三个 IV，第一个 parse 成功即用。
+ * <p>
+ * 2026-12-07 扩展（资源补齐本地提图）：新增 {@link #readString} / {@link #listChildNames}
+ * 两个只读 API，供上层解析怪物 {@code info.link} 与动态动作节点，避免想象节点路径。
+ * 三者共用同一个 IV 探测 + parse + {@code finally unparse()} 收口。
  */
 public final class ImgPngExtractor {
     private ImgPngExtractor() {
@@ -55,22 +63,102 @@ public final class ImgPngExtractor {
      * @return PNG 字节；解析/节点/密钥任一失败返回 empty（由调用方回退公开资源）
      */
     public static Optional<byte[]> extract(Path imgPath, String nodePath, KeySpec spec) {
-        if (imgPath == null || !Files.isRegularFile(imgPath) || nodePath == null || nodePath.isBlank()) {
+        if (nodePath == null || nodePath.isBlank()) {
+            return Optional.empty();
+        }
+        return withParsed(imgPath, spec, file -> {
+            WzImageProperty cur = resolve(file, nodePath);
+            if (!(cur instanceof WzCanvasProperty canvas)) {
+                return Optional.empty();
+            }
+            BufferedImage image = canvas.getPngImage(false);
+            if (image == null) {
+                return Optional.empty();
+            }
+            try {
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                ImageIO.write(image, "PNG", bos);
+                return Optional.of(bos.toByteArray());
+            } catch (Exception e) {
+                return Optional.empty();
+            }
+        });
+    }
+
+    /**
+     * 读取一个字符串属性节点（如 {@code info/link}）。AUTO 时逐个 IV 尝试。
+     * 只读；失败返回 empty，不抛异常。
+     */
+    public static Optional<String> readString(Path imgPath, String nodePath, KeySpec spec) {
+        if (nodePath == null || nodePath.isBlank()) {
+            return Optional.empty();
+        }
+        return withParsed(imgPath, spec, file -> {
+            WzImageProperty cur = resolve(file, nodePath);
+            if (cur instanceof WzStringProperty s && s.getValue() != null) {
+                return Optional.of(s.getValue());
+            }
+            return Optional.empty();
+        });
+    }
+
+    /**
+     * 列出某 LIST 节点的直接子节点名；parentNodePath 为空/null 表示 img 根节点。
+     * 用于动态探测怪物动作节点（stand/move/fly/attack…），避免硬编码白名单漏项。
+     */
+    public static List<String> listChildNames(Path imgPath, String parentNodePath, KeySpec spec) {
+        return withParsed(imgPath, spec, file -> {
+            WzImageProperty parent = (parentNodePath == null || parentNodePath.isBlank())
+                    ? null : resolve(file, parentNodePath);
+            List<WzImageProperty> kids = (parent == null)
+                    ? file.getChildren()
+                    : parent.getChildren();
+            if (kids == null) {
+                return Optional.of(List.<String>of());
+            }
+            List<String> names = new ArrayList<>();
+            for (WzImageProperty k : kids) {
+                names.add(k.getName());
+            }
+            return Optional.of(names);
+        }).orElse(List.of());
+    }
+
+    /** 沿 nodePath 从 img 根逐级 getChild；任一级缺失返回 null。 */
+    private static WzImageProperty resolve(WzImageFile file, String nodePath) {
+        WzImageProperty cur = null;
+        for (String seg : nodePath.replace('\\', '/').split("/")) {
+            if (seg.isEmpty()) {
+                continue;
+            }
+            cur = (cur == null) ? file.getChild(seg) : cur.getChild(seg);
+            if (cur == null) {
+                return null;
+            }
+        }
+        return cur;
+    }
+
+    /** AUTO 逐个 IV 尝试；第一个成功（fn 返回非空）即用。 */
+    private static <T> Optional<T> withParsed(Path imgPath, KeySpec spec,
+                                              Function<WzImageFile, Optional<T>> fn) {
+        if (imgPath == null || !Files.isRegularFile(imgPath)) {
             return Optional.empty();
         }
         if (spec == null || spec == KeySpec.AUTO) {
             for (KeySpec s : new KeySpec[]{KeySpec.GMS, KeySpec.CMS, KeySpec.LATEST}) {
-                Optional<byte[]> r = extractWith(imgPath, nodePath, s);
+                Optional<T> r = withParsedWith(imgPath, s, fn);
                 if (r.isPresent()) {
                     return r;
                 }
             }
             return Optional.empty();
         }
-        return extractWith(imgPath, nodePath, spec);
+        return withParsedWith(imgPath, spec, fn);
     }
 
-    private static Optional<byte[]> extractWith(Path imgPath, String nodePath, KeySpec spec) {
+    private static <T> Optional<T> withParsedWith(Path imgPath, KeySpec spec,
+                                                  Function<WzImageFile, Optional<T>> fn) {
         WzImageFile file = null;
         try {
             byte[] iv = switch (spec) {
@@ -84,26 +172,7 @@ public final class ImgPngExtractor {
             if (!file.parse()) {
                 return Optional.empty();
             }
-            WzImageProperty cur = null;
-            for (String seg : nodePath.replace('\\', '/').split("/")) {
-                if (seg.isEmpty()) {
-                    continue;
-                }
-                cur = (cur == null) ? file.getChild(seg) : cur.getChild(seg);
-                if (cur == null) {
-                    return Optional.empty();
-                }
-            }
-            if (!(cur instanceof WzCanvasProperty canvas)) {
-                return Optional.empty();
-            }
-            BufferedImage image = canvas.getPngImage(false);
-            if (image == null) {
-                return Optional.empty();
-            }
-            ByteArrayOutputStream bos = new ByteArrayOutputStream();
-            ImageIO.write(image, "PNG", bos);
-            return Optional.of(bos.toByteArray());
+            return fn.apply(file);
         } catch (Exception e) {
             return Optional.empty();
         } finally {

@@ -2,7 +2,7 @@ export default {
   'clientAssetHub.page.desc':
     'Fill icons into server static/game-assets once. Feature pages only display local assets.',
   'clientAssetHub.hint':
-    'Resolve order: local game-assets → client-side PNG dumps → maplestory.io → booklet mirror. Per-feature icon sync buttons are removed.',
+    'Resolve order: local game-assets → client .img/icon extraction (item/skill/mob/npc) → maplestory.io → booklet mirror. map/quest have no client icon — remote only.',
   'clientAssetHub.info.root': 'Cache root',
   'clientAssetHub.info.clientPath': 'Client Data',
   'clientAssetHub.info.clientPath.empty':
@@ -24,17 +24,19 @@ export default {
     'Download only IDs missing from local game-assets?',
   'clientAssetHub.ensureForce.confirm': 'Overwrite local PNGs and re-download?',
   'clientAssetHub.ensure.hint':
-    'Large batches can be slow; optional client path + network help custom IDs.',
+    'Large batches run as a background task: submit returns immediately and this page polls progress. Local .img extraction is preferred; remote is fallback only.',
+  'clientAssetHub.task.submitted': 'Task submitted, waiting...',
+  'clientAssetHub.task.running': 'Processing: {done} / {total}',
+  'clientAssetHub.task.failed': 'Task failed: {message}',
   'clientAssetHub.msg.needTarget': 'Enable catalog IDs or provide an ID range',
   'clientAssetHub.msg.done': 'Asset sync done',
   'clientAssetHub.msg.fail': 'Asset sync failed',
   'clientAssetHub.summary':
     'requested {requested} · cached {cached} · skipped {skipped}(existing) · failed {failed} · URL backfilled {backfilled} · {seconds}s',
   'clientAssetHub.section.path': 'Client path (single global source)',
-  'clientAssetHub.path.hint': 'All syncs use this path by default; shared with Client Path and Skill Scheme pages.',
+  'clientAssetHub.path.readonlyHint': 'Read-only here; all syncs use this path. To edit, go to the Client Path page (the only entry).',
   'clientAssetHub.path.current': 'Current path',
-  'clientAssetHub.path.edit': 'Edit path',
-  'clientAssetHub.path.saved': 'Path saved',
+  'clientAssetHub.path.goEdit': 'Go edit path',
   'clientAssetHub.section.view': 'Resource category views',
   'clientAssetHub.view.label': 'View as',
   'clientAssetHub.view.canonical': 'Canonical type',

@@ -15,6 +15,7 @@ import org.gms.server.icon.SharedIconFiles;
 import org.gms.service.asset.BookletIconProvider;
 import org.gms.service.asset.IconProvider;
 import org.gms.service.asset.MapleStoryIoIconProvider;
+import org.gms.service.chair.ItemIconExtractService;
 import org.gms.service.chair.PoseFrameExtractService;
 import org.gms.util.I18nUtil;
 import org.springframework.stereotype.Service;
@@ -27,6 +28,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
 
 /**
  * Unified admin-UI game asset resolve/cache.
@@ -40,6 +47,8 @@ import java.util.Set;
 public class AssetService {
     public static final String CATEGORY_ITEM = "item";
     public static final String CATEGORY_SKILL = "skill";
+    /** 2026-12-07 用户指令：怪物图片已从客户端同步到服务端，mob 只取本地 game-assets，不再走任何远程。 */
+    public static final String CATEGORY_MOB = "mob";
     public static final String SOURCE_LOCAL = "local";
     public static final String SOURCE_CDN = "cdn";
     public static final String SOURCE_BOOKLET = "booklet";
@@ -54,6 +63,7 @@ public class AssetService {
     private final BookletIconProvider bookletIconProvider;
     private final XyCashShopItemMapper cashShopItemMapper;
     private final PoseFrameExtractService poseFrameExtractService;
+    private final ItemIconExtractService itemIconExtractService;
 
     public Optional<byte[]> ensureItemIconBytes(int itemId, boolean force) {
         return ensureIconBytes(CATEGORY_ITEM, itemId, force);
@@ -89,6 +99,10 @@ public class AssetService {
         if (fromLocalImg.isPresent()) {
             return new EnsureIconResult(fromLocalImg, SOURCE_CLIENT);
         }
+        // 2026-12-07：mob 图标已从客户端同步到服务端 game-assets，本地取不到就不再走远程 CDN/booklet
+        if (CATEGORY_MOB.equals(cat)) {
+            return EnsureIconResult.empty();
+        }
         for (IconProvider provider : iconProviders) {
             if (provider == null || !provider.enabled()) {
                 continue;
@@ -108,12 +122,21 @@ public class AssetService {
         return EnsureIconResult.empty();
     }
 
-    /** 本地客户端 img 提图：skill/mob/npc 走 DumpPoseFrame，其它分类无此能力。 */
+    /**
+     * 本地客户端 .img 提图（进程内 orange-wz 解析）。
+     * <p>
+     * 2026-12-07 起覆盖所有「客户端确有图标 canvas」的类别（orange-wz 实测）：
+     * item / skill / mob / npc 走本地；map / quest 客户端无图标 canvas（搜 icon 0 命中），
+     * 显式返回 empty，交由远程 provider 兜底，不假装本地覆盖。
+     */
     private Optional<byte[]> extractFromLocalImg(String cat, int objectId, boolean force) {
         return switch (cat) {
+            case CATEGORY_ITEM -> itemIconExtractService.ensureItemIconBytes(objectId, force);
             case CATEGORY_SKILL -> poseFrameExtractService.ensureSkillIconBytes(objectId, force);
             case "mob" -> poseFrameExtractService.ensureMobIconBytes(objectId, force);
             case "npc" -> poseFrameExtractService.ensureNpcIconBytes(objectId, force);
+            // map / quest：客户端 Data 内无图标 canvas，无本地源
+            case "map", "quest" -> Optional.empty();
             default -> Optional.empty();
         };
     }
@@ -191,6 +214,17 @@ public class AssetService {
                     .cdnUrl(cdnUrl)
                     .local(true)
                     .source(SOURCE_LOCAL)
+                    .build();
+        }
+        // 2026-12-07：mob 只取本地（已同步），无本地图直接 none，不再下发 CDN URL
+        if (CATEGORY_MOB.equals(cat)) {
+            return IconResolveRtnDTO.builder()
+                    .category(cat)
+                    .id(objectId)
+                    .url("")
+                    .cdnUrl("")
+                    .local(false)
+                    .source(SOURCE_NONE)
                     .build();
         }
         if (!cdnUrl.isEmpty()) {
@@ -286,57 +320,65 @@ public class AssetService {
     }
 
     public AssetEnsureRtnDTO ensure(AssetEnsureReqDTO req) {
+        return ensure(req, null);
+    }
+
+    /**
+     * 批量补齐；有界并发处理 id（本地 .img 解析 / 远程 provider 均线程安全）。
+     *
+     * @param progress 可选进度回调（done/requested），供异步任务上报；null 表示同步调用不需要
+     */
+    public AssetEnsureRtnDTO ensure(AssetEnsureReqDTO req, Consumer<int[]> progress) {
         long started = System.currentTimeMillis();
         AssetEnsureReqDTO body = req == null ? new AssetEnsureReqDTO() : req;
         String cat = SharedIconFiles.normalizeCategory(body.getCategory());
         boolean force = Boolean.TRUE.equals(body.getForce());
         List<Integer> ids = resolveEnsureIds(cat, body);
+        int total = ids.size();
 
-        int cached = 0;
-        int skipped = 0;
-        int failed = 0;
+        AtomicInteger cached = new AtomicInteger();
+        AtomicInteger skipped = new AtomicInteger();
+        AtomicInteger failed = new AtomicInteger();
         // 本地确有 PNG 的 id：批量回填 xy_cashshop_item.icon_url（单份存储，幂等）
-        Set<Integer> idsWithLocalPng = new LinkedHashSet<>();
-        List<IconCacheRtnDTO> details = new ArrayList<>();
-        for (Integer id : ids) {
-            if (id == null || id <= 0) {
-                skipped++;
-                continue;
+        Set<Integer> idsWithLocalPng = java.util.Collections.synchronizedSet(new LinkedHashSet<>());
+        List<IconCacheRtnDTO> details = java.util.Collections.synchronizedList(new ArrayList<>());
+
+        // 有界并发：默认 min(CPU, 8)，避免大量 id × 15s 超时把线程打满。
+        int parallelism = Math.max(1, Math.min(Runtime.getRuntime().availableProcessors(), 8));
+        ExecutorService pool = Executors.newFixedThreadPool(parallelism, r -> {
+            Thread t = new Thread(r, "asset-ensure-worker");
+            t.setDaemon(true);
+            return t;
+        });
+        Semaphore gate = new Semaphore(parallelism);
+        AtomicInteger done = new AtomicInteger();
+        try {
+            List<CompletableFuture<Void>> futures = new ArrayList<>();
+            for (Integer id : ids) {
+                gate.acquire();
+                futures.add(CompletableFuture.runAsync(() -> {
+                    try {
+                        processOne(cat, id, force, idsWithLocalPng, details, cached, skipped, failed);
+                    } finally {
+                        int d = done.incrementAndGet();
+                        gate.release();
+                        if (progress != null) {
+                            progress.accept(new int[]{d, total});
+                        }
+                    }
+                }, pool));
             }
-            if (!force && SharedIconFiles.pngExists(cat, id)) {
-                skipped++;
-                if (CATEGORY_ITEM.equals(cat)) {
-                    idsWithLocalPng.add(id);
-                }
-                if (details.size() < MAX_DETAIL_ROWS) {
-                    details.add(IconCacheRtnDTO.builder()
-                            .category(cat)
-                            .id(id)
-                            .cached(true)
-                            .url(SharedIconFiles.webUrl(cat, id))
-                            .source(SOURCE_LOCAL)
-                            .message("already local")
-                            .build());
-                }
-                continue;
-            }
-            IconCacheRtnDTO one = cacheOne(cat, id, force);
-            if (one.isCached()) {
-                cached++;
-                if (CATEGORY_ITEM.equals(cat) && SharedIconFiles.pngExists(cat, id)) {
-                    idsWithLocalPng.add(id);
-                }
-            } else {
-                failed++;
-            }
-            if (details.size() < MAX_DETAIL_ROWS) {
-                details.add(one);
-            }
+            CompletableFuture.allOf(futures.toArray(new CompletableFuture[0])).join();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } finally {
+            pool.shutdownNow();
         }
+
         // 批量回填 icon_url：只写本地确有 PNG 且 icon_url 为空的商品，幂等、不覆盖已有 URL。
         int iconUrlBackfilled = 0;
         if (CATEGORY_ITEM.equals(cat) && !idsWithLocalPng.isEmpty()) {
-            iconUrlBackfilled = cashShopItemMapper.backfillIconUrl(idsWithLocalPng);
+            iconUrlBackfilled = cashShopItemMapper.backfillIconUrl(new LinkedHashSet<>(idsWithLocalPng));
             if (iconUrlBackfilled > 0) {
                 log.info("backfilled {} xy_cashshop_item.icon_url -> game-assets (ensure)",
                         iconUrlBackfilled);
@@ -345,21 +387,56 @@ public class AssetService {
         long duration = System.currentTimeMillis() - started;
         String message = String.format(Locale.ROOT,
                 "category=%s force=%s requested=%d cached=%d skipped=%d failed=%d durationMs=%d",
-                cat, force, ids.size(), cached, skipped, failed, duration);
-        log.info(I18nUtil.getLogMessage("Asset.ensure.done"), cat, ids.size(), cached, skipped, failed, duration);
+                cat, force, total, cached.get(), skipped.get(), failed.get(), duration);
+        log.info(I18nUtil.getLogMessage("Asset.ensure.done"), cat, total, cached.get(), skipped.get(), failed.get(), duration);
         return AssetEnsureRtnDTO.builder()
                 .category(cat)
                 .force(force)
-                .requested(ids.size())
-                .cached(cached)
-                .skipped(skipped)
-                .failed(failed)
+                .requested(total)
+                .cached(cached.get())
+                .skipped(skipped.get())
+                .failed(failed.get())
                 .iconUrlBackfilled(iconUrlBackfilled)
                 .durationMs(duration)
                 .root(SharedIconFiles.describeRoot())
                 .message(message)
-                .details(details)
+                .details(new ArrayList<>(details))
                 .build();
+    }
+
+    /** 单个 id 的处理（供并发调用）。 */
+    private void processOne(String cat, Integer id, boolean force,
+                            Set<Integer> idsWithLocalPng, List<IconCacheRtnDTO> details,
+                            AtomicInteger cached, AtomicInteger skipped, AtomicInteger failed) {
+        if (id == null || id <= 0) {
+            skipped.incrementAndGet();
+            return;
+        }
+        if (!force && SharedIconFiles.pngExists(cat, id)) {
+            skipped.incrementAndGet();
+            if (CATEGORY_ITEM.equals(cat)) {
+                idsWithLocalPng.add(id);
+            }
+            if (details.size() < MAX_DETAIL_ROWS) {
+                details.add(IconCacheRtnDTO.builder()
+                        .category(cat).id(id).cached(true)
+                        .url(SharedIconFiles.webUrl(cat, id))
+                        .source(SOURCE_LOCAL).message("already local").build());
+            }
+            return;
+        }
+        IconCacheRtnDTO one = cacheOne(cat, id, force);
+        if (one.isCached()) {
+            cached.incrementAndGet();
+            if (CATEGORY_ITEM.equals(cat) && SharedIconFiles.pngExists(cat, id)) {
+                idsWithLocalPng.add(id);
+            }
+        } else {
+            failed.incrementAndGet();
+        }
+        if (details.size() < MAX_DETAIL_ROWS) {
+            details.add(one);
+        }
     }
 
     private List<Integer> resolveEnsureIds(String category, AssetEnsureReqDTO body) {

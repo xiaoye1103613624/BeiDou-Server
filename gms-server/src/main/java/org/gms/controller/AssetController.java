@@ -6,12 +6,14 @@ import lombok.AllArgsConstructor;
 import org.gms.constants.api.ApiConstant;
 import org.gms.model.dto.AssetEnsureReqDTO;
 import org.gms.model.dto.AssetEnsureRtnDTO;
+import org.gms.model.dto.AssetEnsureSubmitDTO;
 import org.gms.model.dto.AssetInfoRtnDTO;
 import org.gms.model.dto.IconCacheReqDTO;
 import org.gms.model.dto.IconCacheRtnDTO;
 import org.gms.model.dto.IconResolveRtnDTO;
 import org.gms.model.dto.ResultBody;
 import org.gms.model.dto.SubmitBody;
+import org.gms.service.AssetAsyncService;
 import org.gms.service.AssetService;
 import org.gms.util.I18nUtil;
 import org.gms.util.RequireUtil;
@@ -26,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Unified game-asset resolve/ensure API. Prefer this over feature-specific icon sync.
@@ -35,6 +38,7 @@ import java.util.List;
 @RequestMapping("/asset")
 public class AssetController {
     private final AssetService assetService;
+    private final AssetAsyncService assetAsyncService;
 
     @Tag(name = "/asset/" + ApiConstant.LATEST)
     @Operation(summary = "资源中心说明：落盘目录、Provider、客户端路径")
@@ -64,21 +68,37 @@ public class AssetController {
     }
 
     @Tag(name = "/asset/" + ApiConstant.LATEST)
-    @Operation(summary = "批量确保图标落入 game-assets（补齐缺失或强制刷新）")
+    @Operation(summary = "提交批量补齐任务（异步，立即返回 taskId；进度走 status 接口）")
     @PostMapping("/" + ApiConstant.LATEST + "/ensure")
-    public ResultBody<AssetEnsureRtnDTO> ensure(@RequestBody SubmitBody<AssetEnsureReqDTO> request) {
+    public ResultBody<AssetEnsureSubmitDTO> ensure(@RequestBody SubmitBody<AssetEnsureReqDTO> request) {
         AssetEnsureReqDTO body = request.getData();
         RequireUtil.requireNotNull(body, I18nUtil.getExceptionMessage("PARAMETER_SHOULD_NOT_NULL", "data"));
-        return ResultBody.success(request, assetService.ensure(body));
+        String taskId = assetAsyncService.submit(body);
+        return ResultBody.success(request, AssetEnsureSubmitDTO.builder().taskId(taskId).build());
     }
 
     @Tag(name = "/asset/" + ApiConstant.LATEST)
-    @Operation(summary = "仅补齐缺失图标（force=false 的 ensure 别名）")
+    @Operation(summary = "提交仅补齐缺失任务（force=false 的 ensure 别名）")
     @PostMapping("/" + ApiConstant.LATEST + "/ensureMissing")
-    public ResultBody<AssetEnsureRtnDTO> ensureMissing(@RequestBody SubmitBody<AssetEnsureReqDTO> request) {
+    public ResultBody<AssetEnsureSubmitDTO> ensureMissing(@RequestBody SubmitBody<AssetEnsureReqDTO> request) {
         AssetEnsureReqDTO body = request.getData() == null ? new AssetEnsureReqDTO() : request.getData();
         body.setForce(false);
-        return ResultBody.success(request, assetService.ensure(body));
+        String taskId = assetAsyncService.submit(body);
+        return ResultBody.success(request, AssetEnsureSubmitDTO.builder().taskId(taskId).build());
+    }
+
+    @Tag(name = "/asset/" + ApiConstant.LATEST)
+    @Operation(summary = "查询批量补齐任务进度与结果")
+    @GetMapping("/" + ApiConstant.LATEST + "/ensure/status/{taskId}")
+    public ResultBody<Map<String, Object>> ensureStatus(@PathVariable("taskId") String taskId) {
+        return assetAsyncService.status(taskId)
+                .map(ResultBody::success)
+                .orElseGet(() -> {
+                    ResultBody<Map<String, Object>> rb = ResultBody.success();
+                    rb.setCode(-1);
+                    rb.setMessage("未知任务 taskId=" + taskId);
+                    return rb;
+                });
     }
 
     @Tag(name = "/asset/" + ApiConstant.LATEST)

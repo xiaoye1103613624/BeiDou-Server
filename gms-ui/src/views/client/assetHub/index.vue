@@ -37,31 +37,21 @@
       </a-space>
     </ProCard>
 
-    <!-- 客户端路径：全局唯一维护入口，所有同步默认使用 -->
+    <!-- 客户端路径：只读展示；唯一维护入口在「客户端路径」页 -->
     <ProCard :title="$t('clientAssetHub.section.path')" class="mt-card" soft>
       <a-alert type="info" class="mb-alert">
-        {{ $t('clientAssetHub.path.hint') }}
+        {{ $t('clientAssetHub.path.readonlyHint') }}
       </a-alert>
       <a-descriptions :column="1" size="small" bordered class="mb-alert">
         <a-descriptions-item :label="$t('clientAssetHub.path.current')">
           {{ pathInfo?.resolved || $t('clientAssetHub.info.clientPath.empty') }}
         </a-descriptions-item>
       </a-descriptions>
-      <a-form :model="pathForm" layout="inline" class="bd-page-toolbar">
-        <a-form-item>
-          <a-input
-            v-model="pathForm.path"
-            :placeholder="$t('clientAssetHub.path.current')"
-            style="width: 420px"
-            allow-clear
-          />
-        </a-form-item>
-        <a-form-item>
-          <a-button type="primary" :loading="pathSaving" @click="savePath">
-            {{ $t('clientAssetHub.path.edit') }}
-          </a-button>
-        </a-form-item>
-      </a-form>
+      <a-space class="bd-page-toolbar">
+        <a-button type="outline" @click="goClientPath">
+          {{ $t('clientAssetHub.path.goEdit') }}
+        </a-button>
+      </a-space>
     </ProCard>
 
     <!-- 资源类型视图：规范 / 客户端目录 / 业务，define same physical store -->
@@ -241,19 +231,22 @@
   import {
     ensureAssets,
     getAssetInfo,
+    getEnsureStatus,
     type AssetInfoResult,
+    type AssetEnsureStatusResult,
   } from '@/api/asset';
   import {
     getResourceCategories,
     getResourceInfo,
     getResourcePath,
-    setResourcePath,
     describeResource,
     type ResourceCategoryView,
     type ResourceDescribeResult,
   } from '@/api/resource';
+  import { useRouter } from 'vue-router';
 
   const { t } = useI18n();
+  const router = useRouter();
 
   const info = ref<AssetInfoResult | null>(null);
   const infoLoading = ref(false);
@@ -262,8 +255,6 @@
   const lastSummary = ref('');
 
   const pathInfo = ref<Record<string, unknown> | null>(null);
-  const pathForm = reactive({ path: '' });
-  const pathSaving = ref(false);
 
   const viewMode = ref<'canonical' | 'client' | 'business'>('canonical');
   const categoryRows = ref<ResourceCategoryView[]>([]);
@@ -320,11 +311,7 @@
     try {
       const res = await getAssetInfo();
       info.value = res.data as unknown as AssetInfoResult;
-      const r = await getResourceInfo();
-      const ri = r.data as unknown as Record<string, unknown>;
-      if (ri.clientDataPath) {
-        pathForm.path = String(ri.clientDataPath);
-      }
+      await getResourceInfo();
     } catch {
       info.value = null;
     } finally {
@@ -336,26 +323,13 @@
     try {
       const res = await getResourcePath();
       pathInfo.value = res.data as unknown as Record<string, unknown>;
-      const resolved = pathInfo.value?.resolved;
-      if (resolved) {
-        pathForm.path = String(resolved);
-      }
     } catch {
       pathInfo.value = null;
     }
   };
 
-  const savePath = async () => {
-    pathSaving.value = true;
-    try {
-      await setResourcePath(pathForm.path.trim());
-      Message.success(t('clientAssetHub.path.saved'));
-      await Promise.all([loadPath(), reloadInfo()]);
-    } catch {
-      Message.error(t('clientAssetHub.msg.fail'));
-    } finally {
-      pathSaving.value = false;
-    }
+  const goClientPath = () => {
+    router.push({ name: 'ClientPath' });
   };
 
   const loadCategories = async () => {
@@ -401,7 +375,7 @@
       onOk: async () => {
         const loadingRef = force ? ensuringForce : ensuringMissing;
         loadingRef.value = true;
-        lastSummary.value = '';
+        lastSummary.value = t('clientAssetHub.task.submitted');
         try {
           const res = await ensureAssets({
             category: form.category,
@@ -411,24 +385,42 @@
             limit: !hasRange && form.fromCatalog ? form.limit : undefined,
             force,
           });
-          const data = res.data as unknown as {
-            requested: number;
-            cached: number;
-            skipped: number;
-            failed: number;
-            iconUrlBackfilled?: number;
-            durationMs: number;
-          };
-          lastSummary.value = t('clientAssetHub.summary', {
-            requested: data.requested ?? 0,
-            cached: data.cached ?? 0,
-            skipped: data.skipped ?? 0,
-            failed: data.failed ?? 0,
-            backfilled: data.iconUrlBackfilled ?? 0,
-            seconds: Math.round((data.durationMs ?? 0) / 1000),
-          });
-          Message.success(t('clientAssetHub.msg.done'));
-          await reloadInfo();
+          const taskId = (res.data as unknown as { taskId: string }).taskId;
+          if (!taskId) {
+            throw new Error('no taskId');
+          }
+          // 轮询任务进度，完成/失败后展示汇总。
+          for (;;) {
+            await new Promise((r) => setTimeout(r, 1500));
+            const s = await getEnsureStatus(taskId);
+            const st = s.data as unknown as AssetEnsureStatusResult;
+            if (st.status === 'RUNNING') {
+              lastSummary.value = t('clientAssetHub.task.running', {
+                done: st.done ?? 0,
+                total: st.total ?? 0,
+              });
+              continue;
+            }
+            if (st.status === 'FAILED') {
+              lastSummary.value = t('clientAssetHub.task.failed', { message: st.message || '' });
+              Message.error(t('clientAssetHub.msg.fail'));
+              break;
+            }
+            const data = st.result;
+            if (data) {
+              lastSummary.value = t('clientAssetHub.summary', {
+                requested: data.requested ?? 0,
+                cached: data.cached ?? 0,
+                skipped: data.skipped ?? 0,
+                failed: data.failed ?? 0,
+                backfilled: data.iconUrlBackfilled ?? 0,
+                seconds: Math.round((data.durationMs ?? 0) / 1000),
+              });
+              Message.success(t('clientAssetHub.msg.done'));
+              await reloadInfo();
+            }
+            break;
+          }
         } catch {
           Message.error(t('clientAssetHub.msg.fail'));
         } finally {

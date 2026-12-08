@@ -1,0 +1,15 @@
+{
+  "note": "orange-wz MCP 实测 2026-12-07：9300572/78/81 的 info.link 指向基怪，基怪顶层节点如下；stand/0、fly/0 均为 CANVAS_PROPERTY。",
+  "GMS IV": "TSPHKw==",
+  "key": "128B DEFAULT_KEY (tools/_gms_key_128.b64)",
+  "linkTargets": {
+    "8800009": ["info", "regen", "stand", "attack1", "attack2", "hit1", "die1"],
+    "6400003": ["info", "fly", "attack1", "hit1", "die1"],
+    "8810003": ["info", "stand", "attack1", "attack2", "attack3", "skill1", "skill2", "skill3", "hit1", "die1"]
+  },
+  "canvas": {
+    "8800009": "stand/0 = CANVAS_PROPERTY",
+    "6400003": "fly/0 = CANVAS_PROPERTY",
+    "8810003": "stand/0 = CANVAS_PROPERTY"
+  }
+}

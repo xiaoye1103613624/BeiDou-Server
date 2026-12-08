@@ -2,7 +2,7 @@ export default {
   'clientAssetHub.page.desc':
     '统一将图标补齐到服务端 static/game-assets。各业务页只展示本地资源，不再各自拉图。',
   'clientAssetHub.hint':
-    '解析顺序：本地 game-assets → 客户端旁已有 PNG → maplestory.io → 小册子镜像。功能菜单里的图标同步已收敛到本页。',
+    '解析顺序：本地 game-assets → 客户端 .img/icon 提图（item/skill/mob/npc） → maplestory.io → 小册子镜像。map/quest 客户端无图标，仅走远程。功能菜单里的图标同步已收敛到本页。',
   'clientAssetHub.info.root': '落盘目录',
   'clientAssetHub.info.clientPath': '客户端 Data',
   'clientAssetHub.info.clientPath.empty': '未配置（可到「客户端路径」设置）',
@@ -23,17 +23,19 @@ export default {
     '仅为本地缺失的 ID 下载并写入 game-assets？',
   'clientAssetHub.ensureForce.confirm': '强制覆盖本地 PNG 并重新拉取？',
   'clientAssetHub.ensure.hint':
-    '大范围补齐可能较慢；请先配置客户端路径（可选）并保持网络可用。',
+    '大范围补齐改为后台任务：提交后立即返回，本页轮询进度，不再阻塞浏览器。本地 .img 提图优先，远程仅作兜底。',
+  'clientAssetHub.task.submitted': '任务已提交，等待处理…',
+  'clientAssetHub.task.running': '处理中：{done} / {total}',
+  'clientAssetHub.task.failed': '任务失败：{message}',
   'clientAssetHub.msg.needTarget': '请勾选「从新商城商品表」或填写 ID 区间',
   'clientAssetHub.msg.done': '资源同步完成',
   'clientAssetHub.msg.fail': '资源同步失败',
   'clientAssetHub.summary':
     '请求 {requested} · 写入 {cached} · 跳过 {skipped}(已有) · 失败 {failed} · URL回填 {backfilled} · {seconds}s',
   'clientAssetHub.section.path': '客户端路径（全局唯一）',
-  'clientAssetHub.path.hint': '所有同步默认使用此路径；与「客户端路径」「技改方案」页共用同一份配置。',
+  'clientAssetHub.path.readonlyHint': '此处只读展示；所有同步默认使用此路径。修改请前往「客户端路径」页（唯一维护入口）。',
   'clientAssetHub.path.current': '当前路径',
-  'clientAssetHub.path.edit': '修改路径',
-  'clientAssetHub.path.saved': '路径已保存',
+  'clientAssetHub.path.goEdit': '前往修改路径',
   'clientAssetHub.section.view': '资源分类视图',
   'clientAssetHub.view.label': '查看角度',
   'clientAssetHub.view.canonical': '规范类型',
