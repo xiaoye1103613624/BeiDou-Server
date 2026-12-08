@@ -41,7 +41,10 @@ public enum ExpeditionType {
     ARIANT1(2, 7, 20, 30, 5),
     ARIANT2(2, 7, 20, 30, 5),
     PINKBEAN(6, 30, 120, 999, 5),
-    CWKPQ(6, 30, 90, 999, 5);   // CWKPQ min-level 90, found thanks to Cato
+    CWKPQ(6, 30, 90, 999, 5),   // CWKPQ min-level 90, found thanks to Cato
+    // 2026-12-08 用户拍板新增：梦幻主题公园狮王 / 克雷塞尔（连地图移植自 20dalu 资源）
+    SCARLION(6, 30, 100, 999, 5),  // 心疤狮王 9420546，地图 551030200 阴森世界
+    KREXEL(6, 30, 100, 999, 5);    // 克雷塞尔 9420520，地图 541000300 神秘通道3
 
     private final int minSize;
     private final int maxSize;

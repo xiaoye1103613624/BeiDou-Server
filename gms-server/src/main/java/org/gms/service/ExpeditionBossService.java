@@ -32,13 +32,17 @@ public class ExpeditionBossService {
 
     /** 远征类型中文名（2026-12-08：枚举名→中文，供管理端中英对照显示）。 */
     private static final Map<String, String> TYPE_NAMES = Map.ofEntries(
-            Map.entry("BALROG_EASY", "闹钟(简单)"), Map.entry("BALROG_NORMAL", "闹钟(普通)"),
-            Map.entry("SCARGA", "巨大蝙蝠怪"), Map.entry("SHOWA", "昭和村(组队副本)"),
+            // 2026-12-08 正名：8830000系列按 WZ 名叫"蝙蝠怪/巨魔蝙蝠怪"，保持不改成闹钟
+            Map.entry("BALROG_EASY", "巨魔蝙蝠怪(简单)"), Map.entry("BALROG_NORMAL", "巨魔蝙蝠怪(普通)"),
+            Map.entry("SCARGA", "蝙蝠怪(梦幻主题公园)"),
             Map.entry("ZAKUM", "扎昆"), Map.entry("HORNTAIL", "暗黑龙王"),
             Map.entry("CHAOS_ZAKUM", "混沌扎昆"), Map.entry("CHAOS_HORNTAIL", "混沌暗黑龙王"),
+            Map.entry("PINKBEAN", "品克缤"),
+            Map.entry("SCARLION", "心疤狮王(梦幻主题公园)"), Map.entry("KREXEL", "克雷塞尔"),
+            // 以下为组队副本，仅保留名称供副本页引用，不在远征页显示
+            Map.entry("SHOWA", "昭和村(组队副本)"), Map.entry("CWKPQ", "女神塔(组队副本)"),
             Map.entry("ARIANT", "阿里安特竞技场(组队副本)"), Map.entry("ARIANT1", "阿里安特竞技场1(组队副本)"),
-            Map.entry("ARIANT2", "阿里安特竞技场2(组队副本)"),
-            Map.entry("PINKBEAN", "品克缤"), Map.entry("CWKPQ", "女神塔(组队副本)"), Map.entry("PAPULATUS", "帕普拉图斯")
+            Map.entry("ARIANT2", "阿里安特竞技场2(组队副本)"), Map.entry("PAPULATUS", "帕普拉图斯")
     );
 
     /** 2026-12-08 纠错：SHOWA/ARIANT×3/CWKPQ 实为组队副本(PQ)，借用 Expedition 框架，非远征boss。 */
@@ -53,14 +57,16 @@ public class ExpeditionBossService {
             Map.entry("SCARGA", new int[]{551030200}), Map.entry("PINKBEAN", new int[]{270050100}),
             Map.entry("CWKPQ", new int[]{610030100}), Map.entry("SHOWA", new int[]{801040100}),
             Map.entry("ARIANT", new int[]{980010000}), Map.entry("ARIANT1", new int[]{980010101}),
-            Map.entry("ARIANT2", new int[]{980010101})
+            Map.entry("ARIANT2", new int[]{980010101}),
+            Map.entry("SCARLION", new int[]{551010000}), Map.entry("KREXEL", new int[]{541000300})
     );
     private static final Map<String, String> MAP_NAMES = Map.ofEntries(
             Map.entry("105100400", "蝙蝠怪的墓地"), Map.entry("105100300", "蝙蝠怪的墓地"),
             Map.entry("280030000", "扎昆的祭台"), Map.entry("240060000", "试炼之穴Ⅰ"),
             Map.entry("551030200", "阴森世界"), Map.entry("270050100", "PB第五关"),
             Map.entry("610030100", "内瑟回廊"), Map.entry("801040100", "诡梦的终结"),
-            Map.entry("980010000", "竞技场等候室"), Map.entry("980010101", "第一次竞技场<竞技室>")
+            Map.entry("980010000", "竞技场等候室"), Map.entry("980010101", "第一次竞技场<竞技室>"),
+            Map.entry("551010000", "梦幻主题公园1"), Map.entry("541000300", "神秘通道3")
     );
 
     public static String typeName(String type) {
@@ -72,6 +78,8 @@ public class ExpeditionBossService {
     public List<Map<String, Object>> getTypes() {
         List<Map<String, Object>> out = new ArrayList<>();
         for (ExpeditionType t : ExpeditionType.values()) {
+            // 2026-12-08 分类重构：组队副本(PQ)不在远征boss页显示，两页不相交
+            if (isPartyQuest(t.name())) continue;
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("type", t.name());
             m.put("nameZh", typeName(t.name()));
@@ -98,10 +106,9 @@ public class ExpeditionBossService {
     /** 用户清单中本端未实现的远征boss（2026-12-08）：仅标注，不改本端玩法。 */
     public List<Map<String, Object>> getMissingBosses() {
         List<Map<String, Object>> out = new ArrayList<>();
+        // 2026-12-08：克雷塞尔/梦幻狮王已按20dalu资源移植为远征，从缺失清单移除
         String[][] defs = {
-                {"克雷塞尔", "新加坡BOSS，本端 v83 无对应 ExpeditionType", ""},
                 {"班·雷昂", "高版本远征boss，本端 v83 无对应 ExpeditionType", ""},
-                {"梦幻主题公园boss", "梦幻主题公园系列，本端 v83 无对应 ExpeditionType", ""},
                 {"大树(新加坡)", "新加坡BOSS，本端 v83 无对应 ExpeditionType", ""},
                 {"冰峰雪域狮王", "冰峰雪域BOSS，本端 v83 无对应 ExpeditionType", ""},
         };

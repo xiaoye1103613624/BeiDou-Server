@@ -31,9 +31,11 @@ var player;
 var em;
 const ExpeditionType = Java.type('org.gms.server.expeditions.ExpeditionType');
 var exped = ExpeditionType.SCARGA;
-var expedName = "梦幻主题公园";
-var expedBoss = "暴力熊和心疤狮王";
-var expedMap = "阴森世界";
+// 2026-12-08 修正中文翻译错配：英文原版为 Scarga / Scarlion and Targa / Spooky World
+// 原中文误译为"梦幻主题公园/暴力熊和心疤狮王"，与另一远征(心疤狮王)混淆，现按 WZ 名改正
+var expedName = "蝙蝠怪";
+var expedBoss = "蝙蝠怪(巨魔蝙蝠怪)";
+var expedMap = "蝙蝠怪的墓地";
 var expedItem = 4032246;
 
 var list = "你想要做什么？#b\r\n\r\n#L1#查看当前远征队员名单#l\r\n#L2#开始战斗！#l\r\n#L3#结束远征#l";

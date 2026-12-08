@@ -54,6 +54,7 @@ public class ExpeditionBossLog {
         ARIANT2(0, 1, false),
         PINKBEAN(1, 1, false),
         CWKPQ(0, 1, false),
+        SCARLION(2, 1, false), KREXEL(2, 1, false),  // 2026-12-08 新增：梦幻狮王/克雷塞尔远征，默认每日2次
         PAPULATUS(2, 1, false);  // PAPULATUS 原限制保留（虽不在 ExpeditionType 13 种内）
 
         private final int defaultEntries;
