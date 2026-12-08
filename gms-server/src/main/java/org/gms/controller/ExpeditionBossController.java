@@ -39,6 +39,13 @@ public class ExpeditionBossController {
     }
 
     @Tag(name = "/expeditionBoss/" + ApiConstant.LATEST)
+    @Operation(summary = "本端未实现的远征boss标注清单")
+    @GetMapping("/" + ApiConstant.LATEST + "/getMissingBosses")
+    public ResultBody<List<Map<String, Object>>> getMissingBosses() {
+        return ResultBody.success(service.getMissingBosses());
+    }
+
+    @Tag(name = "/expeditionBoss/" + ApiConstant.LATEST)
     @Operation(summary = "设置远征每日次数（0=不限，热更）")
     @PostMapping("/" + ApiConstant.LATEST + "/setDailyLimit")
     public ResultBody<Boolean> setDailyLimit(@RequestBody SubmitBody<Map<String, Object>> request) {

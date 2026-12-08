@@ -4,6 +4,9 @@ import axios from 'axios';
 export interface ExpeditionTypeVO {
   type: string;
   nameZh: string;
+  group: 'BOSS' | 'PQ';
+  mapId?: number | null;
+  mapName?: string;
   minSize: number;
   maxSize: number;
   minLevel: number;
@@ -86,6 +89,9 @@ export interface StatRow {
 
 export function getExpeditionTypes() {
   return axios.get<ExpeditionTypeVO[]>('/expeditionBoss/v1/getTypes');
+}
+export function getMissingExpeditionBosses() {
+  return axios.get<Array<{ name: string; note: string; mobId: string }>>('/expeditionBoss/v1/getMissingBosses');
 }
 export function setExpeditionDailyLimit(data: { type: string; limit: number }) {
   return axios.post('/expeditionBoss/v1/setDailyLimit', data);

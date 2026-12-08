@@ -6,7 +6,16 @@
         <!-- 类型配置 -->
         <a-tab-pane key="types" :title="$t('exp.tab.types')">
           <a-table :columns="typeColumns" :data="types" :loading="typeLoading" row-key="type" size="small" :pagination="false">
-            <template #type="{ record }">{{ typeLabel(record.type) }}</template>
+            <template #type="{ record }">
+              <a-space :size="4">
+                <a-tag :color="record.group === 'PQ' ? 'orange' : 'blue'">{{ record.group === 'PQ' ? '组队副本' : '远征Boss' }}</a-tag>
+                <span>{{ typeLabel(record.type) }}</span>
+              </a-space>
+            </template>
+            <template #map="{ record }">
+              <span v-if="record.mapId">{{ record.mapId }}（{{ record.mapName || '-' }}）</span>
+              <span v-else class="ch-detail">-</span>
+            </template>
             <template #dailyLimit="{ record }">
               <a-space>
                 <a-input-number v-model="limitDrafts[record.type]" :min="0" :max="99" size="small" style="width: 80px" />
@@ -14,6 +23,10 @@
               </a-space>
             </template>
           </a-table>
+          <div class="missing-bosses" v-if="missingBosses.length">
+            <h4>{{ $t('exp.missing.title') }}</h4>
+            <a-tag v-for="b in missingBosses" :key="b.name" color="gray">{{ b.name }}（{{ b.note }}）</a-tag>
+          </div>
         </a-tab-pane>
 
         <!-- 已用次数 -->
@@ -142,7 +155,7 @@ import type { TableColumnData } from '@arco-design/web-vue/es/table/interface';
 import { useI18n } from 'vue-i18n';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
 import {
-  getExpeditionTypes, setExpeditionDailyLimit, getExpeditionUsage, resetExpeditionUsage,
+  getExpeditionTypes, getMissingExpeditionBosses, setExpeditionDailyLimit, getExpeditionUsage, resetExpeditionUsage,
   getExpeditionKillLog, getExpeditionEvents, getExpeditionOps, getExpeditionStats,
   type ExpeditionTypeVO, type UsageRow, type KillRow, type EventRow, type OpRow, type StatRow, type Participant,
 } from '@/api/expeditionBoss';
@@ -170,6 +183,7 @@ const ParticipantsCell = defineComponent({
 });
 
 const types = ref<ExpeditionTypeVO[]>([]);
+const missingBosses = ref<Array<{ name: string; note: string; mobId: string }>>([]);
 const limitDrafts = reactive<Record<string, number>>({});
 const typeLoading = ref(false);
 const usage = ref<Array<UsageRow & { key: string }>>([]);
@@ -186,7 +200,8 @@ const killFilter = reactive<{ expeditionType?: string; bossName?: string; leader
 const eventFilter = reactive<{ expeditionType?: string; characterName?: string; eventType?: string }>({});
 
 const typeColumns: TableColumnData[] = [
-  { title: $t('exp.col.type'), slotName: 'type', width: 200 },
+  { title: $t('exp.col.type'), slotName: 'type', width: 240 },
+  { title: $t('exp.col.map'), slotName: 'map', width: 200 },
   { title: $t('exp.col.size'), dataIndex: 'maxSize', width: 90 },
   { title: $t('exp.col.level'), dataIndex: 'minLevel', width: 90 },
   { title: $t('exp.col.regMinutes'), dataIndex: 'registrationMinutes', width: 100 },
@@ -279,6 +294,7 @@ async function loadTypes() {
     const res = await getExpeditionTypes();
     types.value = (res.data || []) as ExpeditionTypeVO[];
     types.value.forEach((t) => { limitDrafts[t.type] = t.dailyLimit; });
+    try { missingBosses.value = (await getMissingExpeditionBosses()).data || []; } catch (e) { /* 标注非关键 */ }
   } catch (e) { Message.error($t('exp.msg.fail')); }
   finally { typeLoading.value = false; }
 }
@@ -356,4 +372,6 @@ export default { name: 'ExpeditionBoss' };
 .container { padding: 0; }
 .general-card { min-height: 600px; }
 .participant-list { display: flex; flex-wrap: wrap; gap: 4px; }
+.missing-bosses { margin-top: 16px; }
+.missing-bosses h4 { margin-bottom: 8px; font-size: 13px; }
 </style>

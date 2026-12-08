@@ -19,14 +19,17 @@ import dailyCheckinConfig from '@/views/game/dailyCheckinConfig/locale/zh-CN';
 import dailyGiftConfig from '@/views/game/dailyGiftConfig/locale/zh-CN';
 import wildBoss from '@/views/game/wildBoss/locale/zh-CN';
 import expeditionBoss from '@/views/game/expeditionBoss/locale/zh-CN';
+import partyQuest from '@/views/game/partyQuest/locale/zh-CN';
 import lowCodeScript from '@/views/game/lowCodeScript/locale/zh-CN';
 import sideMenu from '@/views/game/sideMenu/locale/zh-CN';
 import clientPath from '@/views/client/path/locale/zh-CN';
 import clientWindowCashShopSync from '@/views/client/windowCashShopSync/locale/zh-CN';
 import clientAssetHub from '@/views/client/assetHub/locale/zh-CN';
+import sponsor from '@/views/game/sponsor/locale/zh-CN';
 import baseConfig from './zh-CN/base';
 
 export default {
+  ...sponsor,
   'menu.game.sponsor': '赞助档位',
   'menu.game.giftBag': '礼包管理',
   'menu.game.cdk': 'CDK管理',
@@ -161,6 +164,7 @@ export default {
   ...dailyGiftConfig,
   ...wildBoss,
   ...expeditionBoss,
+  ...partyQuest,
   ...weatherElement,
   ...lowCodeScript,
   ...sideMenu,

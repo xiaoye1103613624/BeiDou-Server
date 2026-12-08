@@ -19,14 +19,17 @@ import dailyCheckinConfig from '@/views/game/dailyCheckinConfig/locale/en-US';
 import dailyGiftConfig from '@/views/game/dailyGiftConfig/locale/en-US';
 import wildBoss from '@/views/game/wildBoss/locale/en-US';
 import expeditionBoss from '@/views/game/expeditionBoss/locale/en-US';
+import partyQuest from '@/views/game/partyQuest/locale/en-US';
 import lowCodeScript from '@/views/game/lowCodeScript/locale/en-US';
 import sideMenu from '@/views/game/sideMenu/locale/en-US';
 import clientPath from '@/views/client/path/locale/en-US';
 import clientWindowCashShopSync from '@/views/client/windowCashShopSync/locale/en-US';
 import clientAssetHub from '@/views/client/assetHub/locale/en-US';
+import sponsor from '@/views/game/sponsor/locale/en-US';
 import base from './en-US/base';
 
 export default {
+  ...sponsor,
   'menu.game.sponsor': 'Sponsor Tiers',
   'menu.game.giftBag': 'Gift Bags',
   'menu.game.cdk': 'CDK Codes',
@@ -158,6 +161,7 @@ export default {
   ...dailyGiftConfig,
   ...wildBoss,
   ...expeditionBoss,
+  ...partyQuest,
   ...weatherElement,
   ...lowCodeScript,
   ...sideMenu,

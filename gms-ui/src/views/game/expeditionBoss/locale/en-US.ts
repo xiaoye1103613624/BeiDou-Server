@@ -53,4 +53,7 @@ export default {
   'exp.msg.fail': 'Failed',
   'exp.col.endAt': 'End time',
 
+  'exp.col.map': 'Map ID (name)',
+  'exp.missing.title': 'Not implemented in this version (reference only)',
+
 };

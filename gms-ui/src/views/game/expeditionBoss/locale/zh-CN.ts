@@ -53,4 +53,7 @@ export default {
   'exp.msg.fail': '操作失败',
   'exp.col.endAt': '结束时间',
 
+  'exp.col.map': '地图ID(名称)',
+  'exp.missing.title': '本端未实现的远征boss(标注)',
+
 };

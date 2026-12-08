@@ -32,17 +32,41 @@ public class ExpeditionBossService {
 
     /** 远征类型中文名（2026-12-08：枚举名→中文，供管理端中英对照显示）。 */
     private static final Map<String, String> TYPE_NAMES = Map.ofEntries(
-            Map.entry("BALROG_EASY", "炎魔(简单)"), Map.entry("BALROG_NORMAL", "炎魔(普通)"),
-            Map.entry("SCARGA", "巨大蝙蝠怪"), Map.entry("SHOWA", "昭和村"),
+            Map.entry("BALROG_EASY", "闹钟(简单)"), Map.entry("BALROG_NORMAL", "闹钟(普通)"),
+            Map.entry("SCARGA", "巨大蝙蝠怪"), Map.entry("SHOWA", "昭和村(组队副本)"),
             Map.entry("ZAKUM", "扎昆"), Map.entry("HORNTAIL", "暗黑龙王"),
             Map.entry("CHAOS_ZAKUM", "混沌扎昆"), Map.entry("CHAOS_HORNTAIL", "混沌暗黑龙王"),
-            Map.entry("ARIANT", "阿里安特"), Map.entry("ARIANT1", "阿里安特1"), Map.entry("ARIANT2", "阿里安特2"),
-            Map.entry("PINKBEAN", "品克缤"), Map.entry("CWKPQ", "女神塔"), Map.entry("PAPULATUS", "帕普拉图斯")
+            Map.entry("ARIANT", "阿里安特竞技场(组队副本)"), Map.entry("ARIANT1", "阿里安特竞技场1(组队副本)"),
+            Map.entry("ARIANT2", "阿里安特竞技场2(组队副本)"),
+            Map.entry("PINKBEAN", "品克缤"), Map.entry("CWKPQ", "女神塔(组队副本)"), Map.entry("PAPULATUS", "帕普拉图斯")
+    );
+
+    /** 2026-12-08 纠错：SHOWA/ARIANT×3/CWKPQ 实为组队副本(PQ)，借用 Expedition 框架，非远征boss。 */
+    private static final java.util.Set<String> PQ_TYPES = java.util.Set.of(
+            "SHOWA", "ARIANT", "ARIANT1", "ARIANT2", "CWKPQ");
+
+    /** 远征/副本 boss 房间地图（来自 scripts/event/<X>Battle.js 的 entryMap；WZ 中文地图名）。 */
+    private static final Map<String, int[]> TYPE_MAP = Map.ofEntries(
+            Map.entry("BALROG_EASY", new int[]{105100400}), Map.entry("BALROG_NORMAL", new int[]{105100300}),
+            Map.entry("ZAKUM", new int[]{280030000}), Map.entry("CHAOS_ZAKUM", new int[]{280030000}),
+            Map.entry("HORNTAIL", new int[]{240060000}), Map.entry("CHAOS_HORNTAIL", new int[]{240060000}),
+            Map.entry("SCARGA", new int[]{551030200}), Map.entry("PINKBEAN", new int[]{270050100}),
+            Map.entry("CWKPQ", new int[]{610030100}), Map.entry("SHOWA", new int[]{801040100}),
+            Map.entry("ARIANT", new int[]{980010000}), Map.entry("ARIANT1", new int[]{980010101}),
+            Map.entry("ARIANT2", new int[]{980010101})
+    );
+    private static final Map<String, String> MAP_NAMES = Map.ofEntries(
+            Map.entry("105100400", "蝙蝠怪的墓地"), Map.entry("105100300", "蝙蝠怪的墓地"),
+            Map.entry("280030000", "扎昆的祭台"), Map.entry("240060000", "试炼之穴Ⅰ"),
+            Map.entry("551030200", "阴森世界"), Map.entry("270050100", "PB第五关"),
+            Map.entry("610030100", "内瑟回廊"), Map.entry("801040100", "诡梦的终结"),
+            Map.entry("980010000", "竞技场等候室"), Map.entry("980010101", "第一次竞技场<竞技室>")
     );
 
     public static String typeName(String type) {
         return type == null ? "" : TYPE_NAMES.getOrDefault(type, type);
     }
+    public static boolean isPartyQuest(String type) { return PQ_TYPES.contains(type); }
 
     /** 13 种远征类型 + 每日次数配置。 */
     public List<Map<String, Object>> getTypes() {
@@ -51,6 +75,10 @@ public class ExpeditionBossService {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("type", t.name());
             m.put("nameZh", typeName(t.name()));
+            m.put("group", isPartyQuest(t.name()) ? "PQ" : "BOSS");
+            int[] mid = TYPE_MAP.get(t.name());
+            m.put("mapId", mid == null || mid.length == 0 ? null : mid[0]);
+            m.put("mapName", mid == null || mid.length == 0 ? "" : MAP_NAMES.getOrDefault(String.valueOf(mid[0]), ""));
             m.put("minSize", t.getMinSize());
             m.put("maxSize", t.getMaxSize());
             m.put("minLevel", t.getMinLevel());
@@ -62,6 +90,24 @@ public class ExpeditionBossService {
                 limit = e.entries();
             } catch (Exception ignored) { }
             m.put("dailyLimit", limit);
+            out.add(m);
+        }
+        return out;
+    }
+
+    /** 用户清单中本端未实现的远征boss（2026-12-08）：仅标注，不改本端玩法。 */
+    public List<Map<String, Object>> getMissingBosses() {
+        List<Map<String, Object>> out = new ArrayList<>();
+        String[][] defs = {
+                {"克雷塞尔", "新加坡BOSS，本端 v83 无对应 ExpeditionType", ""},
+                {"班·雷昂", "高版本远征boss，本端 v83 无对应 ExpeditionType", ""},
+                {"梦幻主题公园boss", "梦幻主题公园系列，本端 v83 无对应 ExpeditionType", ""},
+                {"大树(新加坡)", "新加坡BOSS，本端 v83 无对应 ExpeditionType", ""},
+                {"冰峰雪域狮王", "冰峰雪域BOSS，本端 v83 无对应 ExpeditionType", ""},
+        };
+        for (String[] d : defs) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("name", d[0]); m.put("note", d[1]); m.put("mobId", d[2]);
             out.add(m);
         }
         return out;

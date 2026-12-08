@@ -227,6 +227,17 @@ const GAME: AppRouteRecordRaw = {
       },
     },
     {
+      path: 'partyQuest',
+      name: 'partyQuest',
+      component: () => import('@/views/game/partyQuest/index.vue'),
+      meta: {
+        locale: 'menu.game.partyQuest',
+        requiresAuth: true,
+        roles: ['admin'],
+        icon: 'icon-apps',
+      },
+    },
+    {
       path: 'sponsorTiers',
       name: 'SponsorTiers',
       component: () => import('@/views/game/sponsor/index.vue'),

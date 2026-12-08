@@ -212,9 +212,14 @@ public class Expedition {
         // 2026-12-08：远征事件审计——每个在线成员记录 JOIN（进入远征）
         int w = startMap.getWorldServer().getId();
         int ch = startMap.getChannelServer().getId();
+        boolean isPQ = org.gms.service.ExpeditionBossService.isPartyQuest(type.name());
         for (Character chr : getActiveMembers()) {
             ExpeditionEventStore.logEvent(w, ch, type.name(), chr.getId(), chr.getName(),
                     ExpeditionEventStore.EV_JOIN, "expedition start, leader=" + leader.getName());
+            // 2026-12-08：借 Expedition 框架的 5 个组队副本(PQ)也写 PQ 进入审计
+            if (isPQ) {
+                org.gms.service.PartyQuestService.logVisit(w, ch, type.name(), chr.getId(), chr.getName(), "ENTER", 0, "PQ start via Expedition");
+            }
         }
         Server.getInstance().broadcastGMMessage(startMap.getWorld(), PacketCreator.serverNotice(6, I18nUtil.getMessage("Expedition.start.message2", type.toString(), leader.getName())));
     }
@@ -389,6 +394,12 @@ public class Expedition {
                     damage.size(), active.size(),
                     chr == null ? null : chr.getId(), killerName,
                     mvpCid == 0 ? null : mvpCid, mvpName, mvpDamage, totalDamage, detail));
+            // 2026-12-08：借 Expedition 框架的 PQ 完成审计（COMPLETE，耗时=本次远征时长）
+            if (org.gms.service.ExpeditionBossService.isPartyQuest(type.name())) {
+                org.gms.service.PartyQuestService.logVisit(startMap.getWorldServer().getId(), startMap.getChannelServer().getId(),
+                        type.name(), chr == null ? (leaderChr == null ? 0 : leaderChr.getId()) : chr.getId(),
+                        chr == null ? leaderName : killerName, "COMPLETE", durationMs, "boss=" + mob.getId());
+            }
             // 2026-12-08：远征事件审计——击杀事件（队长+击杀者）
             ExpeditionEventStore.logEvent(startMap.getWorldServer().getId(), startMap.getChannelServer().getId(),
                     type.name(), chr == null ? (leaderChr == null ? 0 : leaderChr.getId()) : chr.getId(),
