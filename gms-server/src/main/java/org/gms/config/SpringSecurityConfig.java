@@ -71,6 +71,8 @@ public class SpringSecurityConfig {
                         .requestMatchers("/v3/api-docs/**").permitAll()
                         // 允许访问前端web
                         .requestMatchers("/", "/static/**", "/index.html", "/assets/**").permitAll()
+                        // 2026-12-07 Boss 图标：静态图标与图标解析接口免鉴权（img 标签无法携带 JWT）
+                        .requestMatchers("/game-assets/**", "/icon/**").permitAll()
                         .anyRequest().authenticated())
                 .authenticationProvider(authenticationProvider())
                 .addFilterBefore(authenticationJwtTokenFilter(), UsernamePasswordAuthenticationFilter.class);

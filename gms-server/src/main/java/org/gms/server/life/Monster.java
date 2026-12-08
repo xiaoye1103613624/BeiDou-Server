@@ -964,8 +964,17 @@ public class Monster extends AbstractLoadedLife {
             statiLock.unlock();
         }
 
+        // 2026-12-07 野外 Boss 管理（WildBossManager）：击杀回调扩展，带击杀者与逐玩家伤害快照。
+        // takenDamage 此刻仍完整（aggroClearDamages 只清 aggro coordinator，见 aggroClearDamages():2219），
+        // 之后 listeners.clear() 才失效。用 default 方法兼容既有 listener，不影响原 monsterKilled 链。
+        Character wildBossKiller = map != null ? map.getCharacterById(getHighestDamagerId()) : null;
+        Map<Integer, Long> wildBossDamageSnapshot = new HashMap<>();
+        for (Entry<Integer, AtomicLong> e : takenDamage.entrySet()) {
+            wildBossDamageSnapshot.put(e.getKey(), e.getValue().get());
+        }
         for (MonsterListener listener : listenersList) {
             listener.monsterKilled(getAnimationTime("die1"));
+            listener.monsterKilledBy(this, wildBossKiller, wildBossDamageSnapshot);
         }
 
         statiLock.lock();
@@ -1026,6 +1035,18 @@ public class Monster extends AbstractLoadedLife {
         }
 
         return curId;
+    }
+
+    /**
+     * 2026-12-07 远征 Boss 审计：返回本次击杀各玩家真实伤害快照（cid → damage）。
+     * 供 Expedition.monsterKilled 在 eim 回调点（distributeExperience 内，takenDamage 尚未清空时）读取。
+     */
+    public Map<Integer, Long> getTakenDamageSnapshot() {
+        Map<Integer, Long> snapshot = new HashMap<>();
+        for (Entry<Integer, AtomicLong> e : takenDamage.entrySet()) {
+            snapshot.put(e.getKey(), e.getValue().get());
+        }
+        return snapshot;
     }
 
     public boolean isAlive() {

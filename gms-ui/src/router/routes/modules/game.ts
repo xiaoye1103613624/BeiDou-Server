@@ -204,13 +204,53 @@ const GAME: AppRouteRecordRaw = {
         roles: ['admin'],
       },
     },
-  ],
+    {
+      path: 'wildBoss',
+      name: 'wildBoss',
+      component: () => import('@/views/game/wildBoss/index.vue'),
+      meta: {
+        locale: 'menu.game.wildBoss',
+        requiresAuth: true,
+        roles: ['admin'],
+        icon: 'icon-thunderbolt',
+      },
+    },
+    {
+      path: 'expeditionBoss',
+      name: 'expeditionBoss',
+      component: () => import('@/views/game/expeditionBoss/index.vue'),
+      meta: {
+        locale: 'menu.game.expeditionBoss',
+        requiresAuth: true,
+        roles: ['admin'],
+        icon: 'icon-dice',
+      },
+    },
     {
       path: 'sponsorTiers',
       name: 'SponsorTiers',
       component: () => import('@/views/game/sponsor/index.vue'),
       meta: { locale: 'menu.game.sponsor', requiresAuth: true, roles: ['admin'] },
     },
+    {
+      path: 'giftBag',
+      name: 'GiftBagAdmin',
+      component: () => import('@/views/game/giftBag/index.vue'),
+      meta: { locale: 'menu.game.giftBag', requiresAuth: true, roles: ['admin'] },
+    },
+    {
+      path: 'cdk',
+      name: 'CdkAdmin',
+      component: () => import('@/views/game/cdk/index.vue'),
+      meta: { locale: 'menu.game.cdk', requiresAuth: true, roles: ['admin'] },
+    },
+    {
+      path: 'sponsorList',
+      name: 'SponsorList',
+      component: () => import('@/views/game/sponsorList/index.vue'),
+      meta: { locale: 'menu.game.sponsorList', requiresAuth: true, roles: ['admin'] },
+    },
+  ],
 };
 
 export default GAME;

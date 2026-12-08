@@ -48,6 +48,7 @@ import org.gms.server.expeditions.ExpeditionType;
 import org.gms.server.maps.HiredMerchant;
 import org.gms.server.maps.MapManager;
 import org.gms.server.maps.MapleMap;
+import org.gms.server.wildboss.WildBossScriptNames;
 import org.gms.server.maps.MiniDungeon;
 import org.gms.server.maps.MiniDungeonInfo;
 import org.gms.util.PacketCreator;
@@ -476,6 +477,11 @@ public final class Channel {
         addEvents(scriptPath, events);
         // 再枚举语言事件，补充中文专属事件；同名事件会在 addEvents 中去重。
         addEvents(scriptLangPath, events);
+        // 2026-12-07 野外 Boss 迁移：WildBossManager 接管后，21 个 AreaBoss*.js 不再注册，
+        // 防止脚本与服务端管理器双重刷怪。AreaBossDoor1-6 是场景机关，保留旧机制。
+        if (GameConfig.getServerBoolean("use_wild_boss_manager")) {
+            events.removeIf(WildBossScriptNames::isMigrated);
+        }
         // 这里只返回事件名，真正加载脚本时仍由 AbstractScriptManager 做文件级回退。
         return events.toArray(new String[0]);
     }

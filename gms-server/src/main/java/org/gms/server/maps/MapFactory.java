@@ -126,10 +126,14 @@ public class MapFactory {
                 mobRespawnRate = 1;
             }
 
+            // 2026-12-07 野外 Boss 统一管理：被 WildBossManager 接管的 mobId 不再注册 WZ mobTime 刷怪点，
+            // 防止 RespawnTask 与管理器双重刷怪。仍保留 addAllMonsterSpawn 供地图 reset 使用。
+            boolean managedByWildBoss = GameConfig.getServerBoolean("use_wild_boss_manager")
+                    && org.gms.server.wildboss.WildBossDefinitions.isManagedMob(id);
             for (int i = 0; i < mobRespawnRate; i++) {
                 if (mobTime == -1) { //does not respawn, force spawn once
                     map.spawnMonster(monster);
-                } else {
+                } else if (!managedByWildBoss) {
                     map.addMonsterSpawn(monster, mobTime, team);
                 }
             }
@@ -146,6 +150,10 @@ public class MapFactory {
 
         String mapName = getMapName(mapid);
         Data mapData = mapSource.getData(mapName);    // source.getData issue with giving nulls in rare ocasions found thanks to MedicOP
+        // 2026-12-06: mapData为null时抛受控异常,避免裸NPE在exceptionCaught二次抛出。
+        if (mapData == null) {
+            throw new IllegalStateException("Map data missing for mapid=" + mapid + " name=" + mapName);
+        }
         Data infoData = mapData.getChildByPath("info");
 
         String link = DataTool.getString(infoData.getChildByPath("link"), "");

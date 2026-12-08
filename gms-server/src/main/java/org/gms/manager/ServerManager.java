@@ -37,6 +37,12 @@ public class ServerManager implements ApplicationContextAware, ApplicationRunner
     public void run(ApplicationArguments args) throws Exception {
         Server.getInstance().init();
 
+        // 2026-12-07 野外 Boss 统一管理：世界/频道就绪后初始化每频道调度（迁移自 AreaBoss*.js）。
+        // 迁移开关 use_wild_boss_manager=false 时内部跳过，回退到原脚本机制。
+        org.gms.server.wildboss.WildBossManager wildBossManager =
+                applicationContext.getBean(org.gms.server.wildboss.WildBossManager.class);
+        wildBossManager.init();
+
         // 2026-11-21 窗口商城（S10 移植）：以 xy_cashshop_* 表为唯一权威，启动加载内存目录。
         // 放在 Server.init() 之后——此时 Spring 上下文与 PlayerStorage 已就绪，
         // CashShopCatalog.load() 内部通过 ServerManager.getApplicationContext() 取 WindowCashShopService。
@@ -84,6 +90,13 @@ public class ServerManager implements ApplicationContextAware, ApplicationRunner
 
     @Override
     public void destroy() throws Exception {
+        try {
+            org.gms.server.wildboss.WildBossManager wildBossManager =
+                    applicationContext.getBean(org.gms.server.wildboss.WildBossManager.class);
+            wildBossManager.shutdown();
+        } catch (Exception e) {
+            log.warn("[WildBoss] shutdown failed", e);
+        }
         Server.getInstance().shutdownInternal(false);
     }
 }
