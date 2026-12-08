@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.Map;
 
-/** 组队副本(PQ)完整信息管理 REST（2026-12-08）。 */
+/** 组队副本(PQ)链路管理 REST（2026-12-08 重构：一条=一个完整副本链路）。 */
 @RestController
 @AllArgsConstructor
 @RequestMapping("/partyQuest")
@@ -30,58 +30,32 @@ public class PartyQuestController {
     }
 
     @Tag(name = "/partyQuest/" + ApiConstant.LATEST)
-    @Operation(summary = "PQ类型列表（中文名/地图/每日次数/开关）")
-    @GetMapping("/" + ApiConstant.LATEST + "/getTypes")
-    public ResultBody<List<Map<String, Object>>> getTypes() { return ResultBody.success(service.getTypes()); }
+    @Operation(summary = "副本链路列表（每条含阶段地图/Boss/奖励只读提取）")
+    @GetMapping("/" + ApiConstant.LATEST + "/getChains")
+    public ResultBody<List<Map<String, Object>>> getChains() { return ResultBody.success(service.getChains()); }
 
     @Tag(name = "/partyQuest/" + ApiConstant.LATEST)
-    @Operation(summary = "运营目标PQ名录（截图清单，标注本端实现状态）")
-    @GetMapping("/" + ApiConstant.LATEST + "/getTargetList")
-    public ResultBody<List<Map<String, Object>>> getTargetList() { return ResultBody.success(service.getTargetPqList()); }
-
-    @Tag(name = "/partyQuest/" + ApiConstant.LATEST)
-    @Operation(summary = "设置PQ每日次数/开关")
+    @Operation(summary = "设置副本链路每日次数/开关")
     @PostMapping("/" + ApiConstant.LATEST + "/setConfig")
     public ResultBody<Boolean> setConfig(@RequestBody SubmitBody<Map<String, Object>> req) {
         Map<String, Object> d = req.getData();
-        return ResultBody.success(req, service.setConfig(str(d.get("pqType")), numOr(d.get("dailyLimit"), 0),
+        return ResultBody.success(req, service.setConfig(str(d.get("chainKey")), numOr(d.get("dailyLimit"), 0),
                 Boolean.TRUE.equals(d.get("enabled")), operator(), str(d.get("remark"))));
     }
 
     @Tag(name = "/partyQuest/" + ApiConstant.LATEST)
-    @Operation(summary = "PQ进入/完成审计查询（ID精确+名称模糊）")
+    @Operation(summary = "副本链路进入/完成审计查询（ID精确+名称模糊）")
     @PostMapping("/" + ApiConstant.LATEST + "/getVisits")
     public ResultBody<List<Map<String, Object>>> getVisits(@RequestBody SubmitBody<Map<String, Object>> req) {
         Map<String, Object> d = req.getData();
-        return ResultBody.success(req, service.queryVisits(str(d.get("pqType")), num(d.get("cid")), str(d.get("name")),
+        return ResultBody.success(req, service.queryVisits(str(d.get("chainKey")), num(d.get("cid")), str(d.get("name")),
                 str(d.get("eventType")), str(d.get("from")), str(d.get("to")), numOr(d.get("offset"), 0), numOr(d.get("limit"), 50)));
     }
 
     @Tag(name = "/partyQuest/" + ApiConstant.LATEST)
-    @Operation(summary = "PQ掉落配置查询")
-    @GetMapping("/" + ApiConstant.LATEST + "/getRewards")
-    public ResultBody<List<Map<String, Object>>> getRewards(@org.springframework.web.bind.annotation.RequestParam(name = "pqType", required = false) String pqType) {
-        return ResultBody.success(service.queryRewards(pqType));
-    }
-
-    @Tag(name = "/partyQuest/" + ApiConstant.LATEST)
-    @Operation(summary = "新增PQ掉落配置")
-    @PostMapping("/" + ApiConstant.LATEST + "/saveReward")
-    public ResultBody<Boolean> saveReward(@RequestBody SubmitBody<Map<String, Object>> req) {
-        Map<String, Object> d = req.getData();
-        return ResultBody.success(req, service.saveReward(str(d.get("pqType")), num(d.get("bossMobId")),
-                numOr(d.get("itemId"), 0), str(d.get("itemName")), numOr(d.get("quantity"), 1),
-                d.get("probability") == null ? 100.0 : ((Number) d.get("probability")).doubleValue(),
-                str(d.get("remark")), operator()));
-    }
-
-    @Tag(name = "/partyQuest/" + ApiConstant.LATEST)
-    @Operation(summary = "删除PQ掉落配置")
-    @PostMapping("/" + ApiConstant.LATEST + "/deleteReward")
-    public ResultBody<Boolean> deleteReward(@RequestBody SubmitBody<Map<String, Object>> req) {
-        Map<String, Object> d = req.getData();
-        return ResultBody.success(req, service.deleteReward(numOr(d.get("id"), 0), operator()));
-    }
+    @Operation(summary = "运营目标PQ名录（截图清单，标注本端实现状态）")
+    @GetMapping("/" + ApiConstant.LATEST + "/getTargetList")
+    public ResultBody<List<Map<String, Object>>> getTargetList() { return ResultBody.success(service.getTargetList()); }
 
     private static String str(Object o) { return o == null ? null : String.valueOf(o); }
     private static Integer num(Object o) {

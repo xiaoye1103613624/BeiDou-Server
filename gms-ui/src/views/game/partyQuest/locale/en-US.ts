@@ -7,7 +7,6 @@ export default {
   'pq.filter.event': 'Event type',
   'pq.col.type': 'PQ type',
   'pq.col.map': 'Map ID (name)',
-  'pq.col.boss': 'Has Boss',
   'pq.col.dailyLimit': 'Daily limit (0=∞)/Enabled',
   'pq.col.bossMob': 'Boss mobId',
   'pq.col.item': 'Item ID (name)',
@@ -24,5 +23,15 @@ export default {
   'pq.col.note': 'Note',
   'pq.col.status': 'Local status',
   'pq.target.note': 'Target list from user-provided operations data; not implemented or name-mismatched in v83. Marked for review only.',
+
+  'pq.tab.chains': 'Chains',
+  'pq.filter.chain': 'PQ chain',
+  'pq.chain.note': 'One chain = one full PQ; stage maps / bosses / rewards are read-only extracted from scripts/event and reward NPCs.',
+  'pq.col.chain': 'PQ chain',
+  'pq.col.stages': 'Stage maps',
+  'pq.col.entry': 'Entry map',
+  'pq.col.boss': 'Chain bosses (mobId)',
+  'pq.col.time': 'Time (min)',
+  'pq.col.reward': 'Rewards (read-only)',
 
 };

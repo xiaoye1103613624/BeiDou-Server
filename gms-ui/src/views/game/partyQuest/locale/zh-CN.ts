@@ -7,7 +7,6 @@ export default {
   'pq.filter.event': '事件类型',
   'pq.col.type': '副本类型',
   'pq.col.map': '地图ID(名称)',
-  'pq.col.boss': '有Boss',
   'pq.col.dailyLimit': '每日次数(0不限)/启用',
   'pq.col.bossMob': 'Boss mobId',
   'pq.col.item': '道具ID(名称)',
@@ -24,5 +23,15 @@ export default {
   'pq.col.note': '说明',
   'pq.col.status': '本端状态',
   'pq.target.note': '目标名录来自用户提供的运营资料；本端 v83 未实现或名称不匹配，仅作待核对标注，不臆造对应关系。',
+
+  'pq.tab.chains': '副本链路',
+  'pq.filter.chain': '副本链路',
+  'pq.chain.note': '一条链路=一个完整副本；阶段地图/Boss/奖励来自 scripts/event 脚本与奖励NPC只读提取，不是孤立的多张地图。',
+  'pq.col.chain': '副本链路',
+  'pq.col.stages': '阶段地图',
+  'pq.col.entry': '入口地图',
+  'pq.col.boss': '链路Boss(mobId)',
+  'pq.col.time': '时限(分)',
+  'pq.col.reward': '奖励道具(只读)',
 
 };
