@@ -91,6 +91,52 @@ public class SkillFactory {
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(SkillFactory.class);
     private static volatile Map<Integer, Skill> skills = new HashMap<>();
     private static final DataProvider datasource = DataProviderFactory.getDataProvider(WZFiles.SKILL);
+    /**
+     * [技改管理端性能] String.wz/Skill.img（技能名/描述）的共享只读快照。
+     * 修复前 getSkillName/getSkillDesc 每次都 DataProviderFactory.getDataProvider(STRING).getData("Skill.img")，
+     * 而 getDataProvider 每次 new XMLWZFile()（递归扫整个 String.wz 目录）、getData 每次 new XMLDomMapleData
+     * 全量 DOM 解析 Skill.img.xml；skillTree 对 2651 个技能逐个调用两者 → 实测 36s。
+     * 这里做成单例 provider + 一次解析的 Data 缓存，行为不变（XMLDomMapleData 只读、getChildByPath/getChildren 皆 synchronized）。
+     */
+    private static final DataProvider stringDatasource = DataProviderFactory.getDataProvider(WZFiles.STRING);
+    private static volatile Data stringSkillData;
+    /**
+     * [V技能名修复 2026-12-08] 原版 String.wz/Skill.img 缓存。
+     * 中文版 wz-zh-CN/String.wz/Skill.img.xml 被裁剪（1.0MB vs 原版 1.6MB），不含 400001000 等
+     * V 技能名节点；LocalizedDataProvider 优先返回中文版导致 getSkillName 查不到 → 名字兜底成数字 ID。
+     * 这里缓存原版，localized 查不到时回退原版取值。
+     */
+    private static volatile Data stringSkillDataBase;
+
+    /** String.wz/Skill.img 只读缓存（懒加载，双重检查；解析失败返回 null 由调用方兜底）。 */
+    private static Data stringSkillData() {
+        Data d = stringSkillData;
+        if (d == null) {
+            synchronized (SkillFactory.class) {
+                d = stringSkillData;
+                if (d == null) {
+                    d = stringDatasource.getData("Skill.img");
+                    stringSkillData = d;
+                }
+            }
+        }
+        return d;
+    }
+
+    /** 原版（非本地化）String.wz/Skill.img 缓存，仅用于 V 技能名/描述回退。 */
+    private static Data stringSkillDataBase() {
+        Data d = stringSkillDataBase;
+        if (d == null) {
+            synchronized (SkillFactory.class) {
+                d = stringSkillDataBase;
+                if (d == null) {
+                    d = new org.gms.provider.wz.XMLWZFile(WZFiles.STRING.getBaseFile()).getData("Skill.img");
+                    stringSkillDataBase = d;
+                }
+            }
+        }
+        return d;
+    }
 
     public static Skill getSkill(int id) {
         return skills.get(id);
@@ -444,33 +490,53 @@ public class SkillFactory {
             return "DoT Damage";
         }
 
-        Data data = DataProviderFactory.getDataProvider(WZFiles.STRING).getData("Skill.img");
+        Data data = stringSkillData();
+        if (data == null) {
+            return null;
+        }
         StringBuilder skill = new StringBuilder();
         skill.append(skillid);
         if (skill.length() == 4) {
             skill.delete(0, 4);
             skill.append("000").append(skillid);
         }
-        if (data.getChildByPath(skill.toString()) != null) {
-            for (Data skilldata : data.getChildByPath(skill.toString()).getChildren()) {
-                if (skilldata.getName().equals("name")) {
-                    return DataTool.getString(skilldata, null);
-                }
+        String name = findSkillName(data, skill.toString());
+        if (name == null) {
+            // 中文版裁剪可能缺 V 技能名 → 回退原版 String.wz
+            name = findSkillName(stringSkillDataBase(), skill.toString());
+        }
+        return name;
+    }
+
+    /** 在给定 Skill.img Data 下查 skillId 节点的 name 子节点值；查不到返回 null。 */
+    private static String findSkillName(Data data, String key) {
+        if (data == null) return null;
+        Data node = data.getChildByPath(key);
+        if (node == null) return null;
+        for (Data skilldata : node.getChildren()) {
+            if ("name".equals(skilldata.getName())) {
+                return DataTool.getString(skilldata, null);
             }
         }
-
         return null;
     }
 
     /** 技能描述（String.wz Skill.img/{id}/desc），技改管理 UI 详情展示用；无则返回空串。 */
     public static String getSkillDesc(int skillid) {
         try {
-            Data data = DataProviderFactory.getDataProvider(WZFiles.STRING).getData("Skill.img");
+            Data data = stringSkillData();
+            if (data == null) {
+                return "";
+            }
             String key = String.valueOf(skillid);
             if (key.length() < 7) {
                 key = String.format("%07d", skillid);
             }
             Data node = data.getChildByPath(key);
+            if (node == null) {
+                // 中文版裁剪可能缺 V 技能节点 → 回退原版 String.wz
+                node = stringSkillDataBase() == null ? null : stringSkillDataBase().getChildByPath(key);
+            }
             if (node == null) {
                 return "";
             }
