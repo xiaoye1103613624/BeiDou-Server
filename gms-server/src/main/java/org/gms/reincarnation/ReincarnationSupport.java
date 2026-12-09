@@ -169,8 +169,12 @@ public final class ReincarnationSupport {
         if (s == null || chr == null) {
             return;
         }
-        chr.getSkills().remove(s);
-        chr.sendPacket(org.gms.util.PacketCreator.updateSkill(s.getId(), 0, 0, -1));
+        // 注意：chr.getSkills() 是 Collections.unmodifiableMap，直接 remove 会抛
+        // UnsupportedOperationException（2026-12-09 22:40 角色加载失败根因）。
+        // 用现成 changeSkillLevel(level=0)：走 newLevel>-1 分支 skills.put(level=0)，
+        // 且 isHiddenSkills(1021)=false 会发 updateSkill(id,0,0,-1) 给客户端，
+        // 正是"发 level=0 不发 -1"的目标，且不破坏封装。
+        chr.changeSkillLevel(s, (byte) 0, 0, -1);
         try {
             org.gms.manager.ServerManager.getApplicationContext()
                     .getBean(org.gms.service.CharacterService.class)
