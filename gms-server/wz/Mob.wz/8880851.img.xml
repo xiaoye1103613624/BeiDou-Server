@@ -1,0 +1,224 @@
+<?xml version='1.0' encoding='utf-8'?>
+<imgdir name="8880851.img">
+  <imgdir name="info">
+    <int name="level" value="275" />
+    <int name="maxHP" value="2100000000" />
+    <int name="maxMP" value="100000" />
+    <int name="mpRecovery" value="10000" />
+    <int name="speed" value="-20" />
+    <int name="PADamage" value="22000" />
+    <int name="MADamage" value="24000" />
+    <int name="PDRate" value="300" />
+    <int name="MDRate" value="300" />
+    <int name="acc" value="9999" />
+    <string name="elemAttr" value="P2H2F2I2S2L2D2" />
+    <int name="eva" value="750" />
+    <int name="pushed" value="1000000000" />
+    <float name="fs" value="10" />
+    <int name="exp" value="0" />
+    <int name="summonType" value="1" />
+    <int name="category" value="8" />
+    <int name="firstAttack" value="1" />
+    <string name="mobType" value="7N" />
+    <int name="boss" value="1" />
+    <string name="defaultHP" value="無法計算" />
+    <string name="defaultMP" value="無法計算" />
+    <int name="showNotRemoteDam" value="1" />
+    <int name="isRemoteRange" value="1" />
+    <int name="ignoreMoveImpact" value="1" />
+    <int name="hpTagColor" value="1" />
+    <int name="hpTagBgcolor" value="5" />
+    <int name="delAtomOnDead" value="1" />
+    <int name="ignoreFieldOut" value="1" />
+    <imgdir name="attack">
+      <imgdir name="0">
+        <int name="action" value="1" />
+        <int name="attackRatio" value="50" />
+        <int name="type" value="14" />
+        <int name="conMP" value="0" />
+        <int name="magic" value="1" />
+        <int name="fixDamR" value="15" />
+        <int name="cooltime" value="15000" />
+        <int name="notMissAttack" value="1" />
+        <int name="disease" value="275" />
+        <int name="level" value="1" />
+      </imgdir>
+      <imgdir name="1">
+        <int name="action" value="2" />
+        <int name="attackRatio" value="42" />
+        <int name="type" value="17" />
+        <int name="conMP" value="0" />
+        <int name="magic" value="1" />
+        <int name="fixDamR" value="20" />
+        <int name="cooltime" value="12000" />
+        <int name="notMissAttack" value="1" />
+        <int name="bulletNumber" value="6" />
+        <int name="x" value="5" />
+      </imgdir>
+      <imgdir name="2">
+        <int name="action" value="3" />
+        <int name="attackRatio" value="100" />
+        <int name="type" value="0" />
+        <int name="conMP" value="0" />
+        <int name="magic" value="1" />
+        <int name="fixDamR" value="15" />
+        <int name="cooltime" value="5400" />
+        <int name="rush" value="1" />
+      </imgdir>
+      <imgdir name="3">
+        <int name="action" value="4" />
+        <int name="attackRatio" value="42" />
+        <int name="type" value="0" />
+        <int name="conMP" value="0" />
+        <int name="magic" value="1" />
+        <int name="fixDamR" value="30" />
+        <int name="cooltime" value="8000" />
+        <int name="notMissAttack" value="1" />
+      </imgdir>
+      <imgdir name="4">
+        <int name="action" value="5" />
+        <int name="attackRatio" value="42" />
+        <int name="type" value="18" />
+        <int name="conMP" value="0" />
+        <int name="magic" value="1" />
+        <int name="fixDamR" value="25" />
+        <int name="cooltime" value="12000" />
+        <int name="notMissAttack" value="1" />
+      </imgdir>
+      <imgdir name="5">
+        <int name="action" value="6" />
+        <int name="attackRatio" value="100" />
+        <int name="type" value="0" />
+        <int name="conMP" value="0" />
+        <int name="magic" value="1" />
+        <int name="fixDamR" value="5" />
+        <int name="onlyFsm" value="1" />
+      </imgdir>
+    </imgdir>
+    <imgdir name="firstAttackRange">
+      <vector name="lt" x="-2500" y="-2500" />
+      <vector name="rb" x="2500" y="2500" />
+    </imgdir>
+    <int name="ignoreSlow" value="1" />
+    <string name="ignoreSlowMsg" value="得到使徒力量的怪物移動速度不會下降。" />
+  </imgdir>
+  <imgdir name="regen" />
+  <imgdir name="stand" />
+  <imgdir name="move" />
+  <imgdir name="flip">
+    <imgdir name="effect" />
+  </imgdir>
+  <imgdir name="hit1" />
+  <imgdir name="die1" />
+  <imgdir name="attack1">
+    <imgdir name="info">
+      <imgdir name="hit" />
+      <imgdir name="areaAttack">
+        <imgdir name="0">
+          <vector name="lt" x="-484" y="-233" />
+          <vector name="rb" x="-170" y="-5" />
+        </imgdir>
+        <imgdir name="1">
+          <vector name="lt" x="74" y="-255" />
+          <vector name="rb" x="451" y="3" />
+        </imgdir>
+      </imgdir>
+      <int name="attackAfter" value="720" />
+    </imgdir>
+  </imgdir>
+  <imgdir name="attack2">
+    <imgdir name="info">
+      <imgdir name="hit" />
+      <imgdir name="range">
+        <vector name="lt" x="-900" y="-600" />
+        <vector name="rb" x="900" y="600" />
+      </imgdir>
+      <int name="attackAfter" value="540" />
+      <imgdir name="ball">
+        <imgdir name="loop" />
+        <imgdir name="end" />
+        <imgdir name="preset">
+          <imgdir name="0">
+            <int name="rotate" value="35" />
+            <vector name="pos" x="-255" y="-174" />
+          </imgdir>
+          <imgdir name="1">
+            <int name="rotate" value="0" />
+            <vector name="pos" x="-201" y="-102" />
+          </imgdir>
+          <imgdir name="2">
+            <int name="rotate" value="330" />
+            <vector name="pos" x="-93" y="-108" />
+          </imgdir>
+          <imgdir name="3">
+            <int name="rotate" value="150" />
+            <vector name="pos" x="15" y="-162" />
+          </imgdir>
+          <imgdir name="4">
+            <int name="rotate" value="180" />
+            <vector name="pos" x="87" y="-261" />
+          </imgdir>
+          <imgdir name="5">
+            <int name="rotate" value="210" />
+            <vector name="pos" x="72" y="-378" />
+          </imgdir>
+        </imgdir>
+        <vector name="lt" x="-72" y="-33" />
+        <vector name="rb" x="72" y="51" />
+        <int name="repeat" value="8" />
+        <int name="delay" value="60" />
+        <int name="firstImpact" value="20" />
+        <float name="secondImpact" value="5" />
+        <int name="speedLimit" value="50" />
+        <int name="delay2" value="810" />
+      </imgdir>
+      <imgdir name="lockon" />
+    </imgdir>
+  </imgdir>
+  <imgdir name="attack3">
+    <imgdir name="info">
+      <imgdir name="range">
+        <vector name="lt" x="-710" y="-230" />
+        <vector name="rb" x="-20" y="0" />
+      </imgdir>
+      <imgdir name="hit">
+        <int name="attach" value="1" />
+      </imgdir>
+      <int name="attackAfter" value="990" />
+    </imgdir>
+  </imgdir>
+  <imgdir name="attack4">
+    <imgdir name="info">
+      <imgdir name="hit" />
+      <imgdir name="range">
+        <vector name="lt" x="45" y="-276" />
+        <vector name="rb" x="519" y="6" />
+      </imgdir>
+      <int name="attackAfter" value="480" />
+    </imgdir>
+  </imgdir>
+  <imgdir name="attack5">
+    <imgdir name="info">
+      <imgdir name="hit" />
+      <imgdir name="areaWarning" />
+      <imgdir name="range">
+        <vector name="lt" x="-396" y="-414" />
+        <vector name="rb" x="12" y="18" />
+        <vector name="lt2" x="-111" y="-252" />
+        <vector name="rb2" x="78" y="3" />
+        <int name="areaCount" value="2" />
+      </imgdir>
+      <int name="randDelayAttack" value="480" />
+      <int name="attackAfter" value="720" />
+    </imgdir>
+  </imgdir>
+  <imgdir name="attack6">
+    <imgdir name="info">
+      <imgdir name="range">
+        <vector name="lt" x="-125" y="-225" />
+        <vector name="rb" x="125" y="30" />
+      </imgdir>
+      <imgdir name="hit" />
+    </imgdir>
+  </imgdir>
+</imgdir>
