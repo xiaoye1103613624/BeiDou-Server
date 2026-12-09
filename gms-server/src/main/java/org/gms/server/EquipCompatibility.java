@@ -60,8 +60,8 @@ public final class EquipCompatibility {
         return MOUNT_BM.computeIfAbsent(saddleId, id -> {
             long bm = 0;
             try {
-                Data node = DataProviderFactory.getDataProvider(WZFiles.CHARACTER)
-                        .getData("TamingMob").getChildByPath(imgName(id) + ".img");
+                Data rootTamingMob = DataProviderFactory.getDataProvider(WZFiles.CHARACTER).getData("TamingMob");
+                Data node = (rootTamingMob != null) ? rootTamingMob.getChildByPath(imgName(id) + ".img") : null;
                 if (node != null) {
                     for (Data child : node.getChildren()) {
                         int mobId = parseId(child.getName());
@@ -80,8 +80,8 @@ public final class EquipCompatibility {
         return STICK_BM.computeIfAbsent(stickerId, id -> {
             int bm = 0;
             try {
-                Data node = DataProviderFactory.getDataProvider(WZFiles.CHARACTER)
-                        .getData("Weapon").getChildByPath(imgName(id) + ".img");
+                Data weaponRoot = DataProviderFactory.getDataProvider(WZFiles.CHARACTER).getData("Weapon");
+                Data node = (weaponRoot != null) ? weaponRoot.getChildByPath(imgName(id) + ".img") : null;
                 if (node != null) {
                     for (Data child : node.getChildren()) {
                         int wt = parseId(child.getName());
@@ -101,8 +101,8 @@ public final class EquipCompatibility {
         return PET_BM.computeIfAbsent(petEquipId, id -> {
             byte[] bm = new byte[16]; // 128-bit
             try {
-                Data node = DataProviderFactory.getDataProvider(WZFiles.CHARACTER)
-                        .getData("PetEquip").getChildByPath(imgName(id) + ".img");
+                Data rootPetEquip = DataProviderFactory.getDataProvider(WZFiles.CHARACTER).getData("PetEquip");
+                Data node = (rootPetEquip != null) ? rootPetEquip.getChildByPath(imgName(id) + ".img") : null;
                 if (node != null) {
                     for (Data child : node.getChildren()) {
                         int petId = parseId(child.getName());
