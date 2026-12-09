@@ -96,7 +96,7 @@ const onlyDiff = ref(false);
 const expandedJobs = ref<Set<string>>(new Set());
 const expandedTiers = ref<Set<string>>(new Set());
 
-const tierLabel = (t: number) => ['新手', '一转', '二转', '三转', '四转'][t] || `${t}转`;
+const tierLabel = (t: number) => ['新手', '一转', '二转', '三转', '四转', '五转', '六转'][t] || `${t}转`;
 const tierKey = (job: string, tier: number) => `${job}:${tier}`;
 
 const visibleNodes = computed(() =>

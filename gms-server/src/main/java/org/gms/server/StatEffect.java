@@ -156,6 +156,18 @@ public class StatEffect {
     private CardItemupStats cardStats;
     // 2026-12-01：公会技能(9100段)模板字段，对齐 197 MapleStatEffect.getPeriod/getReqGuildLevel/getLevel。
     private int period, reqGuildLevel, level;
+    /**
+     * [技改方案字段真实性 2026-12-08] WZ 原始节点里真实存在的字段名集合。
+     * StatEffect 对 WZ 未定义的字段填 Java/WZ 缺省值（damage=100/attackCount=1/time=-1/cooltime=0），
+     * 这些缺省值不是技能真实属性。技改快照只应写出 rawFields 里的字段，其余交给 UI 隐藏。
+     * 由 loadFromData / loadVSkillEffectFromCommon 在末尾扫描 source 直接子节点统一收集。
+     */
+    private java.util.Set<String> rawFields = java.util.Collections.emptySet();
+
+    /** WZ 原始节点真实存在的字段名（只读）；技改快照/UI 据此判断字段有无。 */
+    public java.util.Set<String> getRawFields() {
+        return rawFields;
+    }
 
     private static class CardItemupStats {
         protected int itemCode, prob;
@@ -282,6 +294,8 @@ public class StatEffect {
         ret.skill = true;
         ret.overTime = false;
         ret.duration *= 1000; // 技能 time 单位为秒
+        // [技改字段真实性] V 技能从 common 节点收集真实字段（公式字段在 common 下）
+        collectRawFields(ret, common);
         return ret;
     }
 
@@ -920,7 +934,19 @@ public class StatEffect {
         ret.monsterStatus = monsterStatus;
         statups.trimToSize();
         ret.statups = statups;
+        // [技改字段真实性] 统一收集 WZ level 节点里真实存在的字段名，供技改快照只写真值。
+        collectRawFields(ret, source);
         return ret;
+    }
+
+    /** 收集 Data 直接子节点名到 StatEffect.rawFields（WZ 真实存在的字段；缺省值字段不收录）。 */
+    private static void collectRawFields(StatEffect ret, Data source) {
+        if (source == null) return;
+        java.util.Set<String> fields = new java.util.LinkedHashSet<>();
+        for (Data child : source.getChildren()) {
+            if (child != null && child.getName() != null) fields.add(child.getName());
+        }
+        ret.rawFields = java.util.Collections.unmodifiableSet(fields);
     }
 
     /**

@@ -14,6 +14,12 @@
     </div>
 
     <!-- 第4项：等级严格升序（1→N），不再把满级顶到第一行 -->
+    <!--
+      [修复 2026-12-08] Arco Design Vue 2.44 的 a-table 不支持全局 #bodyCell 插槽：
+      table-td.js:141-161 只认 slots.default / slots.cell / column.slots.cell / column.render / column.slotName。
+      旧写法 <template #bodyCell> 被完全忽略 → 单元格走默认 dataIndex 渲染，record 无顶层字段 → 字段列全空白。
+      改为 column.render 函数（每列在 columns computed 里自带渲染），与 Arco 2.x 契约一致。
+    -->
     <a-table
       :columns="columns"
       :data="rows"
@@ -21,39 +27,13 @@
       size="small"
       :scroll="{ y: 'calc(100vh - 360px)' }"
       row-key="level"
-    >
-      <template #bodyCell="{ column, record }">
-        <template v-if="column.key === 'level'">
-          <b>Lv {{ record.level }}</b>
-          <a-tag v-if="record.changed" color="orange" size="small">改</a-tag>
-        </template>
-        <template v-else>
-          <!-- 用 column.key 作为字段名（与 fieldKeys 同源），不再依赖插槽里的 dataIndex -->
-          <div class="cell" :class="{ diff: record.diffKeys.includes(String(column.key)) }">
-            <template v-if="!readonly">
-              <a-input-number
-                :value="record.fields[String(column.key)]"
-                :controls="false"
-                size="small"
-                @change="(v) => onEdit(record.level, String(column.key), (v as number | undefined) ?? 0)"
-              />
-              <span class="cell__delta" v-if="record.baseline[String(column.key)] !== undefined">
-                V1: {{ record.baseline[String(column.key)] }}
-              </span>
-            </template>
-            <template v-else>
-              <span>{{ record.fields[String(column.key)] }}</span>
-            </template>
-          </div>
-        </template>
-      </template>
-    </a-table>
+    />
   </div>
 </template>
 
 <script setup lang="ts">
 import { getIconUrl } from '@/utils/mapleStoryAPI';
-import { computed, ref, watch } from 'vue';
+import { computed, h, ref, resolveComponent, watch } from 'vue';
 import type { TableColumnData } from '@arco-design/web-vue';
 import type { FieldMeta, SchemeEntries, SchemeDiff } from '@/api/skillScheme';
 
@@ -73,10 +53,68 @@ const emit = defineEmits<{
 
 const onlyDiffLevels = ref(false);
 
-const columns = computed<TableColumnData[]>(() => [
-  { title: '等级', key: 'level', dataIndex: 'level', width: 90, fixed: 'left' },
-  ...props.metas.map((m) => ({ title: m.label, key: m.key, dataIndex: m.key, width: 110 })),
-]);
+// Arco 2.x 走 column.render(data) 渲染单元格（data = { record, column, ... }）。
+// 用 resolveComponent 引用全局注册的 Arco 组件，避免响应式丢失。
+const columns = computed<TableColumnData[]>(() => {
+  const AInputNumber = resolveComponent('a-input-number');
+  const ATag = resolveComponent('a-tag');
+  // TableColumnData 类型定义不含 key，但 Arco 运行时读 column.key；用断言保留该字段。
+  const levelCol = {
+    title: '等级',
+    key: 'level',
+    dataIndex: 'level',
+    width: 90,
+    fixed: 'left',
+    render: (data: any) => {
+      const record = data.record as any;
+      return h('span', [
+        h('b', `Lv ${record.level}`),
+        record.changed ? h(ATag, { color: 'orange', size: 'small' }, { default: () => '改' }) : null,
+      ]);
+    },
+  } as TableColumnData;
+  // [字段真实性 2026-12-08] 只显示该技能真实拥有的字段列（2A：有就显示、没有就不显示）。
+  // 新基线快照只写 WZ 真实字段；这里从该技能所有等级的 entries key 并集取列，
+  // 再与全局 metas（字段名→中文标签）取交集——未登记字段不显示，WZ 无值的字段不出现。
+  const metaByKey = new Map(props.metas.map((m) => [String(m.key), m.label]));
+  const presentKeys = new Set<string>();
+  for (const lv of Object.values(props.entries[String(props.skillId)] || {})) {
+    for (const k of Object.keys(lv || {})) presentKeys.add(k);
+  }
+  for (const lv of Object.values(props.baselineEntries[String(props.skillId)] || {})) {
+    for (const k of Object.keys(lv || {})) presentKeys.add(k);
+  }
+  const fieldCols = Array.from(presentKeys)
+    .filter((key) => metaByKey.has(key))
+    .map((key) => ({
+      title: metaByKey.get(key)!,
+      key,
+      dataIndex: key,
+      width: 110,
+      render: (data: any) => {
+        const record = data.record as any;
+        const value = record.fields?.[key];
+        const isDiff = (record.diffKeys || []).includes(key);
+        const cell = (children: any) => h('div', { class: ['cell', { diff: isDiff }] }, children);
+        if (props.readonly) {
+          return cell([h('span', String(value ?? ''))]);
+        }
+        const children: any[] = [
+          h(AInputNumber, {
+            value,
+            controls: false,
+            size: 'small',
+            onChange: (v: number | undefined) => onEdit(record.level, key, v ?? 0),
+          }),
+        ];
+        if (record.baseline?.[key] !== undefined) {
+          children.push(h('span', { class: 'cell__delta' }, `V1: ${record.baseline[key]}`));
+        }
+        return cell(children);
+      },
+    })) as TableColumnData[];
+  return [levelCol, ...fieldCols];
+});
 
 const skillLevels = computed(() => props.entries[String(props.skillId)] || {});
 const skillBase = computed(() => props.baselineEntries[String(props.skillId)] || {});

@@ -129,24 +129,40 @@ public class SkillSchemeService {
         return count;
     }
 
-    /** StatEffect → 字段 map（只取 SkillFieldMeta 登记的键，保证 UI/发包/热应用同源）。 */
+    /**
+     * StatEffect → 字段 map（只取 SkillFieldMeta 登记的键，保证 UI/发包/热应用同源）。
+     * [字段真实性 2026-12-08] 只写 WZ 原始节点里真实存在的字段：StatEffect 对 WZ 未定义的字段
+     * 填 Java/WZ 缺省值（damage=100/attackCount=1/mobCount=1/time=-1/cooltime=0/x=0...），
+     * 这些不是技能属性（例：被动"阿基里斯"1120004 的 WZ 只有 hs/x，却被显示伤害100/持续-1000）。
+     * 用 e.getRawFields()（loadFromData 收集的 WZ 真实字段名）过滤，缺字段的 key 不写入 → UI 不显示。
+     * UI key → WZ 节点名：绝大多数同名；time/cooltime 本身即 WZ 节点名，逐一对应。
+     */
     private static Map<String, Object> snapshotFields(StatEffect e) {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("damage", e.getDamage());
-        m.put("attackCount", e.getAttackCount());
-        m.put("mobCount", e.getMobCount());
-        m.put("mpCon", (int) e.getMpCon());
-        m.put("hpCon", (int) e.getHpCon());
-        m.put("time", e.getDuration());
-        m.put("cooltime", e.getCooldown());
-        m.put("x", e.getX());
-        m.put("y", e.getY());
-        m.put("matk", (int) e.getMatk());
-        m.put("watk", (int) e.getWatk());
-        m.put("fixdamage", e.getFixDamage());
-        m.put("bulletCount", (int) e.getBulletCount());
-        m.put("bulletConsume", (int) e.getBulletConsume());
+        java.util.Set<String> raw = e.getRawFields();
+        putIfRaw(m, raw, "damage", "damage", e.getDamage());
+        putIfRaw(m, raw, "attackCount", "attackCount", e.getAttackCount());
+        putIfRaw(m, raw, "mobCount", "mobCount", e.getMobCount());
+        putIfRaw(m, raw, "mpCon", "mpCon", (int) e.getMpCon());
+        putIfRaw(m, raw, "hpCon", "hpCon", (int) e.getHpCon());
+        putIfRaw(m, raw, "time", "time", e.getDuration());
+        putIfRaw(m, raw, "cooltime", "cooltime", e.getCooldown());
+        putIfRaw(m, raw, "x", "x", e.getX());
+        putIfRaw(m, raw, "y", "y", e.getY());
+        putIfRaw(m, raw, "matk", "matk", (int) e.getMatk());
+        putIfRaw(m, raw, "watk", "watk", (int) e.getWatk());
+        putIfRaw(m, raw, "fixdamage", "fixdamage", e.getFixDamage());
+        putIfRaw(m, raw, "bulletCount", "bulletCount", (int) e.getBulletCount());
+        putIfRaw(m, raw, "bulletConsume", "bulletConsume", (int) e.getBulletConsume());
         return m;
+    }
+
+    /** WZ 存在该字段才写入 map（字段名兼容 WZ 常见别名）。 */
+    private static void putIfRaw(Map<String, Object> m, java.util.Set<String> raw,
+                                 String uiKey, String wzName, Object value) {
+        if (raw.contains(wzName) || raw.contains(uiKey)) {
+            m.put(uiKey, value);
+        }
     }
 
     /**

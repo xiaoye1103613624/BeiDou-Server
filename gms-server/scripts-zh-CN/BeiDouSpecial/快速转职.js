@@ -361,17 +361,28 @@ function grantFifthJobSkills(jobid) {
 
 // ===== 2026-11-30 六转 HEXA 技能派发表 =====
 // 数据源：TMS282.5 Etc/HexaCore.img + hexa-connect-skills.tsv（core_id 100000xx → connectSkill）
-// 6转技能id = 职业前3位 + "1500"（如英雄112 → 1141500 圣剑降临），maxLevel=30。
-// 简化版：不改 job，直接 changeSkillLevel 满级。
+// 6转技能id：H1 = 职业前3位 + "1500"（如英雄112 → 1141500 圣剑降临），
+// H2 = TMS282 hexa-connect-skills.tsv:55-69 不规则尾号（不是简单 +3！），
+// 数据源 Etc/HexaCore.img connectSkill + wz282/Skill.wz/Skill/*.img.xml。
+// 例：英雄 H2=1141502(6thSilentCleave)、圣骑 1241504、黑骑 1341502。
+// maxLevel=30。简化版：不改 job，直接 changeSkillLevel 满级。
 var SIXTH_JOB_SKILLS = {
-    112: [1141500], 122: [1241500], 132: [1341500],
-    212: [2141500], 222: [2241500], 232: [2341500],
-    312: [3141500], 322: [3241500], 332: [3341500],
-    412: [4141500], 422: [4241500], 434: [4361500],
-    512: [5141500], 522: [5241500]
+    112: [1141500, 1141502], 122: [1241500, 1241504], 132: [1341500, 1341502],
+    212: [2141500, 2141504], 222: [2241500, 2241505], 232: [2341500, 2341507],
+    312: [3141500, 3141503], 322: [3241500, 3241502], 332: [3341500, 3341505],
+    412: [4141500, 4141503], 422: [4241500, 4241503], 434: [4361500, 4361504],
+    512: [5141500, 5141507], 522: [5241500, 5241503], 532: [5341500, 5341502]
 };
 
 function hasFifthSkills(jobid) {
+    // 2026-12-04 火炮532：本端197无V技能权威表(FIFTH_JOB_SKILLS无532键)，
+    // 改以已学六转H1=5341500(hexa-connect-skills.tsv:18 core10000014 + 534.img.xml:44真节点)
+    // 视为五转完成，使六转入口(:79)可显示；其它职业判定原样不动，零臆造零回归。
+    if (jobid == 532) {
+        var CannonSkillFactory = Java.type('org.gms.client.SkillFactory');
+        var cannonH1 = CannonSkillFactory.getSkill(5341500);
+        return cannonH1 != null && cm.getPlayer().getSkillLevel(cannonH1) > 0;
+    }
     var list = FIFTH_JOB_SKILLS[jobid];
     if (!list) return false;
     var SkillFactory = Java.type('org.gms.client.SkillFactory');
