@@ -139,6 +139,28 @@ public final class ImgPngExtractor {
         return cur;
     }
 
+    /**
+     * 探测某个 .img 使用的密钥版本（技能修改器导入用）。
+     * 逐个 IV 尝试 parse，第一个成功即返回其 KeySpec；全部失败返回 empty（由上层回退手填）。
+     * 复用 {@link #withParsedWith} 的同一套 parse 判定，避免探测与实际解析口径漂移。
+     *
+     * @param imgPath 客户端 .img 绝对路径
+     * @return 识别到的 KeySpec（GMS/CMS/LATEST），无法识别返回 empty
+     */
+    public static Optional<KeySpec> detectKeySpec(Path imgPath) {
+        if (imgPath == null || !Files.isRegularFile(imgPath)) {
+            return Optional.empty();
+        }
+        for (KeySpec s : new KeySpec[]{KeySpec.GMS, KeySpec.CMS, KeySpec.LATEST}) {
+            Optional<Boolean> ok = withParsedWith(imgPath, s,
+                    file -> Optional.of(Boolean.TRUE));
+            if (ok.isPresent()) {
+                return Optional.of(s);
+            }
+        }
+        return Optional.empty();
+    }
+
     /** AUTO 逐个 IV 尝试；第一个成功（fn 返回非空）即用。 */
     private static <T> Optional<T> withParsed(Path imgPath, KeySpec spec,
                                               Function<WzImageFile, Optional<T>> fn) {
