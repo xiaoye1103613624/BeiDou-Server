@@ -1,5 +1,7 @@
 package org.gms.dao.entity;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
+
 import com.mybatisflex.annotation.Id;
 import com.mybatisflex.annotation.KeyType;
 import com.mybatisflex.annotation.Table;
@@ -27,7 +29,9 @@ public class GiftBagDO implements Serializable {
     private String remark;
     private String rewardJson;
     private Integer exchangeMode;
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private Date exchangeStart;
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private Date exchangeEnd;
     private Integer sponsorPrice;
     private Integer enabled;

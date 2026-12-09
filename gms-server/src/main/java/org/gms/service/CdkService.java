@@ -55,6 +55,8 @@ public class CdkService {
     public List<CdkBatchDO> createBatch(String batchName, int rechargeAmount, String rewardJson,
                                         Long giftBagId, Date exchangeStart, Date exchangeEnd,
                                         int maxExchange, int count, String remark, String createBy) {
+        // 严格包含校验：CDK 不能绑定不在自己兑换区间内的礼包
+        giftBagService.validateBagWithinRange(giftBagId, exchangeStart, exchangeEnd);
         CdkBatchDO batch = CdkBatchDO.builder()
                 .batchName(batchName).rechargeAmount(rechargeAmount)
                 .rewardJson(rewardJson).giftBagId(giftBagId == null ? 0L : giftBagId)
@@ -155,6 +157,8 @@ public class CdkService {
             // 2) 发放奖励：优先礼包（礼包自带时限校验），否则批次 reward_json
             Long bagId = batch.getGiftBagId();
             if (bagId != null && bagId > 0) {
+                // 兜底：后台可能改过区间，兑换时再校验一次严格包含
+                giftBagService.validateBagWithinRange(bagId, batch.getExchangeStart(), batch.getExchangeEnd());
                 giftBagService.checkExchangeable(bagId); // 礼包过期也兑换不了
                 rewardDesc = giftBagService.grantBag(bagId, chr);
             } else {
@@ -197,6 +201,31 @@ public class CdkService {
                 .rechargeAmount(amount).rewardJson(codeStr)
                 .result(result).failReason(reason).exchangeTime(new Date()).build();
         logMapper.insert(lg);
+    }
+
+
+    /**
+     * NPC 脚本入口：cm.getPlayer() 就是 Character 对象，直接完成真实兑换（发奖+写赞助+审计）。
+     * 返回 CdkRedeemResult 供脚本读取 getSuccess()/getMessage()。
+     */
+    public CdkRedeemResult redeemForScript(String inputCode, Character chr, String ip) {
+        try {
+            String msg = redeem(inputCode, chr, ip);
+            return new CdkRedeemResult(true, msg);
+        } catch (RuntimeException e) {
+            return new CdkRedeemResult(false, e.getMessage() == null ? "兑换失败" : e.getMessage());
+        }
+    }
+
+    /** 删除 CDK 批次：级联删除其下卡密与兑换日志（已兑换的卡密不可删批次，防审计断链） */
+    @Transactional
+    public void deleteBatch(Long batchId) {
+        org.gms.dao.entity.CdkBatchDO batch = batchMapper.selectOneById(batchId);
+        if (batch == null) throw new IllegalArgumentException("批次不存在");
+        int used = batch.getUsedCount() == null ? 0 : batch.getUsedCount();
+        if (used > 0) throw new IllegalStateException("该批次已有 " + used + " 张卡被兑换，禁止删除（审计留痕）");
+        codeMapper.deleteByQuery(QueryWrapper.create().where("batch_id = ?", batchId));
+        batchMapper.deleteById(batchId);
     }
 
     public List<CdkBatchDO> listBatches() {

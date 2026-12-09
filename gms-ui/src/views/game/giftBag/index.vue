@@ -139,8 +139,8 @@ const openEdit = (r: GiftBagRecord) => {
   jsonToForm(); dialog.value = true;
 };
 const submit = async () => {
-  const ok = await formRef.value?.validate().catch(() => false);
-  if (!ok) return;
+  const validError = await formRef.value?.validate();
+  if (validError) return;
   try { formToJson(); JSON.parse(form.rewardJson || '{}'); } catch (e) { Message.error(t('giftbag.json.invalid')); return; }
   if (form.exchangeMode === 2 && form.exchangeStart && form.exchangeEnd && form.exchangeStart >= form.exchangeEnd) {
     Message.error(t('giftbag.time.order')); return;
@@ -149,7 +149,7 @@ const submit = async () => {
   catch (e: any) { Message.error(e?.message || 'error'); }
 };
 const doToggle = async (id: number) => { await toggleGiftBag(id); load(); };
-const doDelete = async (id: number) => { await deleteGiftBag(id); Message.success(t('message.success')); load(); };
+const doDelete = async (id: number) => { try { await deleteGiftBag(id); Message.success(t('message.success')); load(); } catch (e: any) { Message.error(e?.response?.data?.message || e?.message || 'error'); } };
 onMounted(load);
 </script>
 <script lang="ts">export default { name: 'GiftBag' };</script>

@@ -56,6 +56,14 @@ public class CdkController {
     public ResultBody<List<CdkBatchDO>> listBatches() { return ResultBody.success(cdkService.listBatches()); }
 
     @Tag(name = "/cdk/" + ApiConstant.LATEST)
+    @Operation(summary = "删除卡密批次（仅未兑换批次）")
+    @DeleteMapping("/" + ApiConstant.LATEST + "/deleteBatch/{id}")
+    public ResultBody<Void> deleteBatch(@PathVariable Long id) {
+        cdkService.deleteBatch(id);
+        return ResultBody.success();
+    }
+
+    @Tag(name = "/cdk/" + ApiConstant.LATEST)
     @Operation(summary = "查看批次下卡密")
     @GetMapping("/" + ApiConstant.LATEST + "/listCodes")
     public ResultBody<List<CdkCodeDO>> listCodes(@RequestParam Long batchId) {

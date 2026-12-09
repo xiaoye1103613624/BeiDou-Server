@@ -1,4 +1,8 @@
 export default {
+  'cdk.bag.range.invalid': '所选礼包不在CDK兑换区间内，已清除绑定',
+  'cdk.bag.select': '选择绑定礼包（不选=直接发奖励）',
+  'cdk.delete.confirm': '确认删除该批次？已兑换卡密的批次不可删除（审计留痕）',
+  'cdk.operate': '操作',
   'giftbag.name.ph': '请输入礼包名称',
   'giftbag.name.required': '礼包名称必填',
   'giftbag.start.required': '限时礼包必须选择开始时间',

@@ -8,6 +8,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.gms.client.Character;
 import org.gms.dao.entity.GiftBagDO;
 import org.gms.dao.mapper.GiftBagMapper;
+import org.gms.dao.mapper.CdkBatchMapper;
+import com.mybatisflex.core.query.QueryWrapper;
 import org.gms.server.CashShop;
 import org.springframework.stereotype.Service;
 
@@ -22,6 +24,7 @@ import java.util.List;
 @AllArgsConstructor
 public class GiftBagService {
     private final GiftBagMapper bagMapper;
+    private final CdkBatchMapper cdkBatchMapper;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     public List<GiftBagDO> listBags() {
@@ -40,7 +43,23 @@ public class GiftBagService {
         return bag;
     }
 
+    /** 被 CDK 批次引用时禁止删除，返回引用批次名供前端提示 */
+    public java.util.List<String> referencedBatches(Long bagId) {
+        java.util.List<org.gms.dao.entity.CdkBatchDO> batches = cdkBatchMapper.selectListByQuery(
+                QueryWrapper.create().where("gift_bag_id = ?", bagId));
+        java.util.List<String> names = new java.util.ArrayList<>();
+        for (org.gms.dao.entity.CdkBatchDO b : batches) {
+            names.add(b.getBatchName() == null ? ("批次#" + b.getId()) : b.getBatchName());
+        }
+        return names;
+    }
+
+    /** 删除前置校验：被引用则拒绝，未引用才删 */
     public void deleteBag(Long id) {
+        java.util.List<String> used = referencedBatches(id);
+        if (!used.isEmpty()) {
+            throw new IllegalStateException("该礼包已被 CDK 批次引用，无法删除：" + String.join("、", used));
+        }
         bagMapper.deleteById(id);
     }
 
@@ -68,6 +87,39 @@ public class GiftBagService {
             if (b.getExchangeEnd() != null && now.after(b.getExchangeEnd())) {
                 throw new IllegalArgumentException("礼包兑换已过期");
             }
+        }
+    }
+
+    /**
+     * 严格包含校验：礼包兑换区间必须完全落在 CDK 兑换区间内。
+     * - 不绑礼包(giftBagId<=0)：跳过
+     * - 永久礼包(mode=1)：只能绑不限时 CDK
+     * - 限时礼包(mode=2)：CDK 不限时→允许；双方限时→要求 cdkStart<=bagStart 且 bagEnd<=cdkEnd
+     */
+    public void validateBagWithinRange(Long bagId, Date cdkStart, Date cdkEnd) {
+        if (bagId == null || bagId <= 0) return;
+        GiftBagDO bag = bagMapper.selectOneById(bagId);
+        if (bag == null) throw new IllegalStateException("绑定的礼包不存在：" + bagId);
+        if (bag.getEnabled() == null || bag.getEnabled() != 1) {
+            throw new IllegalStateException("绑定的礼包已下架：" + bag.getName());
+        }
+        int mode = bag.getExchangeMode() == null ? 1 : bag.getExchangeMode();
+        boolean cdkLimited = cdkStart != null || cdkEnd != null;
+        if (mode == 1) {
+            if (cdkLimited) throw new IllegalStateException("永久礼包只能绑定不限时的CDK批次：" + bag.getName());
+            return;
+        }
+        if (!cdkLimited) return; // CDK 不限时，礼包自身限时由 checkExchangeable 兜底
+        if (cdkStart == null || cdkEnd == null) {
+            throw new IllegalStateException("CDK需同时设置开始与结束时间才能绑定限时礼包");
+        }
+        if (bag.getExchangeStart() == null || bag.getExchangeEnd() == null) {
+            throw new IllegalStateException("绑定的限时礼包未配置完整兑换区间：" + bag.getName());
+        }
+        if (bag.getExchangeStart().before(cdkStart) || bag.getExchangeEnd().after(cdkEnd)) {
+            throw new IllegalStateException("礼包兑换区间不在CDK兑换区间内：" + bag.getName()
+                    + " [" + bag.getExchangeStart() + " ~ " + bag.getExchangeEnd() + "]"
+                    + " 需落在 CDK [" + cdkStart + " ~ " + cdkEnd + "]");
         }
     }
 

@@ -56,3 +56,5 @@ export const getCharacterLedger = (characterId: number) =>
   axios.get('/sponsor-admin/v1/characterLedger', { params: { characterId } });
 export const getSponsorAudit = (params: { accountId?: number; characterId?: number; action?: string }) =>
   axios.get('/sponsor-admin/v1/audit', { params });
+
+export const deleteCdkBatch = (id: number) => axios.delete(`/cdk/v1/deleteBatch/${id}`);

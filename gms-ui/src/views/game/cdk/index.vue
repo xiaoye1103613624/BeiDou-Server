@@ -23,6 +23,13 @@
           <a-table-column :title="$t('cdk.codes')">
             <template #cell="{ record }"><a-button size="mini" @click="showCodes(record.id)">{{ $t('cdk.viewCodes') }}</a-button></template>
           </a-table-column>
+          <a-table-column :title="$t('cdk.operate')">
+            <template #cell="{ record }">
+              <a-popconfirm :content="$t('cdk.delete.confirm')" @confirm="doDeleteBatch(record.id)">
+                <a-button size="mini" status="danger">{{ $t('button.delete') }}</a-button>
+              </a-popconfirm>
+            </template>
+          </a-table-column>
         </template>
       </a-table>
     </a-card>
@@ -35,7 +42,10 @@
           <a-input-number v-model="form.rechargeAmount" :min="0" style="width:100%" />
         </a-form-item>
         <a-form-item :label="$t('cdk.bag')" field="giftBagId">
-          <a-input-number v-model="form.giftBagId" :min="0" style="width:100%" />
+          <a-select v-model="form.giftBagId" style="width:100%" allow-clear :placeholder="$t('cdk.bag.select')">
+            <a-option :value="0">{{ $t('cdk.noBag') }}</a-option>
+            <a-option v-for="b in filteredBags" :key="b.id" :value="b.id">#{{ b.id }} - {{ b.name }}{{ b.exchangeMode === 1 ? '（永久）' : '' }}</a-option>
+          </a-select>
           <span class="help">{{ $t('cdk.bag.tip') }}</span>
         </a-form-item>
         <a-form-item :label="$t('cdk.count')" field="count" required>
@@ -88,18 +98,19 @@
   </div>
 </template>
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue';
+import { ref, reactive, computed, onMounted } from 'vue';
 import { Message } from '@arco-design/web-vue';
 import { useI18n } from 'vue-i18n';
 import dayjs from 'dayjs';
 import Breadcrumb from '@/components/breadcrumb/index.vue';
-import { createCdkBatch, listCdkBatches, listCdkCodes, CdkBatchRecord, CdkCodeRecord } from '@/api/sponsorAdmin';
+import { createCdkBatch, deleteCdkBatch, listCdkBatches, listCdkCodes, listGiftBags, GiftBagRecord, CdkBatchRecord, CdkCodeRecord } from '@/api/sponsorAdmin';
 const { t } = useI18n();
 const loading = ref(false);
 const rows = ref<CdkBatchRecord[]>([]);
 const dialog = ref(false);
 const codeDialog = ref(false);
 const codes = ref<CdkCodeRecord[]>([]);
+const bags = ref<GiftBagRecord[]>([]);
 const formRef = ref();
 const startDate = ref<any>(null);
 const endDate = ref<any>(null);
@@ -110,14 +121,34 @@ const form = reactive<{ batchName: string; rechargeAmount: number; giftBagId: nu
   batchName: '', rechargeAmount: 0, giftBagId: 0, count: 1, maxExchange: 1,
   exchangeStart: '', exchangeEnd: '', remark: '', rewardJson: '',
 });
+/** 严格包含过滤：礼包区间必须落在当前 CDK 区间内（与后端 validateBagWithinRange 口径一致） */
+const filteredBags = computed(() => {
+  const s = form.exchangeStart ? new Date(form.exchangeStart).getTime() : null;
+  const e = form.exchangeEnd ? new Date(form.exchangeEnd).getTime() : null;
+  const cdkLimited = s !== null || e !== null;
+  return bags.value.filter((b: GiftBagRecord) => {
+    if (b.enabled === 0) return false;
+    if (b.exchangeMode === 1) return !cdkLimited;
+    if (!cdkLimited) return true;
+    if (s === null || e === null) return false;
+    if (!b.exchangeStart || !b.exchangeEnd) return false;
+    return new Date(b.exchangeStart).getTime() >= s && new Date(b.exchangeEnd).getTime() <= e;
+  });
+});
+const validateSelectedBag = () => {
+  if (form.giftBagId > 0 && !filteredBags.value.some((b: GiftBagRecord) => b.id === form.giftBagId)) {
+    form.giftBagId = 0;
+    Message.warning(t('cdk.bag.range.invalid'));
+  }
+};
 const rules = {
   batchName: [{ required: true, message: t('cdk.name.required') }],
   count: [{ required: true, message: t('cdk.count.required') }],
   maxExchange: [{ required: true, message: t('cdk.maxExchange.required') }],
 };
 const fmt = (d: any) => d ? dayjs(d).format('YYYY-MM-DD HH:mm:ss') : '';
-const onStartChange = (d: any) => { form.exchangeStart = fmt(d); };
-const onEndChange = (d: any) => { form.exchangeEnd = fmt(d); };
+const onStartChange = (d: any) => { form.exchangeStart = fmt(d); validateSelectedBag(); };
+const onEndChange = (d: any) => { form.exchangeEnd = fmt(d); validateSelectedBag(); };
 const formToJson = () => {
   form.rewardJson = JSON.stringify({
     nx: reward.nx || 0, maple: reward.maple || 0, meso: reward.meso || 0,
@@ -139,8 +170,8 @@ const openCreate = () => {
   startDate.value = null; endDate.value = null; formToJson(); dialog.value = true;
 };
 const submit = async () => {
-  const ok = await formRef.value?.validate().catch(() => false);
-  if (!ok) return;
+  const validError = await formRef.value?.validate();
+  if (validError) return;
   try { formToJson(); JSON.parse(form.rewardJson || '{}'); } catch (e) { Message.error(t('giftbag.json.invalid')); return; }
   if (form.exchangeStart && form.exchangeEnd && form.exchangeStart >= form.exchangeEnd) {
     Message.error(t('giftbag.time.order')); return;
@@ -149,7 +180,12 @@ const submit = async () => {
   catch (e: any) { Message.error(e?.message || 'error'); }
 };
 const showCodes = async (id: number) => { const { data } = await listCdkCodes(id); codes.value = data; codeDialog.value = true; };
-onMounted(load);
+const loadBags = async () => { const { data } = await listGiftBags(); bags.value = data; };
+const doDeleteBatch = async (id: number) => {
+  try { await deleteCdkBatch(id); Message.success(t('message.success')); load(); }
+  catch (e: any) { Message.error(e?.response?.data?.message || e?.message || 'error'); }
+};
+onMounted(() => { load(); loadBags(); });
 </script>
 <script lang="ts">export default { name: 'CdkAdmin' };</script>
 <style lang="less" scoped>

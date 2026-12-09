@@ -1,5 +1,7 @@
 package org.gms.dao.entity;
 
+import com.fasterxml.jackson.annotation.JsonFormat;
+
 import com.mybatisflex.annotation.Id;
 import com.mybatisflex.annotation.KeyType;
 import com.mybatisflex.annotation.Table;
@@ -33,8 +35,10 @@ public class CdkBatchDO implements Serializable {
     /** 绑定礼包ID（优先于 reward_json） */
     private Long giftBagId;
     /** 兑换开始时间 */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private Date exchangeStart;
     /** 兑换结束时间（过期无效） */
+    @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss", timezone = "GMT+8")
     private Date exchangeEnd;
     /** 每张卡默认兑换次数 */
     private Integer maxExchange;

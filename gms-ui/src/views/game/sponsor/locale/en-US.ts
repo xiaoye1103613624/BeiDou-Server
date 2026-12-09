@@ -1,4 +1,8 @@
 export default {
+  'cdk.bag.range.invalid': 'Selected bag is outside CDK range, binding cleared',
+  'cdk.bag.select': 'Select bound bag (none = direct reward)',
+  'cdk.delete.confirm': 'Delete this batch? Batches with redeemed codes cannot be deleted (audit)',
+  'cdk.operate': 'Operate',
   'giftbag.name.ph': 'Enter bag name',
   'giftbag.name.required': 'Bag name is required',
   'giftbag.start.required': 'Start time is required for limited bags',
