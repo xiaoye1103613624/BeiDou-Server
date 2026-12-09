@@ -154,7 +154,9 @@ public final class CashOperationHandler extends AbstractPacketHandler {
                     final int useNX = p.readInt();
                     final int snCS = p.readInt();
                     ModifiedCashItemDO cItem = CashItemFactory.getItem(snCS);
-                    if (!canBuy(chr, cItem, cs.getCash(useNX))) {
+                    // 2026-12-04：抵用券(NX_PREPAID=4)购买按点卷价×2扣费（用户拍板）。
+                    final int buyMultiplier = (useNX == CashShop.NX_PREPAID) ? 2 : 1;
+                    if (!canBuyMultiplied(chr, cItem, cs.getCash(useNX), buyMultiplier)) {
                         log.error("Denied to sell cash item with SN {}", snCS); // preventing NPE here thanks to MedicOP
                         c.enableCSActions();
                         return;
@@ -177,7 +179,7 @@ public final class CashOperationHandler extends AbstractPacketHandler {
                         if (!ensureCashInventoryCapacity(c, cs, 1)) {
                             return;
                         }
-                        cs.gainCash(useNX, cItem, chr.getWorld());  // thanks Rohenn for noticing cash operations after item acquisition
+                        cs.gainCash(useNX, cItem, chr.getWorld(), buyMultiplier);  // 2026-12-04 prepaid x2
                         cs.addToInventory(item);
                         c.sendPacket(PacketCreator.showBoughtCashItem(item, c.getAccID()));
                     } else { // Package
@@ -185,7 +187,7 @@ public final class CashOperationHandler extends AbstractPacketHandler {
                         if (!ensureCashInventoryCapacity(c, cs, cashPackage.size())) {
                             return;
                         }
-                        cs.gainCash(useNX, cItem, chr.getWorld());
+                        cs.gainCash(useNX, cItem, chr.getWorld(), buyMultiplier); // 2026-12-04 prepaid x2
                         for (Item item : cashPackage) {
                             cs.addToInventory(item);
                         }
@@ -220,6 +222,41 @@ public final class CashOperationHandler extends AbstractPacketHandler {
                     String noteMessage = chr.getName() + " 给你送了一份礼物！快去现金商城查看吧。";
                     noteService.sendNormal(noteMessage, chr.getName(), charactersDO.getName());
 
+                    Character receiver = c.getChannelServer().getPlayerStorage().getCharacterByName(charactersDO.getName());
+                    if (receiver != null) {
+                        noteService.show(receiver);
+                    }
+                } else if (action == 0x1F) { // 2026-12-04 910段礼包送礼（客户端 CashShopGiftPacket::gift_for_sn）
+                    // 字节对齐客户端：byte(0x1F) + int birthday + int sn + string name(收礼人) + string msg
+                    // 注意：0x1F 不写支付int（仅29/35写），故此处无toCharge可读。
+                    int birthday = p.readInt();
+                    ModifiedCashItemDO cItem = CashItemFactory.getItem(p.readInt());
+                    CharacterService characterService = ServerManager.getApplicationContext().getBean(CharacterService.class);
+                    CharactersDO charactersDO = characterService.findByName(p.readString());
+                    String message = p.readString();
+                    if (cItem == null || !canBuy(chr, cItem, cs.getCash(CashShop.NX_PREPAID))
+                            || message.isEmpty() || message.length() > 73) {
+                        c.enableCSActions();
+                        return;
+                    }
+                    if (!checkBirthday(c, birthday)) {
+                        c.sendPacket(PacketCreator.showCashShopMessage((byte) 0xC4));
+                        return;
+                    } else if (charactersDO == null) {
+                        c.sendPacket(PacketCreator.showCashShopMessage((byte) 0xA9));
+                        return;
+                    } else if (Objects.equals(charactersDO.getAccountid(), c.getAccID())) {
+                        c.sendPacket(PacketCreator.showCashShopMessage((byte) 0xA8));
+                        return;
+                    }
+                    // 扣费：与0x04一致从NX_PREPAID扣；礼包只写一行gifts，
+                    // 收礼人loadGifts()按外层SN自动逐件展开（CashShop.java:429-448）。
+                    cs.gainCash(CashShop.NX_PREPAID, cItem, chr.getWorld());
+                    cs.gift(charactersDO.getId(), chr.getName(), message, cItem.getSn());
+                    c.sendPacket(PacketCreator.showGiftSucceed(charactersDO.getName(), cItem));
+                    c.sendPacket(PacketCreator.showCash(chr));
+                    String noteMessage = chr.getName() + " 给你送了一份礼包！快去现金商城查看吧。";
+                    noteService.sendNormal(noteMessage, chr.getName(), charactersDO.getName());
                     Character receiver = c.getChannelServer().getPlayerStorage().getCharacterByName(charactersDO.getName());
                     if (receiver != null) {
                         noteService.show(receiver);
@@ -590,5 +627,16 @@ public final class CashOperationHandler extends AbstractPacketHandler {
         } else {
             return false;
         }
+    }
+
+    // 2026-12-04：抵用券×2的余额校验（buy专用，其它action仍走canBuy原价）。
+    private static boolean canBuyMultiplied(Character chr, ModifiedCashItemDO item, int cash, int multiplier) {
+        if (item != null && item.isSelling() && item.getPrice() * multiplier <= cash) {
+            log.info("玩家 {} 购买了现金道具 {} (SN {}) 花费 {} (x{})", chr,
+                ItemInformationProvider.getInstance().getName(item.getItemId()), item.getSn(),
+                item.getPrice() * multiplier, multiplier);
+            return true;
+        }
+        return false;
     }
 }

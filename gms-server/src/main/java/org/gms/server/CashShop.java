@@ -295,7 +295,12 @@ public class CashShop {
     }
 
     public void gainCash(int type, ModifiedCashItemDO buyItem, int world) {
-        gainCash(type, -buyItem.getPrice());
+        gainCash(type, buyItem, world, 1);
+    }
+
+    // 2026-12-04：抵用券(NX_PREPAID=4)购买按点卷价×2扣费（用户拍板的自定义规则）。
+    public void gainCash(int type, ModifiedCashItemDO buyItem, int world, int multiplier) {
+        gainCash(type, -buyItem.getPrice() * multiplier);
         if (!GameConfig.getServerBoolean("use_enforce_item_suggestion")) {
             Server.getInstance().getWorld(world).addCashItemBought(buyItem.getSn());
         }

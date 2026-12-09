@@ -373,6 +373,16 @@ public final class UseCashItemHandler extends AbstractPacketHandler {
                     whisper = p.readByte() == 1;
                     Server.getInstance().broadcastMessage(c.getWorld(), PacketCreator.getMultiMegaphone(msg2, c.getChannel(), whisper));
                     break;
+                default: // 2026-12-01 P1：5070/5073/5074 等未匹配号段——补广播，杜绝"吞道具零反应"
+                    // 心形(5073)/骷髅高质地(5074)/廉价(5070) 属高级喇叭族，按超级喇叭 type3 全服广播。
+                    // 包体与超级喇叭同形（msg + 可选 whisper byte），按 available 守卫读取避免错位。
+                    String simpleMsg = p.available() > 0 ? p.readString() : "";
+                    boolean simpleWhisper = p.available() > 0 && p.readByte() != 0; // readByte 返回 int，!=0 得 boolean
+                    while (p.available() > 0) { p.readByte(); }
+                    Server.getInstance().broadcastMessage(c.getWorld(),
+                            PacketCreator.serverNotice(3, c.getChannel(), medal + player.getName() + " : " + simpleMsg, simpleWhisper));
+                    log.info("[Megaphone] 号段补广播: chr={}, itemId={}, msg={}", player.getName(), itemId, simpleMsg);
+                    break;
             }
             remove(c, position, itemId);
         } else if (itemType == 508) {   //风筝    // thanks tmskdl12 for graduation banner; thanks ratency for first pointing lack of Kite handling
