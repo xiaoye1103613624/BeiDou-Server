@@ -21,10 +21,13 @@
  */
 package org.gms.scripting.npc;
 
+import java.util.ArrayList;
 import org.gms.client.Character;
 import org.gms.client.Client;
 import org.gms.constants.game.NextLevelType;
 import org.gms.model.pojo.NextLevelContext;
+import org.gms.net.server.Server;
+import org.gms.net.server.world.World;
 import org.gms.net.server.world.PartyCharacter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -144,6 +147,10 @@ public class NPCScriptManager extends AbstractScriptManager {
                     return false;
                 }
                 engine.put(engineName, cm);
+                // 2026-12-07: 道具脚本(npc/2040030等宠物脚本)走itemScript路径被注入为im，
+                // 但这类NPC脚本内部用cm——cm未定义抛ReferenceError。同时注入cm兼容两类脚本。
+                if (itemScript && !"cm".equals(engineName))
+                    engine.put("cm", cm);
 
                 Invocable iv = (Invocable) engine;
                 scripts.put(c, iv);
@@ -302,4 +309,23 @@ public class NPCScriptManager extends AbstractScriptManager {
         cm.sendDefault();
     }
 
+    // 2026-12-05 真热重载：清manager级引用 + 在线玩家Client.engines中的GraalJS引擎。
+    // Quest范式只清manager map是假重载——引擎真正缓存在Client.engines第三层。
+    public void reloadScripts() {
+        scripts.clear();
+        cms.clear();
+        Server server = Server.getInstance();
+        if (server == null) return;
+        for (World world : server.getWorlds()) {
+            for (Character chr : new ArrayList<>(world.getPlayerStorage().getAllCharacters())) {
+                Client c = chr.getClient();
+                if (c != null) {
+                    c.removeScriptEnginesByPrefix("scripts/npc/");
+                    c.removeScriptEnginesByPrefix("scripts/item/");
+                    c.removeScriptEnginesByPrefix("scripts/BeiDouSpecial/");
+                }
+            }
+        }
+        log.info("[NPC] reloadScripts: cleared scripts/cms + online clients' script engines");
+    }
 }

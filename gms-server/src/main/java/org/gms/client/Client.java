@@ -83,6 +83,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.ArrayList;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Collections;
@@ -127,7 +128,7 @@ public class Client extends ChannelInboundHandlerAdapter {
     private volatile long lastPong;
     private int gmlevel;
     private Set<String> macs = new HashSet<>();
-    private Map<String, ScriptEngine> engines = new HashMap<>();
+    private Map<String, ScriptEngine> engines = new ConcurrentHashMap<>(); // 2026-12-05 热重载线程安全
     private byte characterSlots = 3;
     private byte loginattempt = 0;
     private String pin = "";
@@ -1242,6 +1243,8 @@ public class Client extends ChannelInboundHandlerAdapter {
     }
 
     public void setScriptEngine(String name, ScriptEngine e) {
+        // 2026-12-06: ConcurrentHashMap禁止null key/value；脚本不存在时engine为null,直接put会NPE。
+        if (name == null || e == null || engines == null) return;
         engines.put(name, e);
     }
 
@@ -1251,6 +1254,11 @@ public class Client extends ChannelInboundHandlerAdapter {
 
     public void removeScriptEngine(String name) {
         engines.remove(name);
+    }
+
+    // 2026-12-05 NPC脚本热重载：按前缀移除缓存的GraalJS引擎（keySet().removeIf线程安全）。
+    public void removeScriptEnginesByPrefix(String prefix) {
+        engines.keySet().removeIf(k -> k.startsWith(prefix));
     }
 
     public NPCConversationManager getCM() {

@@ -95,7 +95,9 @@ public abstract class AbstractScriptManager {
         if (engine == null) {
             // 客户端当前没有缓存时，再按文件级 i18n 规则加载脚本。
             engine = getInvocableScriptEngine(path);
-            c.setScriptEngine(scriptKey, engine);
+            // 2026-12-06: 脚本文件不存在时engine为null,不缓存(避免setScriptEngine put null NPE)。
+            if (engine != null)
+                c.setScriptEngine(scriptKey, engine);
         }
 
         return engine;

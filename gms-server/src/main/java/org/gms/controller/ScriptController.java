@@ -7,6 +7,7 @@ import org.gms.constants.api.ApiConstant;
 import org.gms.model.dto.*;
 import org.gms.scripting.lowcode.FlowModel;
 import org.gms.scripting.lowcode.ScriptEmitter;
+import org.gms.scripting.npc.NPCScriptManager;
 import org.gms.scripting.quest.QuestScriptManager;
 import org.gms.service.CommandService;
 import org.gms.service.ScriptDeployService;
@@ -192,7 +193,8 @@ public class ScriptController {
             case "portal" -> commandService.reloadPortalsByGMCommand();
             case "map" -> commandService.reloadMapsByGMCommand();
             case "quest" -> QuestScriptManager.getInstance().reloadQuestScripts();
-            case "npc", "item", "reactor" -> { /* 下次触发时自然重读，避免并发清缓存 */ }
+            case "npc" -> NPCScriptManager.getInstance().reloadScripts(); // 2026-12-05 真热重载
+            case "item", "reactor" -> { /* 下次触发时自然重读 */ }
             default -> throw new org.gms.exception.BizException("未知 scriptType: " + type);
         }
     }
