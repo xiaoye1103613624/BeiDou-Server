@@ -38,7 +38,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.gms.util.PacketCreator;
 import org.gms.util.Pair;
+import org.gms.util.DatabaseConnection;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
@@ -210,7 +214,9 @@ public class Trade {
                 partner.getChr().sendPacket(PacketCreator.getTradeMesoSet((byte) 1, this.meso));
             }
         } else {
-            // 为什么不处理？
+            // 2026-11-30：余额不足原来静默吞掉（"为什么不处理？"），玩家看不到任何反馈。
+            chr.dropMessage(5, "金币不足，无法放入该数量的金币进行交易。");
+            chr.sendPacket(PacketCreator.enableActions());
         }
     }
 
@@ -262,7 +268,13 @@ public class Trade {
     }
 
     private boolean fitsMeso() {
-        return chr.canHoldMeso(exchangeMeso - getFee(exchangeMeso));
+        // 2026-11-30：防御——手续费不得超过交易额导致净收益为负（当前费率不会触发）。
+        final long net = exchangeMeso - getFee(exchangeMeso);
+        if (net < 0) {
+            return false;
+        }
+        // canHoldMeso 恒 true 是项目有意设计（DB 已迁 BIGINT 无容量上限），非 bug。
+        return chr.canHoldMeso(net);
     }
 
     private boolean fitsInInventory() {
@@ -328,6 +340,15 @@ public class Trade {
         Trade local = chr.getTrade();
         Trade partner = local.getPartner();
         if (local.checkCompleteHandshake()) {
+            // 2026-11-30：终检——握手后仍可能跨图/跑远。此时物品尚未转移，
+            // unlockAndCancel 可完整回滚（比 SET_ITEMS 阶段取消更安全）。
+            if (local.getChr().getMapId() != partner.getChr().getMapId()
+                    || local.getChr().getPosition().distanceSq(partner.getChr().getPosition()) > 400000) {
+                unlockAndCancel(chr, TradeResult.UNSUCCESSFUL_ANOTHER_MAP);
+                chr.message("交易双方不在同一位置，交易已取消。");
+                partner.getChr().message("交易双方不在同一位置，交易已取消。");
+                return;
+            }
             local.fetchExchangedItems();
             partner.fetchExchangedItems();
 
@@ -394,6 +415,10 @@ public class Trade {
             }
 
             logTrade(local, partner);
+            // 2026-11-30：交易流水入库（双向各一条），与文本日志并列供查询审计。
+            // 写库失败只记日志，不影响已完成的交易结算。
+            writeTradeLog(local, partner);
+            writeTradeLog(partner, local);
             local.completeTrade();
             partner.completeTrade();
 
@@ -603,6 +628,25 @@ public class Trade {
             log.info(message.toString());
         } catch (Exception e) {
             log.error("交易结果出现异常：",e);
+        }
+    }
+
+    // 2026-11-30：交易成功写一条流水到 trade_log 表（见迁移 V1.10.0）。
+    // 失败只记 error，不阻断已完成的交易结算；同步写库，DB 抖动时会略增结算耗时。
+    private static void writeTradeLog(Trade from, Trade to) {
+        final String sql = "INSERT INTO trade_log (charid_from, charid_to, meso, fee, items, mapid) VALUES (?, ?, ?, ?, ?, ?)";
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement(sql)) {
+            ps.setInt(1, from.getChr().getId());
+            ps.setInt(2, to.getChr().getId());
+            final long exchangeMeso = from.getExchangeMesos();
+            ps.setLong(3, exchangeMeso);
+            ps.setLong(4, getFee(exchangeMeso));
+            ps.setString(5, getFormattedItemLogMessage(from.getItems()));
+            ps.setInt(6, from.getChr().getMapId());
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            log.error("交易流水入库失败：", e);
         }
     }
 

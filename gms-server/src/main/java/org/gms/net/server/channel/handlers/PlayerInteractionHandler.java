@@ -158,6 +158,11 @@ public final class PlayerInteractionHandler extends AbstractPacketHandler {
 
                 byte createType = p.readByte();
                 if (createType == 3) {  // trade
+                    // 2026-11-30：安全区/活动地图禁交易（地图需配置 fieldLimit 0x800000 才生效）。
+                    if (FieldLimit.CANNOTTRADE.check(chr.getMap().getFieldLimit())) {
+                        chr.sendPacket(PacketCreator.getMiniRoomError(11));
+                        return;
+                    }
                     Trade.startTrade(chr);
                 } else if (createType == 1) { // omok mini game
                     int status = establishMiniroomStatus(chr, true);
@@ -294,6 +299,13 @@ public final class PlayerInteractionHandler extends AbstractPacketHandler {
                 int otherCid = p.readInt();
                 Character other = chr.getMap().getCharacterById(otherCid);
                 if (other == null || chr.getId() == other.getId()) {
+                    return;
+                }
+                // 2026-11-30：交易距离校验——双方必须同图且距离内（600px）。
+                // other 由 getCharacterById 取，天然同图；主要防超距邀请。
+                if (chr.getMapId() != other.getMapId()
+                        || chr.getPosition().distanceSq(other.getPosition()) > 400000) {
+                    chr.sendPacket(PacketCreator.getTradeResult((byte) 0, (byte) 12)); // UNSUCCESSFUL_ANOTHER_MAP
                     return;
                 }
 
@@ -502,7 +514,13 @@ public final class PlayerInteractionHandler extends AbstractPacketHandler {
                     game.broadcast(PacketCreator.getMatchCardSelect(game, turn, slot, firstslot, 1));
                 }
             } else if (mode == Action.SET_MESO.getCode()) {
-                chr.getTrade().setMeso(p.readLong());
+                // 2026-11-30：状态错位时 trade/partner 可能为 null，加保护避免 NPE。
+                Trade trade = chr.getTrade();
+                if (trade == null || trade.getPartner() == null) {
+                    c.sendPacket(PacketCreator.enableActions());
+                    return;
+                }
+                trade.setMeso(p.readLong());
             } else if (mode == Action.SET_ITEMS.getCode()) {
                 ItemInformationProvider ii = ItemInformationProvider.getInstance();
                 InventoryType ivType = InventoryType.getByType(p.readByte());

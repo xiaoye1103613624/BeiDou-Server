@@ -49,7 +49,8 @@ public enum FieldLimit {
     NO_EXP_DECREASE(0x80000),
     //NO_DAMAGE_ON_FALLING(0x100000),
     //PARCEL_OPEN_LIMIT(0x200000),
-    DROP_LIMIT(0x400000);
+    DROP_LIMIT(0x400000),
+    CANNOTTRADE(0x800000);   // 2026-11-30：禁止面对面交易（安全区/活动地图）。占用原 ROCKETBOOSTER 预留位（项目无该机制）
     //ROCKETBOOSTER_LIMIT(0x800000)     //lol we don't even have mechanics <3
 
     private final long i;
