@@ -252,6 +252,7 @@ public final class PacketProcessor {
         registerHandler(RecvOpcode.PET_COMMAND, new PetCommandHandler());
         registerHandler(RecvOpcode.PET_FOOD, new PetFoodHandler());
         registerHandler(RecvOpcode.PET_LOOT, new PetLootHandler());
+        // 2026-12-08: 删除192拾取通道(PetLoot192Handler)，全链路归一到083 PET_LOOT。
         registerHandler(RecvOpcode.BAG_WINDOW, new BagWindowHandler()); // 2026-11-30 收纳背包
         registerHandler(RecvOpcode.AUTO_AGGRO, new AutoAggroHandler());
         registerHandler(RecvOpcode.MONSTER_BOMB, new MonsterBombHandler());

@@ -172,6 +172,7 @@ public enum RecvOpcode implements Opcode {
     PET_LOOT(0xAA), // 宠物拾取
     PET_AUTO_POT(0xAB), // 宠物自动使用药水
     PET_EXCLUDE_ITEMS(0xAC), // 宠物排除物品
+    // 2026-12-08: 删除 PET_LOOT_192(0x217)，192拾取通道整体移除，只留083 PET_LOOT(0xAA)。
     MOVE_SUMMON(0xAF), // 移动召唤兽
     SUMMON_ATTACK(0xB0), // 召唤兽攻击
     DAMAGE_SUMMON(0xB1), // 召唤兽受到伤害

@@ -53,6 +53,8 @@ public class Pet extends Item {
     private int stance;
     private boolean summoned;
     private int petAttribute = 0;
+    // 2026-12-07: 192宠物拾取3s去重时间戳(内存态)。
+    private long lastTryPickUp = 0;
 
     public enum PetAttribute {
         OWNER_SPEED(0x01);
@@ -307,6 +309,10 @@ public class Pet extends Item {
             owner.forceUpdateItem(petz);
         }
     }
+
+    // 2026-12-07: 192宠物拾取3s去重。
+    public long getLastTryPickUp() { return lastTryPickUp; }
+    public void setLastTryPickUp(long t) { this.lastTryPickUp = t; }
 
     public Pair<Integer, Boolean> canConsume(int itemId) {
         return ItemInformationProvider.getInstance().canPetConsume(this.getItemId(), itemId);
