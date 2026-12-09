@@ -157,6 +157,30 @@ public final class ReincarnationSupport {
         return changed;
     }
 
+    /**
+     * 回收轮回技能：绝不发 level=-1 的 UPDATE_SKILLS 包。
+     * 旧实现 changeSkillLevel(s,-1,0,-1) 让客户端 skillbook 留下 level=-1 空壳，
+     * 技能栏/键位据此施放 → get_stats(-1) 全 0 → 双击/按键闪退（2026-12-09 真机实证）。
+     * 改为：内存直接 remove + DB 删 + 发 level=0 包。
+     * level=0 在客户端无论新旧 exe 都会隐藏技能（新 exe erase/旧 exe invisible&&masterlevel==0），
+     * 且不产生 -1 空壳，从服务端源头杜绝闪退。
+     */
+    private static void revokeReincarnationSkill(Character chr, Skill s) {
+        if (s == null || chr == null) {
+            return;
+        }
+        chr.getSkills().remove(s);
+        chr.sendPacket(org.gms.util.PacketCreator.updateSkill(s.getId(), 0, 0, -1));
+        try {
+            org.gms.manager.ServerManager.getApplicationContext()
+                    .getBean(org.gms.service.CharacterService.class)
+                    .removeSkill(org.gms.dao.entity.SkillsDO.builder()
+                            .skillid(s.getId()).characterid(chr.getId()).build());
+        } catch (Exception e) {
+            log.warn("[Reincarnation] remove skill row failed char={} skill={}", chr.getId(), s.getId(), e);
+        }
+    }
+
     /** 从 DB/内存剥离回声与轮回技能行；轮回在 onLogin/sync 时按权限仅在内存重授。 */
     private static boolean sanitizeUnsafeSkillGrants(Character chr) {
         boolean changed = false;
@@ -170,7 +194,7 @@ public final class ReincarnationSupport {
         for (int id : ReincarnationSkills.ALL_SKILL_IDS) {
             Skill s = SkillFactory.getSkill(id);
             if (s != null && chr.getSkillLevel(s) > 0) {
-                chr.changeSkillLevel(s, (byte) -1, 0, -1);
+                revokeReincarnationSkill(chr, s);
                 changed = true;
             }
         }
@@ -226,7 +250,7 @@ public final class ReincarnationSupport {
         for (int id : ReincarnationSkills.ALL_SKILL_IDS) {
             Skill s = SkillFactory.getSkill(id);
             if (s != null && chr.getSkillLevel(s) > 0) {
-                chr.changeSkillLevel(s, (byte) -1, 0, -1);
+                revokeReincarnationSkill(chr, s);
             }
         }
     }
@@ -238,7 +262,7 @@ public final class ReincarnationSupport {
             }
             Skill s = SkillFactory.getSkill(id);
             if (s != null && chr.getSkillLevel(s) > 0) {
-                chr.changeSkillLevel(s, (byte) -1, 0, -1);
+                revokeReincarnationSkill(chr, s);
             }
         }
     }
