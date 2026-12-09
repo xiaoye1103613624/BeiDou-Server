@@ -64,6 +64,7 @@ public class AssetService {
     private final XyCashShopItemMapper cashShopItemMapper;
     private final PoseFrameExtractService poseFrameExtractService;
     private final ItemIconExtractService itemIconExtractService;
+    private final IconForceThrottle iconForceThrottle;
 
     public Optional<byte[]> ensureItemIconBytes(int itemId, boolean force) {
         return ensureIconBytes(CATEGORY_ITEM, itemId, force);
@@ -278,6 +279,19 @@ public class AssetService {
                     .url(SharedIconFiles.webUrl(cat, objectId))
                     .source(SOURCE_LOCAL)
                     .message("already local")
+                    .build();
+        }
+        // 2026-12-08：force 强刷服务端节流（同 key 5 分钟内仅一次真实重拉）。
+        // 被节流时不触发提图/CDN；本地已有则直接返回本地，否则返回 throttled 空结果。
+        if (force && !iconForceThrottle.allow(cat, objectId)) {
+            boolean local = SharedIconFiles.pngExists(cat, objectId);
+            return IconCacheRtnDTO.builder()
+                    .category(cat)
+                    .id(objectId)
+                    .cached(local)
+                    .url(local ? SharedIconFiles.webUrl(cat, objectId) : "")
+                    .source(local ? SOURCE_LOCAL : SOURCE_NONE)
+                    .message("throttled (force within 5min)")
                     .build();
         }
         EnsureIconResult ensured = ensureIconBytesWithSource(cat, objectId, force);

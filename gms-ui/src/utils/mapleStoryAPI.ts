@@ -92,11 +92,84 @@ export function getCharacterRenderUrl(options?: {
   return `https://maplestory.io/api/${location}/${version}/Character/${align}/${skinId}/${items}/${pose}/${frame}`;
 }
 
-/** 本地统一静态路径 /game-assets/{type}/{id}.png */
-export function getLocalIconUrl(category: string, id: string | number): string {
+/**
+ * 前端图标 URL 解析缓存（2026-12-08）。
+ * 图标是不可变资源，静态层已 1 年 immutable；这里再缓存「(cat,id,persisted,version,cacheKey) → 最终 URL」
+ * 的解析结果，让 12+ 展示页共享，避免每个组件重复 normalize / persistedUrl 判断。
+ * 容量上限 FIFO，超限淘汰最早项；仅缓存字符串解析结果，不缓存图片字节（浏览器缓存负责）。
+ */
+const RESOLVED_URL_CACHE_CAP = 5000;
+const resolvedUrlCache = new Map<string, string>();
+
+/**
+ * 全局图标版本号（2026-12-08）：仅在管理端「强制刷新」成功后由 bumpIconVersion() 递增。
+ * 普通展示不传 cacheKey 时自动带上此版本号 → 强制刷新后所有页面图标 URL 变化，
+ * 绕过 1 年 immutable 缓存；未强刷时版本号稳定，URL 不变，走前端本地缓存。
+ * 初值 0（不加 ?v=，保持既有 URL 形态与历史缓存兼容）。
+ */
+let iconVersion = 0;
+
+/** 强制刷新成功后调用：递增全局图标版本，令所有展示页图标 URL 失效。 */
+export function bumpIconVersion(): void {
+  iconVersion += 1;
+  invalidateResolvedUrlCache();
+}
+
+function effectiveCacheKey(explicit?: string | number): string | number | undefined {
+  if (explicit !== undefined && explicit !== null && explicit !== '') return explicit;
+  return iconVersion > 0 ? iconVersion : undefined;
+}
+
+function resolvedCacheKey(
+  category: string,
+  id: string | number,
+  persisted: string | null | undefined,
+  version: string,
+  cacheKey: string | number | undefined
+): string {
+  return `${normalizeIconCategory(category)}:${id}:${persisted || ''}:${version}:${cacheKey ?? ''}`;
+}
+
+function cacheResolved(key: string, url: string): string {
+  if (resolvedUrlCache.has(key)) {
+    resolvedUrlCache.delete(key);
+  }
+  resolvedUrlCache.set(key, url);
+  if (resolvedUrlCache.size > RESOLVED_URL_CACHE_CAP) {
+    const oldest = resolvedUrlCache.keys().next().value;
+    if (oldest !== undefined) resolvedUrlCache.delete(oldest);
+  }
+  return url;
+}
+
+/** 失效某个 (category,id) 的所有解析缓存（强制刷新/补图落盘后调用）。 */
+export function invalidateResolvedUrlCache(category?: string, id?: string | number): void {
+  if (!category && id === undefined) {
+    resolvedUrlCache.clear();
+    return;
+  }
+  const cat = category ? normalizeIconCategory(category) : '';
+  const sid = id === undefined ? '' : String(id);
+  for (const key of resolvedUrlCache.keys()) {
+    if ((!cat || key.startsWith(`${cat}:`)) && (!sid || key.includes(`:${sid}:`))) {
+      resolvedUrlCache.delete(key);
+    }
+  }
+}
+
+/** 本地统一静态路径 /game-assets/{type}/{id}.png（cacheKey 用于强制刷新绕过不可变缓存）。 */
+export function getLocalIconUrl(
+  category: string,
+  id: string | number,
+  cacheKey?: string | number
+): string {
   if (!id || Number(id) <= 0) return '';
   const cat = normalizeIconCategory(category);
-  return resolvePublicApiUrl(`/game-assets/${cat}/${id}.png`);
+  const base = `/game-assets/${cat}/${id}.png`;
+  const withVersion = cacheKey !== undefined && cacheKey !== null && cacheKey !== ''
+    ? `${base}?v=${encodeURIComponent(String(cacheKey))}`
+    : base;
+  return resolvePublicApiUrl(withVersion);
 }
 
 /** 道具图标：优先本地 game-assets，兼容旧 /item-icons */
@@ -105,18 +178,26 @@ export function getItemIconUrl(id: string | number): string {
 }
 
 /**
- * 获取 icon 地址。
+ * 获取 icon 地址（结果带前端解析缓存）。
  * - 第 3 参为已存非 CDN 路径时优先使用
  * - 兼容旧调用 (category, id, location?, version?)，location 如 'GMS'
  * - 默认先本地 game-assets，缺失由 ItemIcon / onItemIconError 回退 CDN
+ * - 第 5 参 cacheKey：仅强制刷新时传，生成 ?v= 绕过 1 年 immutable 缓存
  */
 export function getIconUrl(
   category: string,
   id: string | number,
   persistedUrlOrLocation?: string | null,
-  version = '83'
+  version = '83',
+  cacheKey?: string | number
 ): string {
   if (!id || Number(id) <= 0) return '';
+  const finalCacheKey = effectiveCacheKey(cacheKey);
+  const key = resolvedCacheKey(category, id, persistedUrlOrLocation, version, finalCacheKey);
+  const cached = resolvedUrlCache.get(key);
+  if (cached !== undefined) return cached;
+
+  let url = '';
   const third = persistedUrlOrLocation;
   if (third) {
     const looksLikeLocale =
@@ -124,13 +205,19 @@ export function getIconUrl(
       !third.includes('/') &&
       !third.includes('.');
     if (looksLikeLocale) {
-      return getCdnIconUrl(category, id, third, version);
-    }
-    if (!isCdnIconUrl(third)) {
-      return resolvePublicApiUrl(third);
+      url = getCdnIconUrl(category, id, third, version);
+    } else if (!isCdnIconUrl(third)) {
+      url = resolvePublicApiUrl(third);
+      // DB 里存的本地 /game-assets 路径同样要带版本参数，否则 1 年 immutable 下强刷不生效
+      if (finalCacheKey !== undefined && !/[?&]v=/.test(url)) {
+        url = `${url}${url.includes('?') ? '&' : '?'}v=${encodeURIComponent(String(finalCacheKey))}`;
+      }
     }
   }
-  return getLocalIconUrl(category, id);
+  if (!url) {
+    url = getLocalIconUrl(category, id, finalCacheKey);
+  }
+  return cacheResolved(key, url);
 }
 
 const pendingCache = new Set<string>();
@@ -148,6 +235,11 @@ export function scheduleIconCache(
   if (pendingCache.has(key)) return;
   pendingCache.add(key);
   cacheIcon({ category: cat, id: numId, force })
+    .then(() => {
+      // 落盘成功后失效该图标的前端 URL 解析缓存，下次取本地新路径
+      // （配合 1 年 immutable：强刷由 assetHub 传 cacheKey 生成 ?v=）
+      invalidateResolvedUrlCache(cat, numId);
+    })
     .catch(() => {
       /* ignore: 未登录或 CDN 无图 */
     })

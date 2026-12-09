@@ -235,6 +235,7 @@
     type AssetInfoResult,
     type AssetEnsureStatusResult,
   } from '@/api/asset';
+  import { bumpIconVersion } from '@/utils/mapleStoryAPI';
   import {
     getResourceCategories,
     getResourceInfo,
@@ -417,6 +418,11 @@
                 seconds: Math.round((data.durationMs ?? 0) / 1000),
               });
               Message.success(t('clientAssetHub.msg.done'));
+              // 强制刷新成功后递增全局图标版本：所有展示页图标 URL 加 ?v= 绕过 1 年 immutable 缓存。
+              // 仅补齐缺失（force=false）不递增，避免无谓失效缓存。
+              if (force) {
+                bumpIconVersion();
+              }
               await reloadInfo();
             }
             break;
