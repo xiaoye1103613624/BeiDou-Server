@@ -818,6 +818,7 @@ public class PacketCreator {
             p.writeByte((byte) chr.getInventory(InventoryType.getByType(i)).getSlotLimit());  // 协议单字节：192=0xC0，客户端按uint8读=192
         }
         p.writeLong(getTime(-2));
+        // 2026-12-07: cap写入暂时回退——进游戏Stack underflow P0止血，双端对称移除cap。
         Inventory iv = chr.getInventory(InventoryType.EQUIPPED);
         Collection<Item> equippedC = iv.list();
         List<Item> equipped = new ArrayList<>(equippedC.size());
@@ -854,6 +855,11 @@ public class PacketCreator {
         }
         p.writeByte(0);
         for (Item item : chr.getInventory(InventoryType.CASH).list()) {
+            // 2026-12-07 P0: CASH段只写消耗品/宠物(position为writeByte 1B)。
+            // 装备/getItemType()==1 的position是writeShort 2B，客户端CASH段用read_byte读1B
+            // → 每遇一个现金装少读1字节 → 0x40填充泄漏 → 进图Stack underflow卡选角。
+            // 现金装已在上面EQUIPPED段(pos<=-100)下发，此处跳过不漏显示。
+            if (item.getItemType() == 1) continue;
             addItemInfo(p, item);
         }
     }
