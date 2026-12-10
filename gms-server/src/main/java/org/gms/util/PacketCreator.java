@@ -531,6 +531,23 @@ public class PacketCreator {
         return p;
     }
 
+    /**
+     * 192 战斗统计全维度扩展（S->C 0x3BD subtype=2）：召唤伤/暴击数/MISS数/被击数/仇恨累计/药水量。
+     * 药水量按用户决议为 UI 占位 + 显式预留，服务端恒发 0；字段保留以便日后补采点时不改协议。
+     * 字节表：byte 2 / long summon / long crit / long miss / long hitTaken / long aggro / long potion(=0)。
+     */
+    public static Packet battleStatsDetailUpdate(long summon, long crit, long miss, long hitTaken, long aggro) {
+        final OutPacket p = OutPacket.create(SendOpcode.BATTLE_STATS_PARTY);
+        p.writeByte(2);
+        p.writeLong(summon);
+        p.writeLong(crit);
+        p.writeLong(miss);
+        p.writeLong(hitTaken);
+        p.writeLong(aggro);
+        p.writeLong(0L); // potion：显式预留，UI 占位显示 "-"
+        return p;
+    }
+
     public static Packet dptReset() {
         final OutPacket p = OutPacket.create(SendOpcode.DPT_TRACKER);
         p.writeByte(0);
@@ -1027,6 +1044,43 @@ public class PacketCreator {
         p.writeInt(0);
         p.writeByte(reason);
         p.writeLong(getTime(timestampTill)); // Tempban date is handled as a 64-bit long, number of 100NS intervals since 1/1/1601. Lulz.
+        return p;
+    }
+
+    /**
+     * 2026-12-10 登录配置服务端下发（S→C CLIENT_CONFIG 0x37A0）。
+     *
+     * 客户端登录页 4 个外链 + 窗口内商城开关均从服务端 game_config 表读取，
+     * 不再读客户端本地 xy-config.yaml。布局（与 ClientConfigHandler 严格对齐）：
+     *   byte  version(=1)
+     *   byte  count(=5)
+     *   4× writeString(joinlink/website/findid/findpass)
+     *   byte  cashshop_window_mode(1=窗口内商城, 0=原生商城)
+     *
+     * 配置项存 game_config：config_type='login'，config_code 分别为
+     *   joinlink / website / findid / findpass / cashshop_window_mode。
+     * 未配置时返回内置常量（Url）与 false（原生商城），保证旧服/空配置不崩。
+     */
+    /** GameConfig 两段 key 读取 + null 兜底（规避 3-String 重载歧义）。 */
+    private static String configString(String type, String key, String defaultValue) {
+        String v = GameConfig.get(type, key);
+        return v == null ? defaultValue : v;
+    }
+
+    public static Packet getClientConfig() {
+        final OutPacket p = OutPacket.create(SendOpcode.CLIENT_CONFIG);
+        p.writeByte(1); // version
+        p.writeByte(5); // count = 4 URL + 1 bool
+        // 2026-12-10：重载歧义 NPE 修复。
+        // GameConfig.get("login","joinlink","默认值") 的三个 String 实参会命中
+        // get(type,subType,key) 重载（:160，三段路径），而非 get(type,key,defaultVal)（:151），
+        // 查不到三段结构时返回 null → writeString(null) NPE → 登录中断。
+        // 改为两段 get(type,key) + 本地 null 兜底，明确且安全。
+        p.writeString(configString("login", "joinlink", "https://www.nexon.com/account/en/create"));
+        p.writeString(configString("login", "website", "http://maplestory.nexon.net/"));
+        p.writeString(configString("login", "findid", "https://www.nexon.com/account/en/login"));
+        p.writeString(configString("login", "findpass", "https://www.nexon.com/account/en/reset-password"));
+        p.writeByte(GameConfig.get("login", "cashshop_window_mode", Boolean.FALSE) ? 1 : 0);
         return p;
     }
 
