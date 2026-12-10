@@ -115,11 +115,17 @@ public final class ReincarnationSupport {
         if (chr == null) {
             return;
         }
-        // 仅清理 DB 残留键位/宏/技能行；轮回授予延至 getCharInfo+键位/宏封包之后，避免 SET_FIELD 技能表带入无 WZ 的 1021。
+        // 2026-12-11：清理 DB 残留键位/宏后**立即按装备权限授予轮回技能**。
+        // 旧实现把授予延到 afterLoginPackets（getCharInfo 之后），导致登录技能表
+        // (addSkillInfo) 不含 1021，客户端技能栏从登录起就没有该技能；
+        // 之后再发 updateSkill 也依赖客户端 UISkillBook 重建，实测不稳定 → 玩家看不到技能。
+        // 现在 1021 的 WZ（Skill/String/icon）两端都已部署，无需再延迟，
+        // 授予提前到 getCharInfo 之前，让技能随登录技能表一次下发。
         boolean dirty = sanitizeCharacterBindings(chr);
         if (dirty) {
             persistSanitizedBindings(chr);
         }
+        syncSkill(chr, Announce.SILENT, false);
     }
 
     /** getCharInfo / sendKeymap / sendMacros 之后调用：按装备授予轮回并必要时刷新键位。 */
