@@ -1446,7 +1446,6 @@ public class MapleMap {
         if (monster == null) {
             return;
         }
-
         if (chr == null) {
             if (removeKilledMonsterObject(monster)) {
                 monster.dispatchMonsterKilled(false);
@@ -3532,8 +3531,12 @@ public class MapleMap {
             return false;
         }
         final Monster mob = new Monster(template);
-        mob.setPosition(chr.getPosition());
-        mob.setFh(chr.getFh());
+        // 2026-12-11：不再直接 setPosition(chr)+setFh(chr.getFh())。
+        // 真机抓包：这样发的 spawn 包 fh=角色当前fh(如37)，客户端 resolve_spawn_point
+        // 判该 fh 不覆盖包的 x → 回退/丢弃 → 石碑实体不渲染（刷怪加成有但看不到碑）。
+        // 改用标准 spawnMonsterOnGroundBelow：内部 calcPointBelow 算服务端 foothold 正确地面点，
+        // 与普通怪同源，客户端必能解析。位置取角色附近。
+        final Point spawnPos = chr.getPosition();
         reincarnationOwnerId = chr.getId();
         reincarnationMonster = mob;
         mob.addListener(new MonsterListener() {
@@ -3546,7 +3549,7 @@ public class MapleMap {
             @Override public void monsterDamaged(Character from, int trueDmg) {}
             @Override public void monsterHealed(int trueHeal) {}
         });
-        spawnMonster(mob);
+        spawnMonsterOnGroundBelow(mob, spawnPos);
         reincarnationExpireTask = TimerManager.getInstance().schedule(this::expireReincarnation, REINCARNATION_DURATION_MS);
         chr.dropMessage(5, "轮回石碑已激活，效果持续1小时。");
         broadcastMessage(PacketCreator.serverNotice(6, "轮回降临！本地图怪物刷新数量与速度大幅提升（持续 1 小时）。"));
