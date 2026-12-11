@@ -68,6 +68,9 @@ public class CharacterAutosaverTask extends BaseTask implements Runnable {  // t
                 }
                 onlineCount++;
                 if (chr.isLoggedIn()) {
+                    // 轮回碑石：周期检查装备/消耗品到期回收（无权限但仍有技能时立即清），
+                    // 补"到期后不下线仍能用"的缺口；正常状态零发包。
+                    org.gms.reincarnation.ReincarnationSupport.refresh(chr);
                     chr.saveCharToDB(false);
                     savedCount++;
                 }

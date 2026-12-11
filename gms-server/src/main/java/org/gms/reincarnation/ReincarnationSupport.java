@@ -1,5 +1,6 @@
 package org.gms.reincarnation;
 
+import org.gms.client.BuffStat;
 import org.gms.client.Character;
 import org.gms.client.Client;
 import org.gms.client.Skill;
@@ -13,10 +14,12 @@ import org.gms.constants.skills.Legend;
 import org.gms.constants.skills.Noblesse;
 import org.gms.server.maps.MapleMap;
 import org.gms.util.PacketCreator;
+import org.gms.server.TimerManager;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 
@@ -126,6 +129,26 @@ public final class ReincarnationSupport {
             persistSanitizedBindings(chr);
         }
         syncSkill(chr, Announce.SILENT, false);
+    }
+
+    /**
+     * 周期权限刷新（挂 CharacterAutosaverTask）：装备/消耗品到期后玩家不下线也能回收技能。
+     * 只在"当前无权限但仍有轮回技能"时回收，正常状态零发包、零抖动。
+     */
+    public static void refresh(Character chr) {
+        if (chr == null || !chr.isLoggedIn()) {
+            return;
+        }
+        if (hasReincarnationAccess(chr)) {
+            return;
+        }
+        for (int id : ReincarnationSkills.ALL_SKILL_IDS) {
+            Skill s = SkillFactory.getSkill(id);
+            if (s != null && chr.getSkillLevel(s) > 0) {
+                syncSkill(chr, Announce.REVOKED, true);
+                return;
+            }
+        }
     }
 
     /** getCharInfo / sendKeymap / sendMacros 之后调用：按装备授予轮回并必要时刷新键位。 */
@@ -483,6 +506,27 @@ public final class ReincarnationSupport {
         }
         InventoryManipulator.removeById(chr.getClient(), org.gms.client.inventory.InventoryType.USE,
                 itemId, 1, false, true);
+
+        // 2026-12-11 B：消耗品轮回 = 玩家 buff（图标=消耗道具图标，时长=药品效果时间）。
+        // giveBuff(-itemid, durationMs, statups)：客户端 UIBuffList.cpp:58-63 对负数 buffid
+        // 走 ItemData::get(-buffid).get_icon(true)，即石碑图标 + 倒计时；无实际属性加成，
+        // 用 WATK=0 占位 statup（对齐 StatEffect.java:1417 范式）。
+        final long durationMs = MapleMap.getReincarnationDurationMs();
+        chr.sendPacket(PacketCreator.giveBuff(-itemId, (int) durationMs,
+                Collections.singletonList(new org.gms.util.Pair<>(BuffStat.WATK, 0))));
+
+        // 2026-12-11 A：buff/地图效果到期时若玩家已无权限（装备卸下/消耗品用尽/到期），
+        // 立即 syncSkill 回收技能，杜绝"不下线一直能用"。定时只查权限，不改地图状态
+        // （地图 mob 由 MapleMap 自己的 expire task 结束，二者时长同源）。
+        TimerManager.getInstance().schedule(() -> {
+            try {
+                if (!hasReincarnationAccess(chr)) {
+                    syncSkill(chr, Announce.REVOKED, true);
+                }
+            } catch (Exception e) {
+                log.warn("[Reincarnation] expire revoke failed char={}", chr.getId(), e);
+            }
+        }, durationMs);
         return true;
     }
 }

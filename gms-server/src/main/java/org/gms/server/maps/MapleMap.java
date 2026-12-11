@@ -3497,6 +3497,11 @@ public class MapleMap {
     }
 
     // ---- 轮回石碑（2026-12-07，装备 1021 技能 / 消耗品 2430023 统一入口）----
+    /** 轮回石碑持续时长（1 小时）：供消耗品 buff 时长/到期回收复用，保证与地图 mob 到期同源。 */
+    public static long getReincarnationDurationMs() {
+        return REINCARNATION_DURATION_MS;
+    }
+
     /** 地图上是否有存活的「轮回」怪物。 */
     public boolean isDbgActive() {
         Monster mob = reincarnationMonster;
