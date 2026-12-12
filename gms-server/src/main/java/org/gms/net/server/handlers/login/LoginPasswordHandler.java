@@ -123,6 +123,9 @@ public final class LoginPasswordHandler implements PacketHandler {
 
     private static void login(Client c) {
         c.sendPacket(PacketCreator.getAuthSuccess(c));//why the fk did I do c.getAccountName()?
+        // 2026-12-10：认证成功后再补发一次登录配置（CLIENT_CONFIG 0x37A0），
+        // 兜底握手阶段下发可能丢失的时序；handler 幂等，重复覆盖同值无害。
+        c.sendPacket(PacketCreator.getClientConfig());
         Server.getInstance().registerLoginState(c);
     }
 }

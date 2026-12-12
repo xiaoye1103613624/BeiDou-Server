@@ -192,6 +192,11 @@ public class Client extends ChannelInboundHandlerAdapter {
 
         this.remoteAddress = getRemoteAddress(channel);
         this.ioChannel = channel;
+
+        // 2026-12-10：握手完成、ioChannel 绑定后立刻下发登录配置（CLIENT_CONFIG 0x37A0）。
+        // 此时 pipeline 已装好 PacketCodec（initChannel 早于 channelActive），包会被正常加密；
+        // 登录页 4 个按钮在用户认证前即可用服务端下发的 URL / 商城开关。
+        sendPacket(PacketCreator.getClientConfig());
     }
 
     private static String getRemoteAddress(io.netty.channel.Channel channel) {

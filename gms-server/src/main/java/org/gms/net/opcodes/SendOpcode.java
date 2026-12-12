@@ -476,6 +476,9 @@ public enum SendOpcode implements Opcode {
     HEXA_SKILL_ERDA_CONVERSION(0x0277), // 埃达转换（本版保留号段，未实现下发）
     UPDATE_HPMPAALERT(0x1000), // 更新HP/MP/EXP警报
     BAG_WINDOW(0x3725), // 2026-11-30 收纳背包 S→C 快照
+    // 2026-12-10 登录配置服务端下发：4 URL + 窗口商城开关，握手后登录页阶段即发。
+    // 布局：byte version(=1) + byte count(=5) + 4×writeString + byte cashshop_window_mode。
+    CLIENT_CONFIG(0x37A0),
     ;
     private int code = -2;
 
