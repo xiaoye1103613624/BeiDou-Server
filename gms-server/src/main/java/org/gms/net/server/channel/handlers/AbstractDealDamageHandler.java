@@ -384,6 +384,16 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
                             continue;
                         }
 
+                        // 192 战斗统计：用原始 eachd 符号采点（dptOnDamage 收到的已 Math.abs，暴击信息会丢）。
+                        // eachd<0=暴击、=0=MISS；仅战斗统计面板打开时计数，避免影响伤害榜/常规路径。
+                        if (player.isBattleStatsActive()) {
+                            if (eachd < 0L) {
+                                player.addBattleStatsCritCount();
+                            } else if (eachd == 0L) {
+                                player.addBattleStatsMissCount();
+                            }
+                        }
+
                         // 负数只是暴击标志；真实伤害恒为非负绝对值。
                         long real = Math.abs(eachd);
                         dptAttackDamage += real;
@@ -391,6 +401,10 @@ public abstract class AbstractDealDamageHandler extends AbstractPacketHandler {
                     }
                     totDamage += totDamageToOneMonster;
                     monster.aggroMonsterDamage(player, totDamageToOneMonster);
+                    // 192 仇恨监控：战斗统计打开时把本玩家对该怪的仇恨累计记录到其自身运行时。
+                    if (player.isBattleStatsActive() && totDamageToOneMonster > 0L) {
+                        player.addBattleStatsAggroDamage(totDamageToOneMonster);
+                    }
                     if (player.getBuffedValue(BuffStat.PICKPOCKET) != null && (attack.skill == 0 || attack.skill == Rogue.DOUBLE_STAB || attack.skill == Bandit.SAVAGE_BLOW || attack.skill == ChiefBandit.ASSAULTER || attack.skill == ChiefBandit.BAND_OF_THIEVES || attack.skill == Shadower.ASSASSINATE || attack.skill == Shadower.TAUNT || attack.skill == Shadower.BOOMERANG_STEP)) {
                         Skill pickpocket = SkillFactory.getSkill(ChiefBandit.PICKPOCKET);
                         int picklv = (player.isGM()) ? pickpocket.getMaxLevel() : player.getSkillLevel(pickpocket);

@@ -394,6 +394,11 @@ public final class TakeDamageHandler extends AbstractPacketHandler {
                 // 天赋未就绪时跳过
             }
         }
+        // 192 战斗统计：被击次数——仅真实伤害计入（fake/反射不计），一次受击记一次。
+        // fake 为 int（0=真实伤害，非 0=假伤害），不可用逻辑非 !fake。
+        if (fake == 0 && damage > 0) {
+            chr.addBattleStatsHitTaken();
+        }
         if (!chr.isHidden()) {
             map.broadcastMessage(chr, PacketCreator.damagePlayer(damagefrom, monsteridfrom, chr.getId(), damage, fake, direction, is_pgmr, pgmr, is_pg, oid, pos_x, pos_y), false);
         } else {

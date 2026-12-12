@@ -130,6 +130,8 @@ public final class SummonDamageHandler extends AbstractDealDamageHandler {
             }
         }
 
+        // 192 战斗统计：召唤伤单独累计（dptOnDamage 仍照常记录总伤/技能明细）。
+        player.addBattleStatsSummonDamage(dptSummonDamage);
         player.dptOnDamage(summon.getSkill(), dptSummonDamage);
 
         if (summon.getSkill() == Outlaw.GAVIOTA) {  // thanks Periwinks for noticing Gaviota not cancelling after grenade toss

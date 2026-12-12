@@ -606,6 +606,12 @@ public class Character extends AbstractCharacterObject {
     private long battleStatsMeso = 0L;           // 拾取金币增量（排除交易/任务）
     private long battleStatsKill = 0L;           // 服务端击杀结算记数
     private long battleStatsDamage = 0L;         // 本人累计伤害（复用 dptOnDamage 入口，见 dptOnDamage 内附加记录）
+    // 192 原生全维度统计计数器（召唤伤/暴击/MISS/被击/仇恨；药水量按用户决议 UI 占位、显式预留）。
+    private long battleStatsSummonDamage = 0L;   // 召唤伤累计（SummonDamageHandler 采点）
+    private long battleStatsCritCount = 0L;      // 暴击次数（damage 行负号编码，AbstractDealDamageHandler:785/1133）
+    private long battleStatsMissCount = 0L;      // MISS 次数（damage 行 =0）
+    private long battleStatsHitTaken = 0L;       // 被击次数（TakeDamageHandler 采点）
+    private long battleStatsAggroDamage = 0L;    // 仇恨累计（monster.aggroMonsterDamage，AbstractDealDamageHandler:393）
 
     private long dptStartMs = 0L;
     private long dptTotalDmg = 0L;
@@ -5773,6 +5779,11 @@ public class Character extends AbstractCharacterObject {
         this.battleStatsMeso = 0L;
         this.battleStatsKill = 0L;
         this.battleStatsDamage = 0L;
+        this.battleStatsSummonDamage = 0L;
+        this.battleStatsCritCount = 0L;
+        this.battleStatsMissCount = 0L;
+        this.battleStatsHitTaken = 0L;
+        this.battleStatsAggroDamage = 0L;
         sendPacket(PacketCreator.battleStatsReset());
         log.info(I18nUtil.getLogMessage("BattleStats.clear"), getName(), reason);
     }
@@ -5788,6 +5799,11 @@ public class Character extends AbstractCharacterObject {
             this.battleStatsMeso = 0L;
             this.battleStatsKill = 0L;
             this.battleStatsDamage = 0L;
+            this.battleStatsSummonDamage = 0L;
+            this.battleStatsCritCount = 0L;
+            this.battleStatsMissCount = 0L;
+            this.battleStatsHitTaken = 0L;
+            this.battleStatsAggroDamage = 0L;
         }
         if (this.battleStatsStartField == 0) {
             this.battleStatsStartField = getMapId();
@@ -5836,6 +5852,41 @@ public class Character extends AbstractCharacterObject {
     }
 
     /** 记录服务端怪物死亡结算的击杀数（不依赖客户端包带 cid）。 */
+    // ── 192 全维度统计：采点/读取（供 AbstractDealDamageHandler / SummonDamageHandler / TakeDamageHandler 调用）──
+    public boolean isBattleStatsActive() {
+        return this.battleStatsActive;
+    }
+
+    public void addBattleStatsCritCount() {
+        if (this.battleStatsActive) {
+            this.battleStatsCritCount += 1L;
+        }
+    }
+
+    public void addBattleStatsMissCount() {
+        if (this.battleStatsActive) {
+            this.battleStatsMissCount += 1L;
+        }
+    }
+
+    public void addBattleStatsSummonDamage(long amount) {
+        if (this.battleStatsActive && amount > 0L) {
+            this.battleStatsSummonDamage += amount;
+        }
+    }
+
+    public void addBattleStatsHitTaken() {
+        if (this.battleStatsActive) {
+            this.battleStatsHitTaken += 1L;
+        }
+    }
+
+    public void addBattleStatsAggroDamage(long amount) {
+        if (this.battleStatsActive && amount > 0L) {
+            this.battleStatsAggroDamage += amount;
+        }
+    }
+
     public void battleStatsRecordKill(int mobId) {
         if (!this.battleStatsActive) {
             return;
@@ -5907,6 +5958,14 @@ public class Character extends AbstractCharacterObject {
             }
             // 每个 viewer 的时长用 viewer 自己的计时（个人维度），队员行其余字段为各自累计。
             final int durationSec = viewer.battleStatsDurationSec();
+            // 192 全维度：先给 viewer 下发其自身的 6 维计数（subtype=2），再下发队员行（subtype=1）。
+            viewer.sendPacket(PacketCreator.battleStatsDetailUpdate(
+                    viewer.battleStatsSummonDamage,
+                    viewer.battleStatsCritCount,
+                    viewer.battleStatsMissCount,
+                    viewer.battleStatsHitTaken,
+                    viewer.battleStatsAggroDamage
+            ));
             for (Character member : rows) {
                 viewer.sendPacket(PacketCreator.battleStatsPlayerUpdate(
                         member.getId(),
@@ -5992,14 +6051,20 @@ public class Character extends AbstractCharacterObject {
 
         final int normalizedSkillId = skillId < 0 ? skillId : Math.max(0, skillId);
 
+        // 192 战斗统计全维度：战斗统计面板打开时也要拿到逐技能明细与 6 维计数，
+        // 因此技能明细的采集与下发条件从「仅 dptActive」放宽为「dptActive || battleStatsActive」。
+        // dpt 伤害榜开关语义保持原样；战斗统计关闭时行为与改动前逐字节一致。
+        final boolean detailActive = this.dptActive || this.battleStatsActive;
         if (this.dptActive) {
             this.dptTotalDmg += dmg;
-            // B2：伤害累计在 dpt 通道之外额外记入战斗统计（dpt 发包与字段保持原样）。
-            if (this.battleStatsActive) {
-                this.battleStatsDamage += dmg;
-            battleStatsBroadcastParty();
-            }
+        }
+        if (this.battleStatsActive) {
+            this.battleStatsDamage += dmg;
+        }
 
+        // dmg 到达此处恒为非负（AbstractDealDamageHandler:388-389 已 Math.abs），
+        // 暴击/MISS 在其上游循环用原始 eachd 符号采点（见 applyAttack 的 battleStats 计数）。
+        if (detailActive) {
             DptSkillStat stat = dptSkillStats.computeIfAbsent(
                     normalizedSkillId,
                     DptSkillStat::new
@@ -6021,6 +6086,9 @@ public class Character extends AbstractCharacterObject {
                     stat.minDamage == Long.MAX_VALUE ? 0L : stat.minDamage,
                     stat.count
             ));
+            if (this.battleStatsActive) {
+                battleStatsBroadcastParty();
+            }
         }
 
         for (Character viewer : map.getAllPlayers()) {
