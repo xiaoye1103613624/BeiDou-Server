@@ -303,13 +303,15 @@ public final class ReincarnationSupport {
     /** 清键位/宏里残留的英雄之回声（1005 系），避免进图绘制快捷键时 E_POINTER。 */
     private static boolean sanitizeLegacyEchoBindings(Character chr) {
         boolean changed = false;
+        // 遍历中 changeKeybinding 会改同一 keymap → ConcurrentModificationException。先收集后改。
+        java.util.List<Integer> toClear = new ArrayList<>();
         for (var entry : chr.getKeymap().entrySet()) {
             KeyBinding kb = entry.getValue();
             if (kb != null && kb.getType() == 1 && GameConstants.isLegacyEchoSkill(kb.getAction())) {
-                chr.changeKeybinding(entry.getKey(), new KeyBinding(0, 0));
-                changed = true;
+                toClear.add(entry.getKey());
             }
         }
+        for (Integer k : toClear) { chr.changeKeybinding(k, new KeyBinding(0, 0)); changed = true; }
         for (int i = 0; i < 5; i++) {
             var macro = chr.getSkillMacro(i);
             if (macro == null) {
@@ -334,13 +336,15 @@ public final class ReincarnationSupport {
     /** 清键位/宏里残留的轮回技能；客户端 WZ 未部署时绘制会 E_POINTER。 */
     private static boolean sanitizeReincarnationBindings(Character chr) {
         boolean changed = false;
+        // 2026-12-12 选角崩溃真因：遍历 keymap 时 changeKeybinding 修改同一 map → CME。先收集后改。
+        java.util.List<Integer> toClear = new ArrayList<>();
         for (var entry : chr.getKeymap().entrySet()) {
             KeyBinding kb = entry.getValue();
             if (kb != null && kb.getType() == 1 && isReincarnationSkill(kb.getAction())) {
-                chr.changeKeybinding(entry.getKey(), new KeyBinding(0, 0));
-                changed = true;
+                toClear.add(entry.getKey());
             }
         }
+        for (Integer k : toClear) { chr.changeKeybinding(k, new KeyBinding(0, 0)); changed = true; }
         for (int i = 0; i < 5; i++) {
             var macro = chr.getSkillMacro(i);
             if (macro == null) {
@@ -408,26 +412,28 @@ public final class ReincarnationSupport {
     /** 已有轮回绑定时对齐职业线技能 ID；不自动占 F11。 */
     private static boolean sanitizeReincarnationKeybindings(Character chr, int skillId) {
         boolean changed = false;
+        java.util.List<Integer> toAlign = new ArrayList<>();
         for (var entry : chr.getKeymap().entrySet()) {
             KeyBinding kb = entry.getValue();
             if (kb != null && kb.getType() == 1 && isReincarnationSkill(kb.getAction())
                     && kb.getAction() != skillId) {
-                chr.changeKeybinding(entry.getKey(), new KeyBinding(1, skillId));
-                changed = true;
+                toAlign.add(entry.getKey());
             }
         }
+        for (Integer k : toAlign) { chr.changeKeybinding(k, new KeyBinding(1, skillId)); changed = true; }
         return changed;
     }
 
     private static boolean clearReincarnationKeybindings(Character chr) {
         boolean changed = false;
+        java.util.List<Integer> toClear = new ArrayList<>();
         for (var entry : chr.getKeymap().entrySet()) {
             KeyBinding kb = entry.getValue();
             if (kb != null && kb.getType() == 1 && isReincarnationSkill(kb.getAction())) {
-                chr.changeKeybinding(entry.getKey(), new KeyBinding(0, 0));
-                changed = true;
+                toClear.add(entry.getKey());
             }
         }
+        for (Integer k : toClear) { chr.changeKeybinding(k, new KeyBinding(0, 0)); changed = true; }
         return changed;
     }
 
