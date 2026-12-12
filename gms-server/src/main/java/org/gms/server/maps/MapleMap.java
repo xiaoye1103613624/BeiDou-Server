@@ -3555,7 +3555,9 @@ public class MapleMap {
             @Override public void monsterDamaged(Character from, int trueDmg) {}
             @Override public void monsterHealed(int trueHeal) {}
         });
-        spawnMonsterOnGroundBelow(mob, spawnPos);
+        // 2026-12-13：带原生召唤特效（effect=4 = SpecialEff.img/4，192 轮回 80011261 的
+        // summon/summoned 13 帧：光环→砸地光柱→碎石→石碑落定），不再瞬间出现。
+        spawnMonsterWithEffect(mob, 4, spawnPos);
         reincarnationExpireTask = TimerManager.getInstance().schedule(this::expireReincarnation, REINCARNATION_DURATION_MS);
         chr.dropMessage(5, "轮回石碑已激活，效果持续1小时。");
         broadcastMessage(PacketCreator.serverNotice(6, "轮回降临！本地图怪物刷新数量与速度大幅提升（持续 1 小时）。"));
