@@ -35,7 +35,10 @@ public final class ItemMoveHandler extends AbstractPacketHandler {
     @Override
     public final void handlePacket(InPacket p, Client c) {  //使用装备、物品、道具
         p.skip(4);
-        if (c.getPlayer().getAutoBanManager().getLastSpam(6) + 300 > currentServerTime()) {
+        // 2026-12-12：原 300ms 反刷会误杀正常连续穿脱（图腾窗点错格后试错、双击发2包、
+        // 用户快速整理装备都 <300ms）→ 装备"卸不下来"。真机抓包证实用户连发 -55/-56/-155
+        // 等正确卸载包却全被吞。缩短到 40ms：仍拦得住机器高频刷包（>25次/秒），但不误伤人手操作。
+        if (c.getPlayer().getAutoBanManager().getLastSpam(6) + 40 > currentServerTime()) {
             c.sendPacket(PacketCreator.enableActions());
             return;
         }
