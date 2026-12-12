@@ -3535,8 +3535,14 @@ public class MapleMap {
         // 真机抓包：这样发的 spawn 包 fh=角色当前fh(如37)，客户端 resolve_spawn_point
         // 判该 fh 不覆盖包的 x → 回退/丢弃 → 石碑实体不渲染（刷怪加成有但看不到碑）。
         // 改用标准 spawnMonsterOnGroundBelow：内部 calcPointBelow 算服务端 foothold 正确地面点，
-        // 与普通怪同源，客户端必能解析。位置取角色附近。
+        // 2026-12-12：spawnMonsterOnGroundBelow 只 setPosition 不算 fh → 发出 SPAWN_MOB 包 fh=0，
+        // 而正常刷怪 fh 都是有效值（40~71），客户端 resolve_spawn_point(x, fh=0) 丢弃 → 石碑不显示。
+        // 这里在 spawn 之前用 findBelow 显式设置地面 foothold id（与 SpawnPoint.getMonster:84 同源）。
         final Point spawnPos = chr.getPosition();
+        org.gms.server.maps.Foothold spawnFh = getFootholds().findBelow(new Point(spawnPos.x, spawnPos.y - 1));
+        if (spawnFh != null) {
+            mob.setFh(spawnFh.getId());
+        }
         reincarnationOwnerId = chr.getId();
         reincarnationMonster = mob;
         mob.addListener(new MonsterListener() {
