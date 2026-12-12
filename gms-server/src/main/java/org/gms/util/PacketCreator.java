@@ -4673,7 +4673,8 @@ public class PacketCreator {
     }
 
     // ---- 美容院（0x174）----
-    private static final int BEAUTY_SLOTS = 6;
+    // 槽位容量取服务端动态配置（默认60/硬上限60），与 BeautyConfig / 客户端本地数组上限一致。
+    private static int beautySlots() { return org.gms.server.beauty.BeautyConfig.capacity(); }
 
     /** 美容院开窗应答：byte respType(0 OPEN)。 */
     public static Packet beautyOpen() {
@@ -4688,10 +4689,11 @@ public class PacketCreator {
      * 与 v83 BeautyPackets.java:47-90 逐字节一致。
      */
     public static Packet beautyData(int unlocked, java.util.List<org.gms.server.beauty.BeautyData> rows) {
-        int[] hair = new int[BEAUTY_SLOTS], face = new int[BEAUTY_SLOTS], skin = new int[BEAUTY_SLOTS];
-        boolean[] hs = new boolean[BEAUTY_SLOTS], fs = new boolean[BEAUTY_SLOTS], ss = new boolean[BEAUTY_SLOTS];
+        final int slots = beautySlots();
+        int[] hair = new int[slots], face = new int[slots], skin = new int[slots];
+        boolean[] hs = new boolean[slots], fs = new boolean[slots], ss = new boolean[slots];
         if (rows != null) for (org.gms.server.beauty.BeautyData d : rows) {
-            if (d.slot() < 0 || d.slot() >= BEAUTY_SLOTS) continue;
+            if (d.slot() < 0 || d.slot() >= slots) continue;
             if (d.type() == 0) { hair[d.slot()] = d.hair(); hs[d.slot()] = true; }
             else if (d.type() == 1) { face[d.slot()] = d.face(); fs[d.slot()] = true; }
             else if (d.type() == 2) { skin[d.slot()] = d.skin(); ss[d.slot()] = true; }
@@ -4699,12 +4701,12 @@ public class PacketCreator {
         final OutPacket p = OutPacket.create(SendOpcode.BEAUTY_RESULT);
         p.writeByte(1);            // RESP_DATA
         p.writeByte(unlocked);
-        p.writeByte(BEAUTY_SLOTS); for (int v : hair) p.writeInt(v);
-        p.writeByte(BEAUTY_SLOTS); for (int v : face) p.writeInt(v);
-        p.writeByte(BEAUTY_SLOTS); for (int v : skin) p.writeInt(v);
-        p.writeByte(BEAUTY_SLOTS); for (boolean v : hs) p.writeByte(v ? 1 : 0);
-        p.writeByte(BEAUTY_SLOTS); for (boolean v : fs) p.writeByte(v ? 1 : 0);
-        p.writeByte(BEAUTY_SLOTS); for (boolean v : ss) p.writeByte(v ? 1 : 0);
+        p.writeByte(slots); for (int v : hair) p.writeInt(v);
+        p.writeByte(slots); for (int v : face) p.writeInt(v);
+        p.writeByte(slots); for (int v : skin) p.writeInt(v);
+        p.writeByte(slots); for (boolean v : hs) p.writeByte(v ? 1 : 0);
+        p.writeByte(slots); for (boolean v : fs) p.writeByte(v ? 1 : 0);
+        p.writeByte(slots); for (boolean v : ss) p.writeByte(v ? 1 : 0);
         p.writeByte(rows == null ? 0 : rows.size());
         if (rows != null) for (org.gms.server.beauty.BeautyData d : rows) {
             p.writeByte(d.type()); p.writeByte(d.slot()); p.writeByte(d.gender());

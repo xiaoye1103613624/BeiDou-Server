@@ -77,7 +77,9 @@ public final class BeautyStorage {
              PreparedStatement ps = con.prepareStatement(
                      "INSERT INTO beautyunlock (characterid, slots) VALUES (?,?) "
                              + "ON DUPLICATE KEY UPDATE slots=VALUES(slots)")) {
-            ps.setInt(1, characterId); ps.setInt(2, Math.min(6, Math.max(0, slots)));
+            ps.setInt(1, characterId);
+            // 容量取服务端配置（默认60/硬上限60），配置从大改小时自动夹到新上限，不越界。
+            ps.setInt(2, Math.min(BeautyConfig.capacity(), Math.max(0, slots)));
             ps.executeUpdate();
         } catch (Exception e) {
             log.error("set beauty unlock failed chr={}", characterId, e);

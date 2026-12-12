@@ -8,6 +8,7 @@ import org.gms.client.Stat;
 import org.gms.client.inventory.InventoryType;
 import org.gms.net.PacketHandler;
 import org.gms.net.packet.InPacket;
+import org.gms.server.beauty.BeautyConfig;
 import org.gms.server.beauty.BeautyData;
 import org.gms.server.beauty.BeautyStorage;
 import org.gms.util.PacketCreator;
@@ -20,7 +21,8 @@ public final class BeautyHandler implements PacketHandler {
     private static final int ACTION_REQUEST = 0, ACTION_SAVE = 1, ACTION_APPLY = 2,
             ACTION_DELETE = 3, ACTION_UNLOCK = 4;
     private static final int TYPE_HAIR = 0, TYPE_FACE = 1, TYPE_SKIN = 2;
-    private static final int SLOT_COUNT = 6;
+    // 槽位容量改为服务端动态配置（默认 60，硬上限 60），不再写死 6。
+    private static int slotCount() { return BeautyConfig.capacity(); }
     private static final int BEAUTY_ITEM_ID = 5920000;
 
     @Override
@@ -62,7 +64,7 @@ public final class BeautyHandler implements PacketHandler {
 
     private void handleUnlock(Client c, Character chr, int itemPos) {
         int unlocked = BeautyStorage.getUnlockedSlots(chr.getId());
-        if (unlocked < SLOT_COUNT) {
+        if (unlocked < slotCount()) {
             org.gms.client.inventory.Item item =
                     chr.getInventory(InventoryType.CASH).getItem((short) itemPos);
             if (item != null && item.getItemId() == BEAUTY_ITEM_ID) {
@@ -102,7 +104,7 @@ public final class BeautyHandler implements PacketHandler {
     }
 
     private static boolean isValid(int slot, int type) {
-        return slot >= 0 && slot < SLOT_COUNT
+        return slot >= 0 && slot < slotCount()
                 && (type == TYPE_HAIR || type == TYPE_FACE || type == TYPE_SKIN);
     }
 
