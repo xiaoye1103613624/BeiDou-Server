@@ -228,10 +228,13 @@ public class Shop {
                 // 结算价格与玩家实收枫币一致，回购按此价扣回（197 MapleShop.java 回购按 ShopItem.price）。
                 ItemInformationProvider ii = ItemInformationProvider.getInstance();
                 int recvMesos = ii.getPrice(item.getItemId(), quantity);
+                // 2026-12-09：回购价 = 出售价 × 2。recvMesos 是玩家出售实收（下方 gainMeso 不动），
+                // 回购列表存 2 倍价，PacketCreator 发包、Shop.buyRepurchased 买回扣款均沿此值，显示/实扣一致。
+                int repurchasePrice = recvMesos * 2;
                 InventoryManipulator.removeFromSlot(c, type, (byte) slot, quantity, false);
 
                 // 存入 per-character 回购列表：上限 10，满则淘汰最早一条（197/282 原生上限）。
-                addRepurchaseItem(c, new RepurchaseItem(item.getItemId(), quantity, recvMesos, soldCopy));
+                addRepurchaseItem(c, new RepurchaseItem(item.getItemId(), quantity, repurchasePrice, soldCopy));
                 if (recvMesos > 0) {
                     c.getPlayer().gainMeso(recvMesos, false);
                 }
