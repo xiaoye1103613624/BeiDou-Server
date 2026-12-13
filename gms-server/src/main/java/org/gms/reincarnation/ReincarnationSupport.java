@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 轮回碑石/石碑：拥有指定装备或消耗品即获得「轮回」技能（专用 ID 1021 系），
@@ -36,6 +37,12 @@ public final class ReincarnationSupport {
     public static final int CONSUME_ITEM = 2430023;
 
     public static final Set<Integer> EQUIP_IDS = Set.of(EQUIP_BELT, EQUIP_TOTEM, EQUIP_ALT);
+
+    /**
+     * A2：消耗品石碑 buff 的生效到期时间（charId → 到期毫秒）。
+     * 权限来源之一；buff 到期后不再算有权限。静态 map 按时间自愈（过期条目判定为无权限）。
+     */
+    private static final ConcurrentHashMap<Integer, Long> BUFF_UNTIL = new ConcurrentHashMap<>();
 
     private static final Set<Integer> RELEVANT_ITEMS;
 
@@ -66,31 +73,38 @@ public final class ReincarnationSupport {
         return ReincarnationMapRules.isMapAllowed(mapId);
     }
 
-    /** 背包/装备栏/现金栏等持有轮回装备或消耗品石碑即视为有权限。 */
+    /**
+     * A2 权限口径：只有「真正穿戴轮回装备」或「消耗品石碑 buff 生效中」才算有权限。
+     * 背包里持有装备、持有消耗品但 buff 未生效/已过期，均不算——与 tooltip「穿戴后获得」一致，
+     * 且保证卸下/到期/buff结束能回收技能与地图效果。
+     */
     public static boolean hasReincarnationAccess(Character chr) {
         if (chr == null) {
             return false;
         }
+        // 来源1：真正穿戴（EQUIPPED 容器负槽），不是背包持有
         for (int equipId : EQUIP_IDS) {
-            if (chr.haveItemWithId(equipId, true)) {
+            if (chr.haveItemEquipped(equipId)) {
                 return true;
             }
         }
-        return chr.getItemQuantity(CONSUME_ITEM, false) > 0;
+        // 来源2：消耗品 buff 生效中
+        Long until = BUFF_UNTIL.get(chr.getId());
+        return until != null && until > System.currentTimeMillis();
     }
 
     public static void onInventoryChanged(Character chr) {
         if (chr == null) {
             return;
         }
-        syncSkill(chr, Announce.SILENT, true);
+        reconcile(chr);
     }
 
     public static void onInventoryChanged(Character chr, int itemId) {
         if (chr == null || !isRelevantItem(itemId)) {
             return;
         }
-        syncSkill(chr, Announce.SILENT, true);
+        reconcile(chr);
     }
 
     public static void onEquipped(Character chr, int itemId) {
@@ -104,14 +118,56 @@ public final class ReincarnationSupport {
         if (chr == null || !isRelevantItem(itemId)) {
             return;
         }
-        syncSkill(chr, Announce.SILENT, true);
+        reconcile(chr);
     }
 
     public static void onEquipChanged(Character chr) {
         if (chr == null) {
             return;
         }
+        reconcile(chr);
+    }
+
+    /**
+     * A2 统一对账：按当前权限刷新技能，并在彻底失去权限时移除该玩家的地图轮回效果。
+     * 穿戴/卸下/背包变动/周期兜底/buff到期都走这里，保证技能与地图特效同步收放。
+     */
+    public static void reconcile(Character chr) {
+        if (chr == null) {
+            return;
+        }
         syncSkill(chr, Announce.SILENT, true);
+        if (!hasReincarnationAccess(chr)) {
+            removeMapEffect(chr);
+        }
+    }
+
+    /** 移除该玩家 owns 的地图轮回效果（owner 校验由 closeDbg 负责，不会误删他人）。 */
+    private static void removeMapEffect(Character chr) {
+        try {
+            if (chr.getMap() != null && chr.getMap().isDbgActive()) {
+                chr.getMap().closeDbg(chr);
+            }
+        } catch (Exception e) {
+            log.warn("[Reincarnation] remove map effect failed char={}", chr.getId(), e);
+        }
+    }
+
+    /** buff 到期或权限变化时调用：无权限则回收技能 + 移除地图效果。 */
+    private static void revokeIfNoAccess(Character chr) {
+        if (chr == null || hasReincarnationAccess(chr)) {
+            return;
+        }
+        boolean hasSkill = false;
+        for (int id : ReincarnationSkills.ALL_SKILL_IDS) {
+            Skill s = SkillFactory.getSkill(id);
+            if (s != null && chr.getSkillLevel(s) > 0) { hasSkill = true; break; }
+        }
+        if (hasSkill) {
+            syncSkill(chr, Announce.REVOKED, true);
+        }
+        // 地图效果无论技能是否存在都要移除（购买 buff 期间可能未授予技能但仍召唤了 mob）
+        removeMapEffect(chr);
     }
 
     public static void onLogin(Character chr) {
@@ -139,16 +195,8 @@ public final class ReincarnationSupport {
         if (chr == null || !chr.isLoggedIn()) {
             return;
         }
-        if (hasReincarnationAccess(chr)) {
-            return;
-        }
-        for (int id : ReincarnationSkills.ALL_SKILL_IDS) {
-            Skill s = SkillFactory.getSkill(id);
-            if (s != null && chr.getSkillLevel(s) > 0) {
-                syncSkill(chr, Announce.REVOKED, true);
-                return;
-            }
-        }
+        // A2：无权限时连技能带地图效果一起回收（到期兜底）
+        revokeIfNoAccess(chr);
     }
 
     /** getCharInfo / sendKeymap / sendMacros 之后调用：按装备授予轮回并必要时刷新键位。 */
@@ -495,7 +543,9 @@ public final class ReincarnationSupport {
         if (chr == null || itemId != CONSUME_ITEM) {
             return false;
         }
-        if (!hasReincarnationAccess(chr)) {
+        // A2：消耗品石碑本身就是权限来源，使用后给 buff；不再要求"已有权限"才能用。
+        // 道具是否存在由 UseItemHandler 保证，这里只校验背包数量兜底。
+        if (chr.getItemQuantity(CONSUME_ITEM, false) <= 0) {
             chr.dropMessage(5, "需要持有轮回石碑才能使用。");
             return false;
         }
@@ -521,14 +571,15 @@ public final class ReincarnationSupport {
         chr.sendPacket(PacketCreator.giveBuff(-itemId, (int) durationMs,
                 Collections.singletonList(new org.gms.util.Pair<>(BuffStat.WATK, 0))));
 
-        // 2026-12-11 A：buff/地图效果到期时若玩家已无权限（装备卸下/消耗品用尽/到期），
-        // 立即 syncSkill 回收技能，杜绝"不下线一直能用"。定时只查权限，不改地图状态
-        // （地图 mob 由 MapleMap 自己的 expire task 结束，二者时长同源）。
+        // A2：记录 buff 生效到期时间（权限来源之一），并立即授予技能。
+        BUFF_UNTIL.put(chr.getId(), System.currentTimeMillis() + durationMs);
+        syncSkill(chr, Announce.GRANTED, true);
+
+        // A2：buff 到期时统一对账——无权限则回收技能 + 移除地图轮回效果。
         TimerManager.getInstance().schedule(() -> {
             try {
-                if (!hasReincarnationAccess(chr)) {
-                    syncSkill(chr, Announce.REVOKED, true);
-                }
+                BUFF_UNTIL.remove(chr.getId());
+                revokeIfNoAccess(chr);
             } catch (Exception e) {
                 log.warn("[Reincarnation] expire revoke failed char={}", chr.getId(), e);
             }
