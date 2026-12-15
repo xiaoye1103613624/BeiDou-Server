@@ -3965,19 +3965,32 @@ public class MapleMap {
 
         boolean dbgActive = isDbgActive();
         int numShouldSpawn = getNumShouldSpawn(numPlayers);
+        // B 口径（2026-12-15 用户拍板）：轮回期间按「人数基数×2」提升数量。
+        // 旧实现 numShouldSpawn = max(人数基数, 生成点数)*2 只是把"提前 break 的天花板"抬高，
+        // 但循环每生成点最多刷 1 只、上限仍是生成点数，2 倍数量根本刷不出来。
+        // 改为轮回时每个可刷生成点刷 spawnPerPoint 只（=人数率×2，至少1），
+        // 总量上限=生成点数×spawnPerPoint，人数越多每点刷越多，真正落地"人数基础×2"。
+        int spawnPerPoint = 1;
         if (dbgActive) {
-            // 轮回石碑生效：大幅提升刷怪数量，并强制刷新生成点冷却
-            numShouldSpawn = Math.max(numShouldSpawn, monsterSpawn.size()) * 2;
+            double rate2x = getCurrentSpawnRate(numPlayers) * 2.0;  // 人数率×2
+            spawnPerPoint = Math.max(1, (int) Math.ceil(rate2x));
+            numShouldSpawn = monsterSpawn.size() * spawnPerPoint;
         }
         if (numShouldSpawn > 0) {
             List<SpawnPoint> randomSpawn = new ArrayList<>(getMonsterSpawn());
             Collections.shuffle(randomSpawn);
             short spawned = 0;
             for (SpawnPoint spawnPoint : randomSpawn) {
-                if (dbgActive ? spawnPoint.shouldForceSpawn() : spawnPoint.shouldSpawn()) {
-                    spawnMonster(spawnPoint.getMonster());
-                    spawned++;
-
+                boolean canSpawn = dbgActive ? spawnPoint.shouldForceSpawn() : spawnPoint.shouldSpawn();
+                if (canSpawn) {
+                    int perPoint = dbgActive ? spawnPerPoint : 1;
+                    for (int k = 0; k < perPoint; k++) {
+                        spawnMonster(spawnPoint.getMonster());
+                        spawned++;
+                        if (spawned >= numShouldSpawn) {
+                            break;
+                        }
+                    }
                     if (spawned >= numShouldSpawn) {
                         break;
                     }
