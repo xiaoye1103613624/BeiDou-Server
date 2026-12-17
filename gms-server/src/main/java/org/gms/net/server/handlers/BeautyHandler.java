@@ -76,7 +76,8 @@ public final class BeautyHandler implements PacketHandler {
     }
 
     private void handleSave(Character chr, int slot, int type) {
-        if (!isValid(slot, type) || slot >= BeautyStorage.getUnlockedSlots(chr.getId())) return;
+        // 方案B（默认显示当前造型）：空槽可直接保存，校验容量而非解锁数；解锁道具仅控制额外槽位展示。
+        if (!isValid(slot, type) || slot >= BeautyConfig.capacity()) return;
         org.gms.client.inventory.Inventory equipped = chr.getInventory(InventoryType.EQUIPPED);
         BeautyData data = new BeautyData(chr.getId(), slot, type, chr.getGender(),
                 chr.getSkinColor().getId(), chr.getHair(), chr.getFace(),
