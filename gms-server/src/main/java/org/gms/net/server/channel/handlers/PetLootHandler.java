@@ -100,37 +100,39 @@ public final class PetLootHandler extends AbstractPacketHandler {
     }
 
     /**
-     * 检测宠物/玩家位置与物品位置的距离，防止全图吸物作弊。
-     * 先检玩家位置（覆盖传送门瞬移、多平台等宠物滞后场景），再检宠物位置。
-     * 宠物刚召唤(位置未初始化)时跳过检测，避免误判。
+     * 检测宠物位置与物品位置的距离，防止全图吸物作弊。
+     * 2026-12-13：只以宠物位置为判据（移除旧的"玩家在场即无条件放行"绕过口）；
+     * 传送门后宠物滞后时用传送前坐标补偿一次。宠物刚召唤(位置未初始化)时跳过检测。
      *
      * @return true=距离合法，false=距离异常已拦截
      */
     private boolean checkPetPickupDistance(Character chr, Pet pet, MapObject ob) {
         Point itemPos = ob.getPosition();
 
-        // 玩家预检：玩家本人就在物品附近→合法捡取，跳过宠物距离检测
-        Point chrPos = chr.getPosition();
-        if (Math.abs(chrPos.x - itemPos.x) <= 800 && Math.abs(chrPos.y - itemPos.y) <= 600) {
-            return true;
-        }
-
-        // 传送补偿预检：玩家最近使用内传送门，捡取传送前位置的遗留物品时放行
-        Point beforePos = chr.getPetLootTeleportBeforePos();
-        if (beforePos != null
-                && Math.abs(beforePos.x - itemPos.x) <= 800
-                && Math.abs(beforePos.y - itemPos.y) <= 600) {
-            return true;
-        }
-
+        // 2026-12-13 反作弊收紧：删除旧「玩家本人就在物品 800x600 内即无条件放行」
+        // 的短路——该分支让 MOVE_PET 位移(600px 限幅)失去意义：作弊者把宠物瞬移到
+        // 物品旁、自己站远处在 800x600 外也不判宠物距离，即可隔空吸物。
+        // 新口径：拾取距离只以【宠物位置】为准；宠物未初始化(0,0)仍放行兼容刚召唤。
+        // 传送门合法场景：宠物跟随瞬移后位置可能滞后，用传送前坐标补偿一次
+        // （1.5s 有效期，见 Character.getPetLootTeleportBeforePos），但补偿点仍须在物品附近。
         Point petPos = pet.getPos();
         // 宠物刚召唤尚未移动时 pos 为 (0,0)，跳过检测
         if (petPos.x == 0 && petPos.y == 0) {
             return true;
         }
 
-        int diffX = Math.abs(petPos.x - itemPos.x);
-        int diffY = Math.abs(petPos.y - itemPos.y);
+        // 传送补偿：玩家最近用过内传送门时，拾取参照点可取传送前玩家坐标
+        // （等价于"宠物本应跟随到那里"），避免传送后捡旧掉落被误判为真空。
+        Point beforePos = chr.getPetLootTeleportBeforePos();
+        Point refPos = petPos;
+        if (beforePos != null
+                && Math.abs(petPos.x - chr.getPosition().x) > 800) {
+            // 宠物明显滞后于传送后的玩家，才启用补偿点
+            refPos = beforePos;
+        }
+
+        int diffX = Math.abs(refPos.x - itemPos.x);
+        int diffY = Math.abs(refPos.y - itemPos.y);
 
         // 全图真空：远超正常拾取范围，直接判定为作弊
         if (diffX > 800 || diffY > 600) {
