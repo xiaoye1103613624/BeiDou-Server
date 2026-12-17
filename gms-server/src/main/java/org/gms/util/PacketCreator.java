@@ -2901,7 +2901,10 @@ public class PacketCreator {
         p.writeShort(items.size()); // item count（原 items count short，保持不变）
         for (ShopItem item : items) {
             p.writeInt(item.getItemId());
-            p.writeInt(item.getPrice());
+            // 2026-12-14：售价为负的异常道具统一显示 100,000,000 金币（客户端显示用；购买判定仍走原 price，负数不可买）。
+            int shopPrice = item.getPrice();
+            if (shopPrice < 0) shopPrice = 100000000;
+            p.writeInt(shopPrice);
             p.writeInt(item.getPrice() == 0 ? item.getPitch() : 0); //Perfect Pitch
             p.writeInt(0); //Can be used x minutes after purchase
             p.writeInt(0); //Hmm

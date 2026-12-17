@@ -388,7 +388,7 @@ public class Character extends AbstractCharacterObject {
     @Setter
     private Shop shop = null;
     /**
-     * NPC 商店原生回购列表（per-character、session-only，上限 10）。
+     * NPC 商店回购列表（per-character、session-only，上限见 {@link #MAX_REPURCHASE_ITEMS}，2026-12-14 由原生 10 调为 50）。
      * 卖出时存入实际丢失 Item 的副本；BUY 分支 slot >= items.size() 时按
      * (slot - items.size()) 索引回购（197 MapleShop.java:53-56/121-150）。
      * login / logoff / 关店 / 切图 时清空（282 Char.java:292 session-only 语义）。
@@ -396,8 +396,8 @@ public class Character extends AbstractCharacterObject {
     @Getter
     @Setter
     private List<RepurchaseItem> repurchaseItems = new ArrayList<>();
-    /** 回购列表上限（197/282 原生均为 10 条），超出时淘汰最早的一条 */
-    public static final int MAX_REPURCHASE_ITEMS = 10;
+    /** 回购列表上限（2026-12-14 用户要求 10→50；原生为 10），超出时淘汰最早的一条 */
+    public static final int MAX_REPURCHASE_ITEMS = 50;
     @Getter
     @Setter
     private SkinColor skinColor = SkinColor.NORMAL;

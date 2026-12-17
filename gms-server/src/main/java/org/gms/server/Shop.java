@@ -230,10 +230,11 @@ public class Shop {
                 int recvMesos = ii.getPrice(item.getItemId(), quantity);
                 // 2026-12-09：回购价 = 出售价 × 2。recvMesos 是玩家出售实收（下方 gainMeso 不动），
                 // 回购列表存 2 倍价，PacketCreator 发包、Shop.buyRepurchased 买回扣款均沿此值，显示/实扣一致。
-                int repurchasePrice = recvMesos * 2;
+                // 2026-12-14：回购价最低 1 金币，绝不为负（WZ info/price 可能为负 → *2 仍为负，真机出现 -2）。
+                int repurchasePrice = Math.max(1, recvMesos * 2);
                 InventoryManipulator.removeFromSlot(c, type, (byte) slot, quantity, false);
 
-                // 存入 per-character 回购列表：上限 10，满则淘汰最早一条（197/282 原生上限）。
+                // 存入 per-character 回购列表：上限 MAX_REPURCHASE_ITEMS（2026-12-14 由原生 10 调为 50），满则淘汰最早一条。
                 addRepurchaseItem(c, new RepurchaseItem(item.getItemId(), quantity, repurchasePrice, soldCopy));
                 if (recvMesos > 0) {
                     c.getPlayer().gainMeso(recvMesos, false);
@@ -389,11 +390,13 @@ public class Shop {
                                 recharges.remove(Integer.valueOf(starItem.getItemId()));
                             }
                         } else {
-                            ret.addItem(new ShopItem((short) 1000, rs.getInt("itemid"), rs.getInt("price"), rs.getInt("pitch")));
+                            // 2026-12-14：普通商品可买数量上限 1000→10000（客户端购买数量弹窗读此值作上限）。
+                            ret.addItem(new ShopItem((short) 10000, rs.getInt("itemid"), rs.getInt("price"), rs.getInt("pitch")));
                         }
                     }
                     for (Integer recharge : recharges) {
-                        ret.addItem(new ShopItem((short) 1000, recharge, 0, 0));
+                        // 2026-12-14：同上，可买数量上限 1000→10000。
+                        ret.addItem(new ShopItem((short) 10000, recharge, 0, 0));
                     }
                 }
             }
