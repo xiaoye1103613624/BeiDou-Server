@@ -465,6 +465,10 @@ public enum SendOpcode implements Opcode {
     // 布局：int mode（回显）+ int code（0 成功 / 1 无卷轴 / 2 无源装备 / 3 无目标装备 / 4 内部错误）。
     // 成功后另发 PacketCreator.modifyInventory(true, mods) 让客户端重建 src/dec/卷轴物品。
     INHERIT_RESULT(0x3798), // int mode + int code：装备继承结果
+    // 2026-12-17 武器伤害上限突破石（197 LIMITBREAK_EFFECT 对应，S→C）。
+    // 布局：int chrId + byte success + int itemId + short scrollSlot + short pos
+    //       + long totalLimitBreak + long delta + Equip（走 addItemInfo 追加包尾）。
+    LIMITBREAK_EFFECT(0x3799),
     // HEXA 矩阵（6 转，TMS 282.3 原生号，用户拍板；与 RecvOpcode.HEXA_ACTION 0x0490 配对）。
     // 字段布局见 HexaMatrixHandler 顶部注释（lead 拍板简化布局，非 TMS282 完整变长表）；
     // 数值来源 evidence/tms282/Tms282HexaMatrixTranslators.java:41-46，勿改。

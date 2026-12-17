@@ -69,7 +69,6 @@ public class SideMenuService {
         // 战斗
         j.append(',').append(item("leaf_dpt", "folder_combat", "leaf", "伤害统计", "GalaxyStar", 10, "Builtin", "damagerank"));
         j.append(',').append(item("leaf_witch", "folder_combat", "leaf", "魔女森林", "Absolute", 20, "Builtin", "witchforest"));
-        j.append(',').append(item("leaf_breakthrough", "folder_combat", "leaf", "突破石", "collection", 30, "Builtin", "breakthroughstone"));
         j.append(',').append(item("leaf_enhance", "folder_combat", "leaf", "强化", "Content", 40, "Builtin", "enhance"));
         j.append(',').append(item("leaf_damageskin", "folder_combat", "leaf", "伤害皮肤", "19thEvent", 50, "Builtin", "damageskin"));
         // 活动

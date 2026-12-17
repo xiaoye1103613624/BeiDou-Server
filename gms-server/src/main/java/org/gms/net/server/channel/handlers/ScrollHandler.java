@@ -78,6 +78,19 @@ public final class ScrollHandler extends AbstractPacketHandler {
                 Item scroll = useInventory.getItem(scrollSlot); // 获取使用的卷轴
                 Item wscroll = null;
 
+                // 2026-12-17 高版本武器伤害上限突破石（26140xx/2614082，体系A）：
+                // 必须在"升级次数"校验之前拦截——突破石不消耗装备升级次数、只写突破字段。
+                // 高版本 197 ItemScrollHandler.java:68-75：dst>=0 取背包装备(EQUIP)，
+                // dst<0 取已穿装备(EQUIPPED)；且突破石不依赖传奇精神技能(1003)。
+                // 这里只针对突破石重算目标装备，不动普通砸卷的传奇精神逻辑，零回归。
+                if (scroll != null && BreakthroughScrollSupport.isBreakthroughScroll(scroll.getItemId())) {
+                    Equip breakTarget = equipSlot >= 0
+                            ? (Equip) chr.getInventory(InventoryType.EQUIP).getItem(equipSlot)
+                            : (Equip) chr.getInventory(InventoryType.EQUIPPED).getItem(equipSlot);
+                    BreakthroughScrollSupport.handle(c, scrollSlot, breakTarget, scroll);
+                    return;
+                }
+
                 if (ItemConstants.isCleanSlate(scroll.getItemId()) && !ii.canUseCleanSlate(toScroll)) {
                     announceCannotScroll(c, legendarySpirit); // 如果清洁卷轴不能用于该装备，通知客户端无法使用
                     return;

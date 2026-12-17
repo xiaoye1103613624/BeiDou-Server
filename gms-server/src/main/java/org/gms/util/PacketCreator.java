@@ -3020,6 +3020,25 @@ public class PacketCreator {
         return p;
     }
 
+    /**
+     * 2026-12-17 武器伤害上限突破石结果包（197 InventoryPacket.LimitBreakEffect 对应）。
+     * 布局：int chrId + byte success + int itemId + short scrollSlot + short pos
+     *       + long totalLimitBreak + long delta + Item(equip, 含突破三字段包尾)。
+     */
+    public static Packet limitbreakEffect(int chrId, boolean success, int itemId, short scrollSlot,
+                                          short pos, long totalLimitBreak, long delta, Item equip) {
+        OutPacket p = OutPacket.create(SendOpcode.LIMITBREAK_EFFECT);
+        p.writeInt(chrId);
+        p.writeBool(success);
+        p.writeInt(itemId);
+        p.writeShort(scrollSlot);
+        p.writeShort(pos);
+        p.writeLong(totalLimitBreak);
+        p.writeLong(delta);
+        addItemInfo(p, equip, false);
+        return p;
+    }
+
     public static Packet removePlayerFromMap(int chrId) {
         OutPacket p = OutPacket.create(SendOpcode.REMOVE_PLAYER_FROM_MAP);
         p.writeInt(chrId);

@@ -54,6 +54,13 @@ public final class UseItemHandler extends AbstractPacketHandler {
         short slot = p.readShort();
         int itemId = p.readInt();
         Item toUse = chr.getInventory(InventoryType.USE).getItem(slot);
+        // 2026-12-17 高版本武器突破石（26140xx）：原生语义是「拖到武器上」走砸卷协议，
+        // 绝不能经 UseItemPacket 当普通消耗品吞掉。服务端兜底拒绝，防止旧客户端/异常包误损耗。
+        if (itemId / 100 == 26140) {
+            chr.message("突破石请拖拽到武器上使用，双击不会消耗。");
+            c.sendPacket(PacketCreator.enableActions());
+            return;
+        }
         if (toUse != null && toUse.getQuantity() > 0 && toUse.getItemId() == itemId) {
             // 轮回石碑（2026-12-07，道具 2430023）：消耗品形态，无技能，效果与装备形态统一走 setDbg。
             // 本人重复用=重置续 1 小时并再扣 1 个；他人占用/特殊图拒绝且不消耗。
