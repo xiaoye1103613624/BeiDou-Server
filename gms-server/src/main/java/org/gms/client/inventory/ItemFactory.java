@@ -72,6 +72,19 @@ public enum ItemFactory {
                     + "`nacc`, `navoid`, `nhands`, `nspeed`, `njump`, `nbossDamage`, `nignorePDR`, `ntotalDamage`, `nallStat`"
                     + ") VALUES (" + String.join(",", java.util.Collections.nCopies(61, "?")) + ")";
 
+    /**
+     * 显式列名 INSERT inventoryitems（2026-12-17 修复 "Column count doesn't match value count"）。
+     * 历史写法 `INSERT INTO inventoryitems VALUES (DEFAULT, ?, x12)` 靠位置列数，
+     * 数据库新增 efftinthue/efftintchroma/efftintbright(DEFAULT 0) 后从 13 列变 16 列，
+     * 导致保存角色时 SQLException。改为显式列出 13 个业务列，新增列自动走 DEFAULT，
+     * 与上方 INSERT_INVENTORY_EQUIPMENT 的防漂移策略一致。
+     */
+    private static final String INSERT_INVENTORY_ITEMS =
+            "INSERT INTO `inventoryitems` ("
+                    + "`type`, `characterid`, `accountid`, `itemid`, `inventorytype`, "
+                    + "`position`, `quantity`, `owner`, `petid`, `flag`, `expiration`, `giftFrom`"
+                    + ") VALUES (" + String.join(",", java.util.Collections.nCopies(12, "?")) + ")";
+
     private final int value;
     private final boolean account;
 
@@ -366,7 +379,7 @@ public enum ItemFactory {
                     ps.executeUpdate();
                 }
 
-                try (PreparedStatement psItem = con.prepareStatement("INSERT INTO `inventoryitems` VALUES (DEFAULT, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", Statement.RETURN_GENERATED_KEYS)) {
+                try (PreparedStatement psItem = con.prepareStatement(INSERT_INVENTORY_ITEMS, Statement.RETURN_GENERATED_KEYS)) {
                     if (!items.isEmpty()) {
                         for (Pair<Item, InventoryType> pair : items) {
                             Item item = pair.getLeft();
@@ -517,7 +530,7 @@ public enum ItemFactory {
 
                     final int genKey;
                     // Item
-                    try (PreparedStatement ps = con.prepareStatement("INSERT INTO `inventoryitems` VALUES (DEFAULT, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", Statement.RETURN_GENERATED_KEYS)) {
+                    try (PreparedStatement ps = con.prepareStatement(INSERT_INVENTORY_ITEMS, Statement.RETURN_GENERATED_KEYS)) {
                         ps.setInt(1, value);
                         ps.setString(2, account ? null : String.valueOf(id));
                         ps.setString(3, account ? String.valueOf(id) : null);
