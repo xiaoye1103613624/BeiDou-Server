@@ -50,7 +50,9 @@ BeiDou-Server 是一个冒险岛（MapleStory v83，GMS 协议）私服服务端
 `org.gms.config.GameConfig` 是单例（非 Spring bean），启动时从 `game_config` 表加载成 JSON 树，结构为 `type → subType → code → {value, clazz}`（如 `world.0.exp_rate`）。提供 `getServerXxx(key)` / `getWorldXxx(worldId, key)` 类型化取值。`GameConfig.update/remove/add` 支持热重载，部分参数（exp/meso/drop 等世界倍率）会即时写回 `World` 对象。新增可热重载的运营参数走这条路，而不是加 `application.yml`。
 
 ### 数据库与持久层
-- MySQL 8+，库名 `beidou`（应用库）。Flyway 迁移脚本在 `src/main/resources/db/migration/V1.0.x__*.sql`，`validate-on-migrate: false`。新增表结构走新版本号迁移脚本。
+- MySQL 8+，库名 `beidou`（应用库）。Flyway 迁移脚本在 `src/main/resources/db/migration/V<主>.<次>.<修>__<snake_case>.sql`，`validate-on-migrate: false`。
+- **【强制】新增功能的所有 DDL 必须走 Flyway 迁移**：建表、加列、改列一律写成新版本号的 `db/migration/V*.sql`，启动自动执行。**禁止**把建表/加列脚本只放进 `db/extensions/` 或外部文档目录、再靠注释写"由运维手工执行"——历史教训：`coloring_prism_dye`/`checkin_state`/`storage_bag_slot`/tint* 四张表曾只存在手工脚本，导致运行库缺表、代码 memory-only 降级（2026-12-17 收编为 V1.11.69~72）。`db/extensions/` 仅可存放一次性数据修复/诊断脚本，不得作为新功能建表入口。
+- 迁移 DDL 一律幂等：建表用 `CREATE TABLE IF NOT EXISTS`，加列用 `information_schema` 判重守卫；列名/表名一旦上线即永久，写前确认。每列/表按规范挂中文 `COMMENT`（见下方临时规则第 8 条）。
 - 持久层用 **MyBatis-Flex**（不是 MyBatis-Plus）：实体在 `org.gms.dao.entity`，后缀 `DO`，`@Table` + Lombok `@Data/@Builder`；Mapper 在 `org.gms.dao.mapper`，启动 `@MapperScan("org.gms.dao.mapper")`。连接池 Druid。
 - 生成实体/Mapper：跑 `CodeGen#genMapperAndEntity`（test 作用域，mybatis-flex-codegen），改 `globalConfig.setGenerateTable(...)` 指定表名，实体后缀固定 `DO`。
 
