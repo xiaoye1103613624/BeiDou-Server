@@ -1,7 +1,8 @@
 /*
  * ColoringPrismStorage — 七彩棱镜染色持久化（中文包）。
  *
- * 表 coloring_prism_dye（见 resources/db/extensions/coloring_prism_zh.sql，由运维手工执行）：
+ * 表 coloring_prism_dye（由 Flyway 迁移 resources/db/migration/V1.11.69__create_coloring_prism_dye.sql
+ *   自动建表，启动即执行；旧注释所引 db/extensions/coloring_prism_zh.sql 从未落库，已废止）：
  *   inventoryitemid INT UNSIGNED PK, characterid, itemid, hue/sat/light FLOAT, updated_at。
  *
  * 降级策略（可恢复，2026-12-01 修复）：
@@ -11,7 +12,7 @@
  *   失败仅记节流 WARN（不再静默），便于运维发现 DDL 未执行。
  *
  * 安全：本类只做 SELECT / INSERT ... ON DUPLICATE KEY UPDATE / DELETE，
- *       不建表、不改表（DDL 只在 .sql 脚本里，由用户自行执行）。
+ *       不建表、不改表（DDL 统一走 Flyway 迁移，由启动自动执行，不再依赖运维手工）。
  */
 package org.gms.server.coloring;
 
