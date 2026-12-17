@@ -29,6 +29,8 @@ import org.gms.util.I18nUtil;
 import org.gms.util.RuntimePaths;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import com.oracle.truffle.js.scriptengine.GraalJSEngineFactory;
+import org.graalvm.polyglot.Engine;
 
 import javax.script.*;
 import java.io.BufferedReader;
@@ -43,10 +45,14 @@ import java.nio.file.Path;
 public abstract class AbstractScriptManager {
     private static final Logger log = LoggerFactory.getLogger(AbstractScriptManager.class);
     private static final String SCRIPT_DIRECTORY = "scripts";
-    private final ScriptEngineFactory sef;
+    // 2026-12-13 NPC 对话提速：强类型 factory 直接取 polyglot Engine。
+    // 共享 Engine（GraalVM VM 实例，创建昂贵，设计为线程安全可共享）+ 每脚本
+    // 独立 ScriptEngine(Context)，既省冷启动开销，又保持玩家脚本状态隔离不串号。
+    // static = 所有子类（NPC/Quest/Portal/Map/Reactor/Event）共用同一个 VM。
+    private static final GraalJSEngineFactory SEF = new GraalJSEngineFactory();
+    private static final Engine SHARED_ENGINE = SEF.getPolyglotEngine();
 
     protected AbstractScriptManager() {
-        sef = new ScriptEngineManager().getEngineByName("graal.js").getFactory();
     }
 
     protected ScriptEngine getInvocableScriptEngine(String path) {
@@ -68,14 +74,12 @@ public abstract class AbstractScriptManager {
             return null;
         }
 
-        // 为本次实际命中的脚本文件创建独立 JS 引擎。
-        ScriptEngine engine = sef.getScriptEngine();
-        if (!(engine instanceof GraalJSScriptEngine graalScriptEngine)) {
-            throw new IllegalStateException(I18nUtil.getExceptionMessage("AbstractScriptManager.getInvocableScriptEngine.exception1"));
-        }
-
-        // 开启脚本访问 Java 类的能力，保持现有脚本里的 Java.type 调用可用。
-        enableScriptHostAccess(graalScriptEngine);
+        // 2026-12-13 NPC 对话提速：共享 polyglot Engine，每个脚本独立 Context。
+        // GraalJSScriptEngine.create(sharedEngine, null) 复用同一个 VM，
+        // 省掉每次 new ScriptEngine 时重建 polyglot Engine 的几百 ms~1s 冷启动。
+        // Context 仍独立，cm 由调用方 put 进各自引擎，跨玩家状态互不污染。
+        ScriptEngine engine = GraalJSScriptEngine.create(SHARED_ENGINE, null);
+        enableScriptHostAccess((GraalJSScriptEngine) engine);
 
         // 用 UTF-8 读取并执行脚本；执行失败时返回 null，让调用方按原逻辑处理缺失脚本。
         try (BufferedReader br = Files.newBufferedReader(actualPath, StandardCharsets.UTF_8)) {
@@ -85,7 +89,7 @@ public abstract class AbstractScriptManager {
             return null;
         }
 
-        return graalScriptEngine;
+        return (GraalJSScriptEngine) engine;
     }
 
     protected ScriptEngine getInvocableScriptEngine(String path, Client c) {

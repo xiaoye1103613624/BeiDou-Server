@@ -168,8 +168,12 @@ public class NPCScriptManager extends AbstractScriptManager {
                 // canClickNPC() 失败（双击第二包落在 500ms 冷却内）：对话通常已由第一包
                 // 打开，静默吞掉第二包是正确行为。必须保持 return true —— 若改成 false，
                 // handler 会把「冷却拒绝」误判为「无脚本」，对有脚本 NPC 误发默认对话。
-                // 冷却导致的体感延迟已由 Client.canClickNPC 改真实时钟（500ms）解决。
-                c.sendPacket(PacketCreator.enableActions());
+                // 2026-12-13：不再发 enableActions()——它会让客户端误以为动作被解锁，
+                // 与第一包刚打开的对话抢焦点，表现为「双击半天才弹/弹了又关」。
+                // 冷却内的重复包统一静默吞掉；对话已开时由 getCM()!=null 分支兜底。
+                if (c.getCM() == null) {
+                    c.sendPacket(PacketCreator.enableActions());
+                }
             }
             return true;
         } catch (Exception e) {

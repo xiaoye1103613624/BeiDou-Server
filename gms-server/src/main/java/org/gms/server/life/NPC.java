@@ -31,7 +31,15 @@ import org.gms.server.ShopFactory;
 import org.gms.server.maps.MapObjectType;
 import org.gms.util.PacketCreator;
 
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
 public class NPC extends AbstractLoadedLife {
+    // 2026-12-17 NPC 对话提速：storebank/trunk 标志来自 Npc.wz，是静态数据，
+    // 但原实现每次点击都 DataProviderFactory.getDataProvider(NPC).getData(id+".img")
+    // 重新打开并解析 WZ（真机实测单次 ~500ms）。按 npcId 缓存，首次查一次，之后命中内存。
+    private static final Map<Integer, Boolean> STOREBANK_CACHE = new ConcurrentHashMap<>();
+    private static final Map<Integer, Boolean> TRUNK_CACHE = new ConcurrentHashMap<>();
     private final NPCStats stats;
 
     public NPC(int id, NPCStats stats) {
@@ -49,23 +57,29 @@ public class NPC extends AbstractLoadedLife {
 
     // 雇佣商店/卖场设置 NPC（WZ info/storebank=1，如 Fredrick 9030000）
     public boolean hasStoreBank() {
+        Boolean cached = STOREBANK_CACHE.get(getId());
+        if (cached != null) {
+            return cached;
+        }
         DataProvider npc = DataProviderFactory.getDataProvider(WZFiles.NPC);
         Data npcData = npc.getData(getId() + ".img");
-        if (npcData == null) {
-            return false;
-        }
-        return DataTool.getIntConvert("info/storebank", npcData, 0) == 1;
+        boolean result = npcData != null && DataTool.getIntConvert("info/storebank", npcData, 0) == 1;
+        STOREBANK_CACHE.put(getId(), result);
+        return result;
     }
 
     // 仓库 NPC（WZ info/trunkGet 或 info/trunkPut 存在，如 9030100）
     public boolean hasTrunk() {
+        Boolean cached = TRUNK_CACHE.get(getId());
+        if (cached != null) {
+            return cached;
+        }
         DataProvider npc = DataProviderFactory.getDataProvider(WZFiles.NPC);
         Data npcData = npc.getData(getId() + ".img");
-        if (npcData == null) {
-            return false;
-        }
-        return DataTool.getIntConvert("info/trunkGet", npcData, 0) > 0
-                || DataTool.getIntConvert("info/trunkPut", npcData, 0) > 0;
+        boolean result = npcData != null && (DataTool.getIntConvert("info/trunkGet", npcData, 0) > 0
+                || DataTool.getIntConvert("info/trunkPut", npcData, 0) > 0);
+        TRUNK_CACHE.put(getId(), result);
+        return result;
     }
 
     @Override

@@ -51,11 +51,16 @@ public final class NPCTalkHandler extends AbstractPacketHandler {
             return;
         }
 
-        if (currentServerTime() - c.getPlayer().getNpcCooldown() < GameConfig.getServerInt("block_npc_race_condition")) {
+        // 2026-12-13 NPC 对话提速：npcCd 全部由 System.currentTimeMillis() 写入
+        // （NPCScriptManager.dispose/sendDefaultTalk、QuestScriptManager），
+        // 这里必须读同一个墙上时钟。原用 currentServerTime() = Server.serverCurrentTime
+        // （每 update_interval=777ms 才跳一次的量化时钟），与墙钟混用后
+        // 500ms 门几乎恒定命中 → enableActions()+return 不开对话，体感 ~2s。
+        // Client.canClickNPC():1610 已做过同样的修正，此处补齐同一处遗漏。
+        if (System.currentTimeMillis() - c.getPlayer().getNpcCooldown() < GameConfig.getServerInt("block_npc_race_condition")) {
             c.sendPacket(PacketCreator.enableActions());
             return;
         }
-
         int oid = p.readInt();
         MapObject obj = c.getPlayer().getMap().getMapObject(oid);
         if (obj instanceof NPC npc) {
@@ -75,7 +80,13 @@ public final class NPCTalkHandler extends AbstractPacketHandler {
 
                 // 雇佣商店 / 仓库类 NPC（storebank / trunk）由服务端内置逻辑处理，无需脚本
                 // 以 NPC id 为主（服务端 Npc.wz 未必带 storebank 标志），WZ 标志为辅
-                log.info("NPC talk routed: id={} name={} storebank={} trunk={}", npc.getId(), npc.getName(), npc.hasStoreBank(), npc.hasTrunk());
+                // 2026-12-17：原每次点击都 log.info 一行（含 getName/hasStoreBank/hasTrunk），
+                // 真机实测同步 RollingFile+Console 单行阻塞 ~1.1s，是"双击慢2秒"主因之一。
+                // 降为 debug 且仅 GM+use_debug 时打，生产路径零日志、零 WZ 查询。
+                if (GameConfig.getServerBoolean("use_debug") && c.getPlayer().isGM()) {
+                    log.debug("NPC talk routed: id={} name={} storebank={} trunk={}",
+                            npc.getId(), npc.getName(), npc.hasStoreBank(), npc.hasTrunk());
+                }
                 if (npc.getId() == NpcId.FREDRICK || npc.hasStoreBank()) {
                     c.sendPacket(PacketCreator.getFredrick(c.getPlayer()));
                     return;
