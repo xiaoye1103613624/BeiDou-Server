@@ -824,6 +824,19 @@ public class PacketCreator {
         p.writeShort(equip.getNirvanaFlame().getNignorePDR());    // 17 nignorePDR
         p.writeShort(equip.getNirvanaFlame().getNtotalDamage());  // 18 ntotalDamage
         p.writeShort(equip.getNirvanaFlame().getNallStat());      // 19 nallStat
+        // 2026-12-16 方案③：装备成长进度条百分比（0..100），服务端权威计算。
+        // 公式 = itemExp * 100 / equip[itemLevel]，clamp 0..100；无成长装备写 0。
+        // 追加在火焰段之后（包尾），不平移任何已有字段；客户端 ItemParser 用 length>=1 门控读取。
+        // 客户端据此画成长进度条（原生 GMS tooltip 只有文字两行，此为本端新增视觉）。
+        int growthPct = 0;
+        if (equip != null && equip.getItemLevel() > 0) {
+            int need = ExpTable.getEquipExpNeededForLevel(equip.getItemLevel());
+            if (need > 0) {
+                long pct = ((long) equip.getItemExp() * 100L) / need;
+                growthPct = (int) Math.max(0, Math.min(100, pct));
+            }
+        }
+        p.writeByte(growthPct);
         // NOTE: anvilItemId 不追加到装备块尾部——复合包中客户端无法用 length 可靠判断该字段是否存在，
         // 强行 writeInt 会让旧客户端把下一项当 anvil 读 → 全装备错位（s9 exp 错位翻版）。
         // 自己角色的视觉替换走独立 FUSION_ANVIL_SYNC 包；他人由 addCharEquips 视觉 id 替换覆盖。
