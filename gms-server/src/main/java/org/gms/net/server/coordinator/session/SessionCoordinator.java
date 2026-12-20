@@ -301,9 +301,13 @@ public class SessionCoordinator {
      */
     public boolean isAccountOnline(int accountId) {
         Client c = onlineClients.get(accountId);
-        // 陈旧会话（客户端进程已退出但 onlineClients 未清）不算真正在线：
-        // 必须底层 Netty channel 仍活跃才阻止重复登录，否则会被误判为"已连接"。
-        return c != null && c.isSessionActive();
+        if (c == null || !c.isSessionActive()) {
+            return false;
+        }
+        // 2026-12-20: 强杀客户端后 TCP 可能处于半开，Netty channel 仍短暂 active，
+        // 但该会话早已没有数据包。用 lastPacket 时效兜底：超过 60 秒无包视为幽灵。
+        // 真在线玩家每隔几秒就有心跳/操作包，不会被误判。
+        return System.currentTimeMillis() - c.getLastPacket() < 60_000L;
     }
 
     public void closeSession(Client client, Boolean immediately) {
