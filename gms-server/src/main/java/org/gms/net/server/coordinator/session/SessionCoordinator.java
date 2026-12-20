@@ -300,7 +300,10 @@ public class SessionCoordinator {
      * 允许本次登录自愈清零；真在线账号（onlineClients 有记录）仍返回 true 以阻止重复登录。
      */
     public boolean isAccountOnline(int accountId) {
-        return onlineClients.containsKey(accountId);
+        Client c = onlineClients.get(accountId);
+        // 陈旧会话（客户端进程已退出但 onlineClients 未清）不算真正在线：
+        // 必须底层 Netty channel 仍活跃才阻止重复登录，否则会被误判为"已连接"。
+        return c != null && c.isSessionActive();
     }
 
     public void closeSession(Client client, Boolean immediately) {

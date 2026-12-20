@@ -1008,6 +1008,15 @@ public class Client extends ChannelInboundHandlerAdapter {
         }
     }
 
+    /**
+     * 2026-12-20: 该 Client 的底层 Netty 会话是否仍然活跃。
+     * 用于判断 onlineClients 里存的会话是真在线还是陈旧残留（客户端进程已退出但
+     * onlineClients 未清理）。ioChannel.isActive() 是 Netty 权威连接状态。
+     */
+    public boolean isSessionActive() {
+        return ioChannel != null && ioChannel.isActive();
+    }
+
     public void timeoutDisconnect() {
         disconnectInternal(false, true);
     }
