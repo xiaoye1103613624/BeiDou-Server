@@ -702,7 +702,12 @@ public class Client extends ChannelInboundHandlerAdapter {
                         if (priorState == LOGIN_LOGGEDIN
                                 && !SessionCoordinator.getInstance().isAccountOnline(accId)) {
                             log.warn("检测到账号 {} 的幽灵登录态残留(DB loggedin=2, 无活跃会话)，自动清零", login);
+                            // updateLoginState(LOGIN_NOTLOGGEDIN) 会把 accId 置 0（:854），
+                            // 后续 finishLogin()/getLoginState() 仍要用 accId 查库，必须恢复。
+                            // 与 getLoginState() 内 :883-886 的清零后恢复 accId 同口径。
+                            int accountId = accId;
                             updateLoginState(LOGIN_NOTLOGGEDIN);
+                            this.setAccID(accountId);
                             priorState = LOGIN_NOTLOGGEDIN;
                         }
                     }
