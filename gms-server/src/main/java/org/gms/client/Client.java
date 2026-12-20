@@ -694,7 +694,19 @@ public class Client extends ChannelInboundHandlerAdapter {
                         return 3;
                     }
 
-                    if (getLoginState() > LOGIN_NOTLOGGEDIN) { // already loggedin
+                    int priorState = getLoginState();
+                    if (priorState > LOGIN_NOTLOGGEDIN) {
+                        // 2026-12-20 幽灵在线修复：DB loggedin=2 但服务端内存无该账号活跃会话，
+                        // 说明上次异常退出/服务端重启前没走 disconnect，DB 状态残留。
+                        // 真在线账号（onlineClients 有记录）仍按 loginok=7 拒绝重复登录。
+                        if (priorState == LOGIN_LOGGEDIN
+                                && !SessionCoordinator.getInstance().isAccountOnline(accId)) {
+                            log.warn("检测到账号 {} 的幽灵登录态残留(DB loggedin=2, 无活跃会话)，自动清零", login);
+                            updateLoginState(LOGIN_NOTLOGGEDIN);
+                            priorState = LOGIN_NOTLOGGEDIN;
+                        }
+                    }
+                    if (priorState > LOGIN_NOTLOGGEDIN) { // already loggedin
                         loggedIn = false;
                         loginok = 7;
                     } else if (GameConfig.getServerBoolean("use_debug") && GameConfig.getServerBoolean("no_password")) {

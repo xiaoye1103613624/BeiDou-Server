@@ -294,6 +294,15 @@ public class SessionCoordinator {
         return fakeClient;
     }
 
+    /**
+     * 2026-12-20: 登录态幽灵残留修复。判断账号当前是否有活跃会话。
+     * 用途：DB accounts.loggedin=2 但服务端内存无该账号会话时，视为上次异常退出/重启残留，
+     * 允许本次登录自愈清零；真在线账号（onlineClients 有记录）仍返回 true 以阻止重复登录。
+     */
+    public boolean isAccountOnline(int accountId) {
+        return onlineClients.containsKey(accountId);
+    }
+
     public void closeSession(Client client, Boolean immediately) {
         if (client == null) {
             client = fetchInTransitionSessionClient(client);
