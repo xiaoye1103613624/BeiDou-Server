@@ -492,6 +492,7 @@ public enum SendOpcode implements Opcode {
     GAME_HELPER_DROP_INFO(0x37A5), // int mobId + int minQty + int maxQty + int chance(万分比) + int dropRate×100 + int mesoRate×100
     GAME_NOTICE_LIST(0x37A6),    // short count + ×{int id, string title, string publishDate}
     GAME_NOTICE_DETAIL(0x37A7),  // int id + string title + string content
+    GAME_QUEST_INFO(0x37A8),     // int questId + int startNpc + int endNpc + byte canStart + byte canComplete
     ;
     private int code = -2;
 
