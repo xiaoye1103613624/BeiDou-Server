@@ -326,6 +326,8 @@ public final class PacketProcessor {
         registerHandler(RecvOpcode.MARKET_SEARCH_ACTION, new org.gms.net.server.channel.handlers.GameHelperHandler(false));
         // 2026-12-20 游戏助手怪物金币掉落查询 0x37A5
         registerHandler(RecvOpcode.GAME_HELPER_DROP, new org.gms.net.server.channel.handlers.GameHelperDropHandler());
+        // 2026-12-20 游戏助手公告查询 0x37A6
+        registerHandler(RecvOpcode.GAME_NOTICE_ACTION, new org.gms.net.server.channel.handlers.GameNoticeHandler());
         // 伤害皮肤选择（0x3746/0x3747）
         registerHandler(RecvOpcode.BEAUTY_ACTION, new org.gms.net.server.handlers.BeautyHandler());
         registerHandler(RecvOpcode.DAMAGE_SKIN_APPLY, new org.gms.net.server.handlers.DamageSkinApplyHandler());
