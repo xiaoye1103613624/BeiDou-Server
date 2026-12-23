@@ -374,13 +374,39 @@ public final class WeatherService {
     public static final byte FLAG_BAND_MASK = 0x18;    // bit3-4
     public static final byte FLAG_SEASON_COLD = 0x20;  // bit5
 
+    // ---- 2026-12-20 V2 P4：运行时现象强度（EL_* 0..3），由 Web 管理写入并广播 ----
+    // 与伤害倍率规则表（weather_element_rule）分离：这里只管给客户端的表现强度。
+    private static volatile int[] runtimeElements = new int[WeatherElementPackets.ELEMENT_COUNT];
+    private static volatile int elementVersion = 1;
+
+    /** 当前运行时现象强度（返回副本，避免外部改动内部数组）。 */
+    public static int[] elements() {
+        int[] src = runtimeElements;
+        return java.util.Arrays.copyOf(src, src.length);
+    }
+
+    /** Web 管理写入现象强度并广播全服；返回新版本号。 */
+    public static synchronized int setElements(int[] values) {
+        int[] next = new int[WeatherElementPackets.ELEMENT_COUNT];
+        if (values != null)
+            for (int i = 0; i < next.length && i < values.length; i++)
+                next[i] = Math.max(0, Math.min(3, values[i]));
+        runtimeElements = next;
+        elementVersion++;
+        return elementVersion;
+    }
+
+    public static int elementVersion() {
+        return elementVersion;
+    }
+
     /**
      * 2026-11-23 V2 P1：给单个玩家补发 0x3742（游戏日期 + 现象强度）。
-     * 元素数组当前为 P1 默认（全 0，即无额外现象）；P3 Web 配置层接上后改为读 DB。
+     * 2026-12-20 P4：改为读运行时数组（Web 管理可写）。
      */
     public static void sendElementSync(org.gms.client.Character chr) {
         int gameDate = WeatherElementPackets.gameDate(java.time.LocalDate.now());
-        WeatherElementPackets.sendTo(chr, 1, gameDate, new int[WeatherElementPackets.ELEMENT_COUNT]);
+        WeatherElementPackets.sendTo(chr, elementVersion, gameDate, elements());
     }
 
     /** 时段档：0凌晨(0-5) 1早(5-9) 2中(9-17) 3晚夜(17-24)。 */

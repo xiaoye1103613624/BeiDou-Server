@@ -231,9 +231,41 @@ public class WeatherController {
         m.put("gameDate", WeatherElementPackets.gameDate(java.time.LocalDate.now()));
         m.put("seasonCold", WeatherService.seasonCold());
         m.put("sky", WeatherService.currentSky() & 0xFF);
-        int[] els = new int[WeatherElementPackets.ELEMENT_COUNT]; // P1 默认全 0；P4 接 DB
-        m.put("elements", els);
+        // 2026-12-20 P4：返回运行时现象强度（Web 管理可写并广播）。
+        m.put("elements", WeatherService.elements());
+        m.put("elementVersion", WeatherService.elementVersion());
         return ResultBody.success(m);
+    }
+
+    /** 2026-12-20 P4：写入 EL_* 现象强度（0..3）并广播全服 0x3742。 */
+    @Tag(name = "/weather/" + ApiConstant.LATEST)
+    @Operation(summary = "写入天气现象强度并广播（EL_* 0..3）")
+    @PostMapping("/{v}/v2/elements/save")
+    public ResultBody<Object> saveV2Elements(@PathVariable("v") String v,
+                                             @RequestBody(required = false) java.util.Map<String, Object> body) {
+        int[] values = new int[WeatherElementPackets.ELEMENT_COUNT];
+        Object raw = body == null ? null : body.get("elements");
+        if (raw instanceof java.util.List<?> list) {
+            for (int i = 0; i < values.length && i < list.size(); i++) {
+                Integer n = asInt(list.get(i));
+                values[i] = n == null ? 0 : n;
+            }
+        } else if (raw instanceof int[] arr) {
+            System.arraycopy(arr, 0, values, 0, Math.min(arr.length, values.length));
+        }
+        final int version = WeatherService.setElements(values);
+        // 广播全服（与 WeatherAdminService.broadcastAll 同范式）。
+        org.gms.net.server.Server server = org.gms.net.server.Server.getInstance();
+        if (server != null && server.getWorlds() != null) {
+            int gameDate = WeatherElementPackets.gameDate(java.time.LocalDate.now());
+            for (org.gms.net.server.world.World world : server.getWorlds()) {
+                WeatherElementPackets.broadcast(world, version, gameDate, values);
+            }
+        }
+        java.util.Map<String, Object> out = new LinkedHashMap<>();
+        out.put("version", version);
+        out.put("elements", WeatherService.elements());
+        return ResultBody.success(out);
     }
 
     // ---- 类型转换小工具（freestyle body 容错）----

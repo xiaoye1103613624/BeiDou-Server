@@ -254,6 +254,11 @@ export function getWeatherV2Status() {
   return axios.get<WeatherV2Status>('/weather/v1/v2/status');
 }
 
+/** 2026-12-20：写入 EL_* 现象强度（0..3）并广播全服 0x3742。 */
+export function saveV2Elements(elements: number[]) {
+  return axios.post('/weather/v1/v2/elements/save', { elements });
+}
+
 // ---------- timing ----------
 // 后端 WeatherController 已落地 GET /weather/v1/timing、POST /weather/v1/timing/save
 // （2026-11-18 V1.9.10，实测 Controller.java:106/113），字段契约一致。
@@ -309,4 +314,42 @@ export function saveIntensity(data: WeatherIntensityRecord) {
 
 export function resetIntensity() {
   return axios.post('/weather/v1/intensity/reset');
+}
+
+// ---------- element rules（天气×元素倍率规则，后端 WeatherElementController）----------
+// org.gms.dao.entity.WeatherElementRuleDO（表 weather_element_rule）
+// 唯一键 (skyId, element, scope)。skyId 0..8=天空，9=夜晚伪天空；
+// scope 0=玩家技能 / 1=怪物承受 / 2=怪物攻击；element=Element 枚举序号。
+
+export interface WeatherElementRuleRecord {
+  id?: number;
+  skyId: number;
+  element: number;
+  scope: number;
+  /** 倍率（BigDecimal → number）。 */
+  multiplier: number;
+  enabled?: number;
+  remark?: string;
+  createTime?: string;
+  updateTime?: string;
+}
+
+/** GET /weatherElement/v1/list */
+export function getElementRules() {
+  return axios.get<WeatherElementRuleRecord[]>('/weatherElement/v1/list');
+}
+
+/** POST /weatherElement/v1/save（拦截器自动包 {requestId,data} → SubmitBody） */
+export function saveElementRule(data: WeatherElementRuleRecord) {
+  return axios.post('/weatherElement/v1/save', data);
+}
+
+/** DELETE /weatherElement/v1/delete/{id}（自由 body，避免拦截器包裹） */
+export function deleteElementRule(id: number) {
+  return axios.delete(`/weatherElement/v1/delete/${id}`);
+}
+
+/** POST /weatherElement/v1/reload（热重载规则） */
+export function reloadElementRules() {
+  return axios.post('/weatherElement/v1/reload');
 }

@@ -68,6 +68,9 @@
         <a-tab-pane key="intensity" :title="$t('weather.tab.intensity')">
           <weather-intensity-tab v-if="visited.intensity" />
         </a-tab-pane>
+        <a-tab-pane key="element" title="现象强度 / 元素规则">
+          <weather-element-tab v-if="visited.element" />
+        </a-tab-pane>
       </a-tabs>
     </a-card>
   </div>
@@ -86,6 +89,7 @@
   import WeatherTimingTab from './timingTab.vue';
   import WeatherIntensityTab from './intensityTab.vue';
   import WeatherClimateTab from './climateTab.vue';
+  import WeatherElementTab from './elementTab.vue';
 
   const { t } = useI18n();
   const state = ref<WeatherStateResult | null>(null);
@@ -102,6 +106,7 @@
     override: false,
     timing: false,
     intensity: false,
+    element: false,
   });
   const tabChange = (key: string | number) => {
     visited[String(key)] = true;
