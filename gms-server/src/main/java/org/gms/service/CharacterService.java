@@ -188,7 +188,8 @@ public class CharacterService {
         if (wholeServerRanking) {
             // 全服前50
             QueryWrapper queryWrapper = QueryWrapper.create()
-                    .select(CHARACTERS_D_O.NAME, CHARACTERS_D_O.LEVEL, CHARACTERS_D_O.WORLD)
+                    .select(CHARACTERS_D_O.ID, CHARACTERS_D_O.NAME, CHARACTERS_D_O.LEVEL,
+                        CHARACTERS_D_O.JOB, CHARACTERS_D_O.FAME, CHARACTERS_D_O.WORLD)
                     .from(CHARACTERS_D_O)
                     .leftJoin(ACCOUNTS_D_O).on(CHARACTERS_D_O.ACCOUNTID.eq(ACCOUNTS_D_O.ID))
                     .where(CHARACTERS_D_O.GM.lt(2))
@@ -210,13 +211,29 @@ public class CharacterService {
 
     public List<CharactersDO> getWorldRankPlayers(int worldId) {
         QueryWrapper queryWrapper = QueryWrapper.create()
-                .select(CHARACTERS_D_O.NAME, CHARACTERS_D_O.LEVEL, CHARACTERS_D_O.WORLD)
+                .select(CHARACTERS_D_O.ID, CHARACTERS_D_O.NAME, CHARACTERS_D_O.LEVEL,
+                        CHARACTERS_D_O.JOB, CHARACTERS_D_O.FAME, CHARACTERS_D_O.WORLD)
                 .from(CHARACTERS_D_O)
                 .leftJoin(ACCOUNTS_D_O).on(CHARACTERS_D_O.ACCOUNTID.eq(ACCOUNTS_D_O.ID))
                 .where(CHARACTERS_D_O.GM.lt(2))
                 .and(ACCOUNTS_D_O.BANNED.eq(0).or(ACCOUNTS_D_O.TEMPBAN.isNull()))
                 .and(CHARACTERS_D_O.WORLD.eq(worldId))
                 .orderBy(CHARACTERS_D_O.LEVEL.desc(), CHARACTERS_D_O.EXP.desc(), CHARACTERS_D_O.LAST_EXP_GAIN_TIME.asc())
+                .limit(50);
+        return charactersMapper.selectListByQuery(queryWrapper);
+    }
+
+    /** 2026-12-18 游戏助手人气榜：按 fame 降序（区别于等级榜 getWorldRankPlayers）。 */
+    public List<CharactersDO> getWorldRankPlayersByFame(int worldId) {
+        QueryWrapper queryWrapper = QueryWrapper.create()
+                .select(CHARACTERS_D_O.ID, CHARACTERS_D_O.NAME, CHARACTERS_D_O.LEVEL,
+                        CHARACTERS_D_O.FAME, CHARACTERS_D_O.JOB, CHARACTERS_D_O.WORLD)
+                .from(CHARACTERS_D_O)
+                .leftJoin(ACCOUNTS_D_O).on(CHARACTERS_D_O.ACCOUNTID.eq(ACCOUNTS_D_O.ID))
+                .where(CHARACTERS_D_O.GM.lt(2))
+                .and(ACCOUNTS_D_O.BANNED.eq(0).or(ACCOUNTS_D_O.TEMPBAN.isNull()))
+                .and(CHARACTERS_D_O.WORLD.eq(worldId))
+                .orderBy(CHARACTERS_D_O.FAME.desc(), CHARACTERS_D_O.LEVEL.desc())
                 .limit(50);
         return charactersMapper.selectListByQuery(queryWrapper);
     }

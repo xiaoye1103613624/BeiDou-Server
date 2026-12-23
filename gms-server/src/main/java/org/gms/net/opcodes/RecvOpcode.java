@@ -274,6 +274,9 @@ public enum RecvOpcode implements Opcode {
     HEXA_ACTION(0x0490), // HEXA 矩阵操作请求（C→S），见 HexaMatrixHandler
     SET_HPMPALERT(0x1000), // 设置HP/MP警报
     BAG_WINDOW(0x3724), // 2026-11-30 收纳背包 C→S 请求
+    // 2026-12-18 游戏助手排行/市场 C→S（与客户端 OutPacket 14241/14243 对齐）。
+    GAME_RANK_ACTION(0x37A1),    // int mode + 载荷（1等级榜/2人气榜+short page, 3我的排名+byte, 4搜索+byte+string）
+    MARKET_SEARCH_ACTION(0x37A3),// int mode + 载荷（1搜索 string+short channel, 2刷新 string, 3详情 int+short）
     ;
 
     private int code = -2;

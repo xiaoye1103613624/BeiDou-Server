@@ -483,6 +483,12 @@ public enum SendOpcode implements Opcode {
     // 2026-12-10 登录配置服务端下发：4 URL + 窗口商城开关，握手后登录页阶段即发。
     // 布局：byte version(=1) + byte count(=5) + 4×writeString + byte cashshop_window_mode。
     CLIENT_CONFIG(0x37A0),
+    // 2026-12-18 游戏助手排行/市场 S→C（与客户端 PacketSwitch 0x37A1..0x37A4 对齐）。
+    // wire 见 MapleStory-Client/docs/features/game-helper/PROTOCOL.md。
+    GAME_RANK_LIST(0x37A1),      // short page + short count + ×{int rank, int charId, string name, int job, int level, int popularity, short mapId}
+    GAME_RANK_MY(0x37A2),        // byte rankType + int rank + int level + int popularity
+    MARKET_SEARCH_LIST(0x37A3),  // short count + ×{int itemId, string name, long unitPrice, long avg7d, int stock, short channel, int mapId, int ownerId}
+    MARKET_ITEM_DETAIL(0x37A4),  // int itemId + short channel + long price + long avg7d + int stock + int mapId + string mapName + string ownerName
     ;
     private int code = -2;
 

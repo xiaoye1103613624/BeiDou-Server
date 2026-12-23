@@ -321,6 +321,9 @@ public final class PacketProcessor {
         // 2026-11-26 装备继承（传承卷轴 2538000，方案A）：CP 0x3797，与 SendOpcode.INHERIT_RESULT(0x3798) 配对。
         // 197 依据：ItemScrollHandler.java:546-550 mode==2 / :579-597 inheritEquip / Equip.java:332-380 inherit。
         registerHandler(RecvOpcode.INHERIT_ACTION, new org.gms.net.server.channel.handlers.InheritHandler());
+        // 2026-12-18 游戏助手排行/市场：CP 0x37A1/0x37A3，与 SendOpcode.GAME_RANK_*/MARKET_* 配对。
+        registerHandler(RecvOpcode.GAME_RANK_ACTION, new org.gms.net.server.channel.handlers.GameHelperHandler(true));
+        registerHandler(RecvOpcode.MARKET_SEARCH_ACTION, new org.gms.net.server.channel.handlers.GameHelperHandler(false));
         // 伤害皮肤选择（0x3746/0x3747）
         registerHandler(RecvOpcode.BEAUTY_ACTION, new org.gms.net.server.handlers.BeautyHandler());
         registerHandler(RecvOpcode.DAMAGE_SKIN_APPLY, new org.gms.net.server.handlers.DamageSkinApplyHandler());
