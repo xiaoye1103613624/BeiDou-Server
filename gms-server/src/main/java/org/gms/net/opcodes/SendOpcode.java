@@ -489,6 +489,7 @@ public enum SendOpcode implements Opcode {
     GAME_RANK_MY(0x37A2),        // byte rankType + int rank + int level + int popularity
     MARKET_SEARCH_LIST(0x37A3),  // short count + ×{int itemId, string name, long unitPrice, long avg7d, int stock, short channel, int mapId, int ownerId}
     MARKET_ITEM_DETAIL(0x37A4),  // int itemId + short channel + long price + long avg7d + int stock + int mapId + string mapName + string ownerName
+    GAME_HELPER_DROP_INFO(0x37A5), // int mobId + int minQty + int maxQty + int chance(万分比) + int dropRate×100 + int mesoRate×100
     ;
     private int code = -2;
 

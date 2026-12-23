@@ -277,6 +277,7 @@ public enum RecvOpcode implements Opcode {
     // 2026-12-18 游戏助手排行/市场 C→S（与客户端 OutPacket 14241/14243 对齐）。
     GAME_RANK_ACTION(0x37A1),    // int mode + 载荷（1等级榜/2人气榜+short page, 3我的排名+byte, 4搜索+byte+string）
     MARKET_SEARCH_ACTION(0x37A3),// int mode + 载荷（1搜索 string+short channel, 2刷新 string, 3详情 int+short）
+    GAME_HELPER_DROP(0x37A5),    // 游戏助手怪物金币掉落查询：int mobId → S→C GAME_HELPER_DROP_INFO
     ;
 
     private int code = -2;

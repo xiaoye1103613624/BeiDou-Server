@@ -324,6 +324,8 @@ public final class PacketProcessor {
         // 2026-12-18 游戏助手排行/市场：CP 0x37A1/0x37A3，与 SendOpcode.GAME_RANK_*/MARKET_* 配对。
         registerHandler(RecvOpcode.GAME_RANK_ACTION, new org.gms.net.server.channel.handlers.GameHelperHandler(true));
         registerHandler(RecvOpcode.MARKET_SEARCH_ACTION, new org.gms.net.server.channel.handlers.GameHelperHandler(false));
+        // 2026-12-20 游戏助手怪物金币掉落查询 0x37A5
+        registerHandler(RecvOpcode.GAME_HELPER_DROP, new org.gms.net.server.channel.handlers.GameHelperDropHandler());
         // 伤害皮肤选择（0x3746/0x3747）
         registerHandler(RecvOpcode.BEAUTY_ACTION, new org.gms.net.server.handlers.BeautyHandler());
         registerHandler(RecvOpcode.DAMAGE_SKIN_APPLY, new org.gms.net.server.handlers.DamageSkinApplyHandler());
