@@ -303,6 +303,10 @@ public class PlayerShop extends AbstractMapObject {
                             synchronized (sold) {
                                 sold.add(soldItem);
                             }
+                            // 成交记录落库（游戏助手成交行情）。
+                            org.gms.service.MarketTradeLogService.record(
+                                pItem.getItem().getItemId(), pItem.getPrice(), quantity,
+                                c.getPlayer().getName(), owner.getName(), getChannel());
 
                             pItem.setBundles((short) (pItem.getBundles() - quantity));
                             if (pItem.getBundles() < 1) {

@@ -320,6 +320,10 @@ public class HiredMerchant extends AbstractMapObject {
                     synchronized (sold) {
                         sold.add(new SoldItem(c.getPlayer().getName(), pItem.getItem().getItemId(), newItem.getQuantity(), price));
                     }
+                    // 成交记录落库（游戏助手成交行情）：单价=原标价，数量=本次购买量。
+                    org.gms.service.MarketTradeLogService.record(
+                        pItem.getItem().getItemId(), pItem.getPrice(), quantity,
+                        c.getPlayer().getName(), ownerName, channel);
 
                     pItem.setBundles((short) (pItem.getBundles() - quantity));
                     if (pItem.getBundles() < 1) {
