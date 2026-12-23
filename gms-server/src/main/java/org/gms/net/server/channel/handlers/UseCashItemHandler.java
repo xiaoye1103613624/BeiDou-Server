@@ -105,6 +105,14 @@ public final class UseCashItemHandler extends AbstractPacketHandler {
         int itemId = p.readInt();
         int itemType = itemId / 10000;  //装备类型
 
+        // 七彩棱镜 5782000：双击仅开窗，不经过 itemType 分发/消耗；
+        // 真正消耗一枚棱镜发生在 0x11D CONFIRM 成功确认染色时。
+        if (itemId == 5782000) {
+            player.sendPacket(org.gms.server.coloring.ColoringPrismPackets.open());
+            c.enableActions();
+            return;
+        }
+
         Inventory cashInv = player.getInventory(InventoryType.CASH);
         Item toUse = cashInv.getItem(position);
         if (toUse == null || toUse.getItemId() != itemId) {

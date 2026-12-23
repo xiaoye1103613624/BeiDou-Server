@@ -1,18 +1,11 @@
 /*
- * ColoringPrismStorage — 七彩棱镜染色持久化（中文包）。
+ * ColoringPrismStorage - Coloring Prism persistence (0x11D/0x184, full target space).
  *
- * 表 coloring_prism_dye（由 Flyway 迁移 resources/db/migration/V1.11.69__create_coloring_prism_dye.sql
- *   自动建表，启动即执行；旧注释所引 db/extensions/coloring_prism_zh.sql 从未落库，已废止）：
- *   inventoryitemid INT UNSIGNED PK, characterid, itemid, hue/sat/light FLOAT, updated_at。
- *
- * 降级策略（可恢复，2026-12-01 修复）：
- *   表未建 / SQL 异常时置 tableUsable=false，内存 map 仍工作，绝不抛异常。
- *   与旧实现不同：不再"一旦失败永久降级"——每次 DB 操作前对 !tableUsable 状态
- *   做一次轻量探活（probe），表建好后无需重启即可恢复落盘并记 INFO 恢复日志。
- *   失败仅记节流 WARN（不再静默），便于运维发现 DDL 未执行。
- *
- * 安全：本类只做 SELECT / INSERT ... ON DUPLICATE KEY UPDATE / DELETE，
- *       不建表、不改表（DDL 统一走 Flyway 迁移，由启动自动执行，不再依赖运维手工）。
+ * Aligned with coloring-prism2: 18 tint columns from V1.11.72 plus skilltints
+ * from V1.11.81. tintKey space: itemId, itemId+10M, 1/2/3 (hair/face/skin),
+ * 5010000..5019999 (cash effect), skillId+30M.
+ * Memory mirror indexed by (characterId, tintKey); SQL best-effort with
+ * throttled WARN and automatic recovery.
  */
 package org.gms.server.coloring;
 
@@ -34,139 +27,172 @@ public final class ColoringPrismStorage {
     private static final Logger log = LoggerFactory.getLogger(ColoringPrismStorage.class);
     private static final ColoringPrismStorage INSTANCE = new ColoringPrismStorage();
 
-    // characterId -> (inventoryItemId -> dye)。内存镜像，读多写少。
-    private final Map<Integer, Map<Long, ColoringPrismDye>> byChar = new ConcurrentHashMap<>();
-    // 表是否可用：false 仅代表"上次操作失败"，不再永久降级。
-    // 每次 DB 操作前对 !tableUsable 状态探活（probe），表恢复后无需重启即可落盘。
+    private final Map<Integer, Map<Integer, ColoringPrismDye>> byChar = new ConcurrentHashMap<>();
     private volatile boolean tableUsable = true;
-    // WARN 节流：降级期间避免每次操作刷日志，但保留可观测性。
     private volatile long lastWarnMs = 0L;
     private static final long WARN_INTERVAL_MS = 60_000L;
 
     private ColoringPrismStorage() {}
 
-    /**
-     * DB 可用性闸门：tableUsable=true 直接放行；false 时轻量探活一次，
-     * 成功则恢复（记 INFO）、失败则节流 WARN 并返回 false（内存仍生效）。
-     */
-    private boolean readyForDb(String op) {
-        if (tableUsable) return true;
-        try (Connection con = DatabaseConnection.getConnection();
-             PreparedStatement ps = con.prepareStatement(
-                     "SELECT 1 FROM coloring_prism_dye LIMIT 1");
-             ResultSet rs = ps.executeQuery()) {
-            tableUsable = true;
-            log.info("[ColorPrism] DB table recovered, resuming persistence (op={})", op);
-            return true;
-        } catch (SQLException e) {
-            long now = System.currentTimeMillis();
-            if (now - lastWarnMs >= WARN_INTERVAL_MS) {
-                lastWarnMs = now;
-                log.warn("[ColorPrism] DB unavailable, memory-only degradation (op={}): {}",
-                        op, e.getMessage());
-            }
-            return false;
-        }
-    }
-
     public static ColoringPrismStorage get() {
         return INSTANCE;
     }
 
-    /** 某角色全部染色（过滤近零），用于 DYE_LIST 登录同步。 */
     public List<ColoringPrismDye> loadByCharacter(int charId) {
-        Map<Long, ColoringPrismDye> cached = byChar.get(charId);
+        Map<Integer, ColoringPrismDye> cached = byChar.get(charId);
         if (cached == null) {
-            // 冷启动：尝试从库装载一次，再缓存。
-            Map<Long, ColoringPrismDye> loaded = loadFromDb(charId);
+            Map<Integer, ColoringPrismDye> loaded = loadFromDb(charId);
             cached = byChar.computeIfAbsent(charId, k -> new ConcurrentHashMap<>());
             cached.putAll(loaded);
         }
         return visible(cached);
     }
 
-    /** 写入/覆盖一条染色（内存立即生效，DB best-effort）。 */
+    /** 写入/覆盖一条染色（内存立即生效，DB best-effort）。identity 视为清除。 */
     public void upsert(ColoringPrismDye dye) {
-        byChar.computeIfAbsent(dye.characterId(), k -> new ConcurrentHashMap<>())
-               .put(dye.inventoryItemId(), dye);
-        if (dye.isNearZero()) {
-            delete(dye.characterId(), dye.inventoryItemId());
+        if (dye.isIdentity()) {
+            delete(dye.characterId(), dye.tintKey());
             return;
         }
+        byChar.computeIfAbsent(dye.characterId(), k -> new ConcurrentHashMap<>())
+               .put(dye.tintKey(), dye);
         if (!readyForDb("upsert")) return;
-        final String sql = "INSERT INTO coloring_prism_dye "
-                + "(inventoryitemid, characterid, itemid, hue, sat, light) VALUES (?, ?, ?, ?, ?, ?) "
-                + "ON DUPLICATE KEY UPDATE characterid=VALUES(characterid), itemid=VALUES(itemid), "
-                + "hue=VALUES(hue), sat=VALUES(sat), light=VALUES(light)";
-        try (Connection con = DatabaseConnection.getConnection();
-             PreparedStatement ps = con.prepareStatement(sql)) {
-            ps.setLong(1, dye.inventoryItemId());
-            ps.setInt(2, dye.characterId());
-            ps.setInt(3, dye.itemId());
-            ps.setFloat(4, dye.hue());
-            ps.setFloat(5, dye.sat());
-            ps.setFloat(6, dye.light());
-            ps.executeUpdate();
+        try (Connection con = DatabaseConnection.getConnection()) {
+            if (isLook(dye.tintKey())) {
+                String col = lookPrefix(dye.tintKey());
+                exec(con, "UPDATE characters SET " + col + "hue=?, " + col + "chroma=?, " + col + "bright=? WHERE id=?",
+                        dye.hue(), dye.chroma(), dye.bright(), dye.characterId());
+            } else if (isSkill(dye.tintKey())) {
+                exec(con, "INSERT INTO skilltints (characterid, skillid, tinthue, tintchroma, tintbright) "
+                                + "VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE "
+                                + "tinthue=VALUES(tinthue), tintchroma=VALUES(tintchroma), tintbright=VALUES(tintbright)",
+                        dye.characterId(), dye.tintKey() - 30000000, dye.hue(), dye.chroma(), dye.bright());
+            } else if (isEffect(dye.tintKey())) {
+                int itemId = dye.tintKey() - 10000000;
+                exec(con, "UPDATE inventoryequipment ie JOIN inventoryitems ii USING(inventoryitemid) "
+                                + "SET ie.tintfxhue=?, ie.tintfxchroma=?, ie.tintfxbright=? "
+                                + "WHERE ii.characterid=? AND ii.itemid=? LIMIT 1",
+                        dye.hue(), dye.chroma(), dye.bright(), dye.characterId(), itemId);
+            } else if (isCashEffect(dye.tintKey())) {
+                exec(con, "UPDATE inventoryitems SET efftinthue=?, efftintchroma=?, efftintbright=? "
+                                + "WHERE characterid=? AND itemid=? LIMIT 1",
+                        dye.hue(), dye.chroma(), dye.bright(), dye.characterId(), dye.tintKey());
+            } else {
+                exec(con, "UPDATE inventoryequipment ie JOIN inventoryitems ii USING(inventoryitemid) "
+                                + "SET ie.tinthue=?, ie.tintchroma=?, ie.tintbright=? "
+                                + "WHERE ii.characterid=? AND ii.itemid=? LIMIT 1",
+                        dye.hue(), dye.chroma(), dye.bright(), dye.characterId(), dye.tintKey());
+            }
         } catch (SQLException e) {
-            markDbDown("upsert", e);  // 表缺失/结构不符 → 内存生效，等待下次探活恢复
+            markDbDown("upsert", e);
         }
     }
 
-    /** 按背包实例主键删除。 */
-    public void delete(int charId, long inventoryItemId) {
-        Map<Long, ColoringPrismDye> m = byChar.get(charId);
-        if (m != null) m.remove(inventoryItemId);
+    /** 清除某个 tintKey。 */
+    public void delete(int charId, int tintKey) {
+        Map<Integer, ColoringPrismDye> m = byChar.get(charId);
+        if (m != null) m.remove(tintKey);
         if (!readyForDb("delete")) return;
-        try (Connection con = DatabaseConnection.getConnection();
-             PreparedStatement ps = con.prepareStatement(
-                     "DELETE FROM coloring_prism_dye WHERE inventoryitemid = ?")) {
-            ps.setLong(1, inventoryItemId);
-            ps.executeUpdate();
+        try (Connection con = DatabaseConnection.getConnection()) {
+            if (isLook(tintKey)) {
+                String col = lookPrefix(tintKey);
+                exec(con, "UPDATE characters SET " + col + "hue=0, " + col + "chroma=0, " + col + "bright=0 WHERE id=?",
+                        charId);
+            } else if (isSkill(tintKey)) {
+                exec(con, "DELETE FROM skilltints WHERE characterid=? AND skillid=?",
+                        charId, tintKey - 30000000);
+            } else if (isEffect(tintKey)) {
+                int itemId = tintKey - 10000000;
+                exec(con, "UPDATE inventoryequipment ie JOIN inventoryitems ii USING(inventoryitemid) "
+                                + "SET ie.tintfxhue=0, ie.tintfxchroma=0, ie.tintfxbright=0 "
+                                + "WHERE ii.characterid=? AND ii.itemid=?",
+                        charId, itemId);
+            } else if (isCashEffect(tintKey)) {
+                exec(con, "UPDATE inventoryitems SET efftinthue=0, efftintchroma=0, efftintbright=0 "
+                                + "WHERE characterid=? AND itemid=?",
+                        charId, tintKey);
+            } else {
+                exec(con, "UPDATE inventoryequipment ie JOIN inventoryitems ii USING(inventoryitemid) "
+                                + "SET ie.tinthue=0, ie.tintchroma=0, ie.tintbright=0 "
+                                + "WHERE ii.characterid=? AND ii.itemid=?",
+                        charId, tintKey);
+            }
         } catch (SQLException e) {
             markDbDown("delete", e);
         }
     }
 
-    /** 按 (角色, 模板 itemId) 双删（指南 §3.5 CLEAR 双删口径）。 */
-    public void deleteByCharacterAndItem(int charId, int itemId) {
-        Map<Long, ColoringPrismDye> m = byChar.get(charId);
-        if (m != null) {
-            m.entrySet().removeIf(e -> e.getValue().itemId() == itemId);
-        }
-        if (!readyForDb("deleteByCharacterAndItem")) return;
-        try (Connection con = DatabaseConnection.getConnection();
-             PreparedStatement ps = con.prepareStatement(
-                     "DELETE FROM coloring_prism_dye WHERE characterid = ? AND itemid = ?")) {
-            ps.setInt(1, charId);
-            ps.setInt(2, itemId);
-            ps.executeUpdate();
-        } catch (SQLException e) {
-            markDbDown("deleteByCharacterAndItem", e);
-        }
-    }
-
-    /**
-     * 角色下线时丢弃内存镜像（下次登录从库重读）。
-     * 注意（2026-12-01）：此处只清内存、不删 DB 行——若 downline 前最后一次 upsert
-     * 因 DB 降级仅写入内存，clearCache 后该次染色将丢失且无法从库恢复。
-     * 这是可接受的最终一致性取舍：降级期间本就不承诺持久化；DB 恢复后新写入会落盘。
-     */
+    /** 角色下线只清内存镜像（SQL 已落盘，下次登录读回）。 */
     public void clearCache(int charId) {
         byChar.remove(charId);
     }
 
-    private Map<Long, ColoringPrismDye> loadFromDb(int charId) {
-        Map<Long, ColoringPrismDye> out = new ConcurrentHashMap<>();
+    private static void exec(Connection con, String sql, Object... args) throws SQLException {
+        try (PreparedStatement ps = con.prepareStatement(sql)) {
+            for (int i = 0; i < args.length; i++) ps.setObject(i + 1, args[i]);
+            ps.executeUpdate();
+        }
+    }
+
+    private Map<Integer, ColoringPrismDye> loadFromDb(int charId) {
+        Map<Integer, ColoringPrismDye> out = new ConcurrentHashMap<>();
         if (!readyForDb("loadFromDb")) return out;
-        try (Connection con = DatabaseConnection.getConnection();
-             PreparedStatement ps = con.prepareStatement(
-                     "SELECT inventoryitemid, itemid, hue, sat, light FROM coloring_prism_dye WHERE characterid = ?")) {
-            ps.setInt(1, charId);
-            try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    out.put(rs.getLong("inventoryitemid"), new ColoringPrismDye(
-                            rs.getLong("inventoryitemid"), charId, rs.getInt("itemid"),
-                            rs.getFloat("hue"), rs.getFloat("sat"), rs.getFloat("light")));
+        try (Connection con = DatabaseConnection.getConnection()) {
+            // 角色自身 发/眼/肤
+            try (PreparedStatement ps = con.prepareStatement(
+                    "SELECT hairtinthue, hairtintchroma, hairtintbright, "
+                            + "facetinthue, facetintchroma, facetintbright, "
+                            + "skintinthue, skintintchroma, skintintbright FROM characters WHERE id=?")) {
+                ps.setInt(1, charId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        add(out, new ColoringPrismDye(charId, 1,
+                                rs.getInt("hairtinthue"), rs.getInt("hairtintchroma"), rs.getInt("hairtintbright")));
+                        add(out, new ColoringPrismDye(charId, 2,
+                                rs.getInt("facetinthue"), rs.getInt("facetintchroma"), rs.getInt("facetintbright")));
+                        add(out, new ColoringPrismDye(charId, 3,
+                                rs.getInt("skintinthue"), rs.getInt("skintintchroma"), rs.getInt("skintintbright")));
+                    }
+                }
+            }
+            // 已穿戴 + 背包装备本体与特效图层
+            try (PreparedStatement ps = con.prepareStatement(
+                    "SELECT ii.itemid, ie.tinthue, ie.tintchroma, ie.tintbright, "
+                            + "ie.tintfxhue, ie.tintfxchroma, ie.tintfxbright "
+                            + "FROM inventoryitems ii JOIN inventoryequipment ie USING(inventoryitemid) "
+                            + "WHERE ii.characterid=?")) {
+                ps.setInt(1, charId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        int itemId = rs.getInt("itemid");
+                        add(out, new ColoringPrismDye(charId, itemId,
+                                rs.getInt("tinthue"), rs.getInt("tintchroma"), rs.getInt("tintbright")));
+                        add(out, new ColoringPrismDye(charId, itemId + 10000000,
+                                rs.getInt("tintfxhue"), rs.getInt("tintfxchroma"), rs.getInt("tintfxbright")));
+                    }
+                }
+            }
+            // 现金特效道具
+            try (PreparedStatement ps = con.prepareStatement(
+                    "SELECT itemid, efftinthue, efftintchroma, efftintbright "
+                            + "FROM inventoryitems WHERE characterid=? AND itemid BETWEEN 5010000 AND 5019999")) {
+                ps.setInt(1, charId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        add(out, new ColoringPrismDye(charId, rs.getInt("itemid"),
+                                rs.getInt("efftinthue"), rs.getInt("efftintchroma"), rs.getInt("efftintbright")));
+                    }
+                }
+            }
+            // 技能
+            try (PreparedStatement ps = con.prepareStatement(
+                    "SELECT skillid, tinthue, tintchroma, tintbright FROM skilltints WHERE characterid=?")) {
+                ps.setInt(1, charId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        add(out, new ColoringPrismDye(charId, rs.getInt("skillid") + 30000000,
+                                rs.getInt("tinthue"), rs.getInt("tintchroma"), rs.getInt("tintbright")));
+                    }
                 }
             }
         } catch (SQLException e) {
@@ -175,21 +201,50 @@ public final class ColoringPrismStorage {
         return out;
     }
 
-    /** 标记 DB 不可用（内存仍生效），并节流 WARN，等待下次 readyForDb 探活恢复。 */
-    private void markDbDown(String op, SQLException e) {
-        tableUsable = false;
-        long now = System.currentTimeMillis();
-        if (now - lastWarnMs >= WARN_INTERVAL_MS) {
-            lastWarnMs = now;
-            log.warn("[ColorPrism] DB write/read failed, memory-only degradation (op={}): {}",
-                    op, e.getMessage());
+    private static void add(Map<Integer, ColoringPrismDye> out, ColoringPrismDye d) {
+        if (!d.isIdentity()) out.put(d.tintKey(), d);
+    }
+
+    public static boolean isLook(int key) { return key >= 1 && key <= 3; }
+    public static boolean isEffect(int key) { return key >= 10000000 && key <= 11999999; }
+    public static boolean isCashEffect(int key) { return key >= 5010000 && key <= 5019999; }
+    public static boolean isSkill(int key) { return key >= 30000000 && key <= 39999999; }
+
+    private static String lookPrefix(int key) {
+        return key == 1 ? "hairtint" : (key == 2 ? "facetint" : "skintint");
+    }
+
+    private boolean readyForDb(String op) {
+        if (tableUsable) return true;
+        try (Connection con = DatabaseConnection.getConnection();
+             PreparedStatement ps = con.prepareStatement("SELECT 1 FROM skilltints LIMIT 1");
+             ResultSet rs = ps.executeQuery()) {
+            tableUsable = true;
+            log.info("[ColorPrism] DB recovered, resuming persistence (op={})", op);
+            return true;
+        } catch (SQLException e) {
+            warnThrottled(op, e);
+            return false;
         }
     }
 
-    private static List<ColoringPrismDye> visible(Map<Long, ColoringPrismDye> m) {
+    private void markDbDown(String op, SQLException e) {
+        tableUsable = false;
+        warnThrottled(op, e);
+    }
+
+    private void warnThrottled(String op, SQLException e) {
+        long now = System.currentTimeMillis();
+        if (now - lastWarnMs >= WARN_INTERVAL_MS) {
+            lastWarnMs = now;
+            log.warn("[ColorPrism] DB unavailable, memory-only degradation (op={}): {}", op, e.getMessage());
+        }
+    }
+
+    private static List<ColoringPrismDye> visible(Map<Integer, ColoringPrismDye> m) {
         List<ColoringPrismDye> out = new ArrayList<>();
         for (ColoringPrismDye d : m.values())
-            if (!d.isNearZero()) out.add(d);
+            if (!d.isIdentity()) out.add(d);
         return Collections.unmodifiableList(out);
     }
 }
