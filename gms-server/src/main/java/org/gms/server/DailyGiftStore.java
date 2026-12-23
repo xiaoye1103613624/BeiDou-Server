@@ -2,7 +2,7 @@
  * DailyGiftStore — 192 原生 28 天每日礼物的 per-character 状态存储（slot2 独立表）。
  *
  * 设计（与 DailyCheckinStore 同范式，但不复用其文件/表）：
- * - 状态只落在独立表 `daily_gift_state`（见 resources/db/extensions/daily_gift_state.sql，
+ * - 状态只落在独立表 `daily_gift_state`（见 resources/db/extensions/V1.11.68__daily_gift_state.sql，
  *   由运维手动执行 DDL），绝不修改 characters 表或 Character 存档结构。
  * - 表缺失 / SQL 异常时自动降级为纯内存状态（tableUsable 关闭），不抛异常、不阻塞角色加载；
  *   运维建表后重启即开始持久化。
