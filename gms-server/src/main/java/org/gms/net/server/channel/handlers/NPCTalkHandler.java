@@ -87,7 +87,12 @@ public final class NPCTalkHandler extends AbstractPacketHandler {
                     log.debug("NPC talk routed: id={} name={} storebank={} trunk={}",
                             npc.getId(), npc.getName(), npc.hasStoreBank(), npc.hasTrunk());
                 }
-                if (npc.getId() == NpcId.FREDRICK || npc.hasStoreBank()) {
+                // 2026-12-18：Fredrick(9030000) 的 storebank=1，旧条件
+                // (id==FREDRICK || hasStoreBank()) 会无条件发 0x23 开窗，
+                // 导致 9030000.js 的「有寄存物开窗 / 开店中提示 / 无物提示」分流永远走不到。
+                // 现在排除 FREDRICK，交给脚本用 hasMerchantItems() 分流（对齐原生 083：
+                // 有物才开窗，无物走 UINpcTalk 对话提示）。其它 storebank NPC 行为不变。
+                if (npc.getId() != NpcId.FREDRICK && npc.hasStoreBank()) {
                     c.sendPacket(PacketCreator.getFredrick(c.getPlayer()));
                     return;
                 }
